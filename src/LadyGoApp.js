@@ -1356,8 +1356,10 @@ export default function LadyGoApp() {
   const renderTripChat = () => null;
 
   const previewFare = routeInfo
-    ? Math.round((55 + (Number(routeInfo.km) || 0) * 14 + (Number(routeInfo.minutes) || 0) * 1.5) * (tariff === 'comfort' ? 1.25 : tariff === 'comfort_plus' ? 1.15 : 1) / 5) * 5
+    ? Math.max(150, Math.round((60 + (Number(routeInfo.km) || 0) * 18 + (Number(routeInfo.minutes) || 0) * 6) * (tariff === 'comfort' ? 1.15 : 1) / 10) * 10)
     : null;
+  const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0) || previewFare;
+  const arrivalLabel = routeInfo?.minutes ? new Date(Date.now() + Number(routeInfo.minutes) * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
@@ -1402,6 +1404,7 @@ export default function LadyGoApp() {
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
+        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{routeInfo.km} км · В пути около {routeInfo.minutes} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{previewFare && tariff === t.id ? <Text style={st.tariffPrice}>{fmt(previewFare)}</Text> : null}
         </TouchableOpacity>)}</View>
@@ -1410,7 +1413,7 @@ export default function LadyGoApp() {
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{previewFare ? fmt(previewFare) : '—'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quotedFare ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
@@ -1627,7 +1630,7 @@ export default function LadyGoApp() {
         })}
       </>}
       {adminSection==='support' && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Обращения пользователей</Text><TouchableOpacity onPress={loadAdminTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
+        <View style={[st.rowBetween, { flexWrap: 'wrap', alignItems: 'flex-start', rowGap: 6 }]}><Text style={[st.heading, { flex: 1, minWidth: 0, flexShrink: 1 }]}>Обращения пользователей</Text><TouchableOpacity style={{ flexShrink: 0, paddingLeft: 8 }} onPress={loadAdminTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
         {adminTickets.length===0 ? <View style={st.emptyCard}><Text style={st.heading}>Обращений пока нет</Text></View> : adminTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
           <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
           <Text style={st.adminDate}>{new Date(ticket.created_at).toLocaleString('ru-RU')} · ID {String(ticket.user_id).slice(0,8)}</Text>
@@ -1995,7 +1998,7 @@ const st = StyleSheet.create({
   locateRowIcon: { color: P.green, fontSize: 18 },
   locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F6F0E4', padding: 11, borderRadius: 12 },
-  routeMetaText: { color: P.muted, fontSize: 12, fontWeight: '700' },
+  routeMetaText: { color: P.muted, fontSize: 12, fontWeight: '700', flexShrink: 1, lineHeight: 18 },
   sectionTitle: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 6 },
   tariffs: { flexDirection: 'row', gap: 7, marginTop: 1 },
   tariff: { flex: 1, minHeight: 88, borderWidth: 1, borderColor: P.line, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, gap: 5, backgroundColor: '#FBF8F1' },
