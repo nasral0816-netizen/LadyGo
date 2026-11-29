@@ -1359,7 +1359,9 @@ export default function LadyGoApp() {
   // client-side preview formula as if it were the tariff price.
   const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0);
   const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0);
-  const arrivalLabel = routeInfo?.minutes ? new Date(Date.now() + Number(routeInfo.minutes) * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+  const authoritativeKm = Number(quote?.breakdown?.route_km) || Number(routeInfo?.km) || 0;
+  const authoritativeMinutes = Number(quote?.breakdown?.route_min) || Number(routeInfo?.minutes) || 0;
+  const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
@@ -1404,7 +1406,7 @@ export default function LadyGoApp() {
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
-        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{routeInfo.km} км · В пути около {routeInfo.minutes} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
