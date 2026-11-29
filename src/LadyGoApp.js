@@ -775,11 +775,63 @@ export default function LadyGoApp() {
         allDrivers.push(...(data || []));
         if (!data || data.length < pageSize) break;
       }
-      setAdminDrivers(allDrivers);
+      const driverIds = allDrivers.map(driver => driver.driver_id);
+      let presenceById = new Map();
+      let freezeById = new Map();
+      if (driverIds.length) {
+        const [presenceResult, freezeResult] = await Promise.all([
+          supabase.from('driver_presence').select('driver_id,is_online,updated_at,online_since').in('driver_id', driverIds),
+          supabase.from('driver_freezes').select('driver_id,reason,expires_at,created_at').in('driver_id', driverIds).is('lifted_at', null).gt('expires_at', new Date().toISOString())
+        ]);
+        if (presenceResult.error) throw presenceResult.error;
+        if (freezeResult.error) throw freezeResult.error;
+        presenceById = new Map((presenceResult.data || []).map(item => [item.driver_id, item]));
+        freezeById = new Map((freezeResult.data || []).map(item => [item.driver_id, item]));
+      }
+      const now = Date.now();
+      setAdminDrivers(allDrivers.map(driver => {
+        const presence = presenceById.get(driver.driver_id) || null;
+        const freeze = freezeById.get(driver.driver_id) || null;
+        const onlineFresh = Boolean(presence?.is_online && presence.updated_at &&
+          now - new Date(presence.updated_at).getTime() < 90000);
+        return { ...driver, presence, freeze, is_on_line: onlineFresh && !freeze };
+      }));
     } catch (e) {
       Alert.alert('Не удалось загрузить водителей', translateError(e));
     }
   }, [profile?.role]);
+
+  const freezeAdminDriver = (driver, hours) => {
+    Alert.alert('Заморозить водителя?', `${driver.display_name || 'Водитель'} не сможет выходить на линию ${hours} ч.`, [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Заморозить', style: 'destructive', onPress: async () => {
+        try {
+          const { error } = await supabase.rpc('ladygo_admin_freeze_driver', {
+            p_driver_id: driver.driver_id,
+            p_duration_hours: hours,
+            p_reason: 'Временная блокировка администратором'
+          });
+          if (error) throw error;
+          await loadAdminDrivers();
+          Alert.alert('Водитель заморожен', 'Выход на линию и получение новых заказов заблокированы.');
+        } catch (e) { Alert.alert('Не удалось заморозить водителя', translateError(e)); }
+      }}
+    ]);
+  };
+
+  const unfreezeAdminDriver = (driver) => {
+    Alert.alert('Разморозить водителя?', 'Разрешить водителю снова выходить на линию?', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Разморозить', onPress: async () => {
+        try {
+          const { error } = await supabase.rpc('ladygo_admin_unfreeze_driver', { p_driver_id: driver.driver_id });
+          if (error) throw error;
+          await loadAdminDrivers();
+          Alert.alert('Готово', 'Водитель снова может выходить на линию.');
+        } catch (e) { Alert.alert('Не удалось разморозить водителя', translateError(e)); }
+      }}
+    ]);
+  };
 
   const loadAdminAccounts = useCallback(async () => {
     if (!profile?.is_super_admin || !supabase) return;
@@ -1554,13 +1606,13 @@ export default function LadyGoApp() {
       </View>
       <View style={st.adminStats}>
         <View style={st.adminStat}><Text style={st.adminStatValue}>{adminApplications.filter(x=>x.status==='pending').length}</Text><Text style={st.adminStatLabel}>Заявки на проверке</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.length}</Text><Text style={st.adminStatLabel}>Профили водителей</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDemoOrders.length}</Text><Text style={st.adminStatLabel}>Тестовые заявки</Text></View>
+        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.is_on_line).length}</Text><Text style={st.adminStatLabel}>На линии сейчас</Text></View>
+        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.freeze).length}</Text><Text style={st.adminStatLabel}>Заморожено</Text></View>
       </View>
       <View style={st.adminTabs}>
         {[
           ['applications','Заявки',adminApplications.filter(x=>x.status==='pending').length],
-          ['drivers','Водители',adminDrivers.length],
+          ['drivers','Водители',adminDrivers.filter(x=>x.is_on_line).length + ' на линии'],
           ['orders','Заказы',adminOrders.length],
           ['support','Поддержка',adminTickets.filter(x=>x.status==='open').length],
           ...(profile?.is_super_admin ? [['admins','Администраторы',adminAccounts.length]] : [])
@@ -1600,7 +1652,8 @@ export default function LadyGoApp() {
           </View>)}
       </>}
       {adminSection==='drivers' && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Водители и их история поездок</Text><Text style={st.muted}>{adminDrivers.length} всего</Text></View>
+        <View style={st.rowBetween}><Text style={st.heading}>Водители и их смены</Text><Text style={st.muted}>{adminDrivers.filter(x=>x.is_on_line).length} на линии · {adminDrivers.length} всего</Text></View>
+        <Text style={st.muted}>Статус линии обновляется по последнему сигналу приложения (не старше 90 секунд).</Text>
         {adminDrivers.length===0?<View style={st.emptyCard}><Text style={st.heading}>Водителей пока нет</Text></View>:adminDrivers.map(d=>{
           const driverTrips = adminOrders.filter(o => o.driver_id === d.driver_id);
           const expanded = adminSelectedDriverId === d.driver_id;
@@ -1608,10 +1661,18 @@ export default function LadyGoApp() {
             <TouchableOpacity activeOpacity={0.8} onPress={()=>setAdminSelectedDriverId(expanded ? null : d.driver_id)}>
               <View style={st.rowBetween}>
                 <Text style={st.adminApplicantName}>{d.display_name||'Водитель LadyGo'}</Text>
+                <Text style={[st.adminStatus, d.freeze ? st.adminStatusRejected : d.is_on_line ? st.adminStatusApproved : st.adminStatusPending]}>{d.freeze ? 'Заморожен' : d.is_on_line ? 'На линии' : 'Не на линии'}</Text>
                 <Text style={st.adminTabText}>{expanded ? 'Скрыть ▲' : 'История ▼'}</Text>
               </View>
               <Text style={st.adminDetail}>{[d.vehicle_color,d.vehicle_make,d.vehicle_model].filter(Boolean).join(' ')||'Автомобиль не заполнен'}</Text>
               <Text style={st.adminDetail}>{d.vehicle_plate||'Номер не указан'} {d.vehicle_year||''}</Text>
+              {d.presence?.updated_at ? <Text style={st.adminDate}>Последний сигнал: {new Date(d.presence.updated_at).toLocaleString('ru-RU')}</Text> : <Text style={st.adminDate}>Ещё не выходил на линию</Text>}
+              {d.freeze ? <Text style={[st.adminDetail,{color:'#9A5B00',fontWeight:'800'}]}>Причина: {d.freeze.reason} · До {new Date(d.freeze.expires_at).toLocaleString('ru-RU')}</Text> : null}
+              <View style={[st.adminActionRow,{marginTop:8}]}>
+                {d.freeze
+                  ? <TouchableOpacity style={st.adminApprove} onPress={()=>unfreezeAdminDriver(d)}><Text style={st.adminActionText}>Разморозить</Text></TouchableOpacity>
+                  : <TouchableOpacity style={st.adminReject} onPress={()=>freezeAdminDriver(d,24)}><Text style={st.adminRejectText}>Заморозить на 24 часа</Text></TouchableOpacity>}
+              </View>
               <Text style={[st.adminDetail,{marginTop:6,fontWeight:'700',color:P.green}]}>Поездок: {driverTrips.length} · Нажмите, чтобы открыть историю</Text>
             </TouchableOpacity>
             {expanded && <View style={{marginTop:12,gap:10}}>
@@ -1824,7 +1885,7 @@ export default function LadyGoApp() {
       <View style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><Text style={st.muted}>{profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'}</Text></View>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><Text style={st.profileRowIcon}>◷</Text><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
-      {profile?.role === 'passenger' && (myApplication?.status === 'pending' ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Мы сообщим результат после рассмотрения администратором.</Text></View> : myApplication?.status === 'rejected' ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка отклонена</Text><Text style={st.muted}>{myApplication.review_note || myApplication.admin_note || 'Можно обратиться в поддержку.'}</Text></View> : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><Text style={st.profileRowText}>Стать водителем LadyGo</Text><Text style={st.chevron}>›</Text></TouchableOpacity>)}
+      {profile?.role === 'passenger' && <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'pending' ? 'Заявка водителя на проверке' : myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'pending' ? 'Открыть статус и детали заявки' : myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>}
 
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
