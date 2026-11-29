@@ -1302,26 +1302,25 @@ export default function LadyGoApp() {
     }
     setBusy(true);
     try {
-      const payload = {
-        passenger_id: session.user.id,
-        driver_id: null,
-        pickup_address: pickupText,
-        destination_address: destinationText,
-        pickup_lat: Number(pickup.latitude),
-        pickup_lng: Number(pickup.longitude),
-        destination_lat: Number(destination.latitude),
-        destination_lng: Number(destination.longitude),
-        passenger_phone: phone.trim() || profile?.phone || null,
-        requested_for: 'Как можно скорее',
-        notes: null,
-        tariff_id: tariff,
-        estimated_price_rub: amount,
-        payment_method: payment,
-        price_rub: null,
-        status: 'new'
-      };
-      const { data, error } = await supabase.from('orders').insert(payload).select('*').single();
+      // Create through the pricing service: it validates the quote owner,
+      // expiry, tariff and exact route, then creates the order atomically.
+      // Direct inserts here could bypass quote consumption and desync prices.
+      const { data: result, error } = await supabase.functions.invoke('pricing-service', {
+        body: {
+          action: 'create_order',
+          price_token: quote.price_token,
+          pickup_lat: Number(pickup.latitude),
+          pickup_lng: Number(pickup.longitude),
+          destination_lat: Number(destination.latitude),
+          destination_lng: Number(destination.longitude),
+          pickup_address: pickupText,
+          destination_address: destinationText,
+          payment_method: payment
+        }
+      });
       if (error) throw error;
+      if (!result?.order?.id) throw new Error(result?.error || 'Заказ не подтверждён сервером.');
+      const data = result.order;
       setActiveOrder(data);
       setTab('orders');
       await loadOrders();
@@ -1356,10 +1355,10 @@ export default function LadyGoApp() {
   const chatOrder = null;
   const renderTripChat = () => null;
 
-  const previewFare = routeInfo
-    ? Math.max(150, Math.round((60 + (Number(routeInfo.km) || 0) * 18 + (Number(routeInfo.minutes) || 0) * 6) * (tariff === 'comfort' ? 1.15 : 1) / 10) * 10)
-    : null;
-  const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0) || previewFare;
+  // Only the server-issued quote is authoritative. Never show a separate
+  // client-side preview formula as if it were the tariff price.
+  const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0);
+  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0);
   const arrivalLabel = routeInfo?.minutes ? new Date(Date.now() + Number(routeInfo.minutes) * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
@@ -1407,14 +1406,14 @@ export default function LadyGoApp() {
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
         {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{routeInfo.km} км · В пути около {routeInfo.minutes} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{previewFare && tariff === t.id ? <Text style={st.tariffPrice}>{fmt(previewFare)}</Text> : null}
+          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quote?.price_token || busy}>
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quotedFare ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
