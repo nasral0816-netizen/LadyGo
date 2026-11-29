@@ -765,37 +765,17 @@ export default function LadyGoApp() {
   const loadAdminDrivers = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
     try {
-      const allDrivers = [];
-      const pageSize = 500;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase.from('driver_profiles')
-          .select('driver_id,display_name,phone,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year,avatar_url,vehicle_photo_url,updated_at')
-          .order('updated_at', { ascending: false }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        allDrivers.push(...(data || []));
-        if (!data || data.length < pageSize) break;
-      }
-      const driverIds = allDrivers.map(driver => driver.driver_id);
-      let presenceById = new Map();
-      let freezeById = new Map();
-      if (driverIds.length) {
-        const [presenceResult, freezeResult] = await Promise.all([
-          supabase.from('driver_presence').select('driver_id,is_online,updated_at,online_since').in('driver_id', driverIds),
-          supabase.from('driver_freezes').select('driver_id,reason,expires_at,created_at').in('driver_id', driverIds).is('lifted_at', null).gt('expires_at', new Date().toISOString())
-        ]);
-        if (presenceResult.error) throw presenceResult.error;
-        if (freezeResult.error) throw freezeResult.error;
-        presenceById = new Map((presenceResult.data || []).map(item => [item.driver_id, item]));
-        freezeById = new Map((freezeResult.data || []).map(item => [item.driver_id, item]));
-      }
-      const now = Date.now();
-      setAdminDrivers(allDrivers.map(driver => {
-        const presence = presenceById.get(driver.driver_id) || null;
-        const freeze = freezeById.get(driver.driver_id) || null;
-        const onlineFresh = Boolean(presence?.is_online && presence.updated_at &&
-          now - new Date(presence.updated_at).getTime() < 90000);
-        return { ...driver, presence, freeze, is_on_line: onlineFresh && !freeze };
-      }));
+      // The admin-only RPC returns live presence, trip state, GPS and freeze data
+      // under a server-side admin check; do not read private presence rows directly.
+      const { data, error } = await supabase.rpc('ladygo_admin_list_live_drivers');
+      if (error) throw error;
+      setAdminDrivers((data || []).map(driver => ({
+        ...driver,
+        display_name: driver.full_name,
+        presence: { updated_at: driver.presence_updated_at, online_since: driver.online_since },
+        freeze: driver.frozen_until ? { expires_at: driver.frozen_until, reason: driver.freeze_reason } : null,
+        is_on_line: ['available','in_order'].includes(driver.driver_status)
+      })));
     } catch (e) {
       Alert.alert('Не удалось загрузить водителей', translateError(e));
     }
@@ -832,6 +812,17 @@ export default function LadyGoApp() {
       }}
     ]);
   };
+
+  useEffect(() => {
+    if (profile?.role !== 'admin' || !supabase) return;
+    loadAdminDrivers();
+    const channel = supabase.channel('ladygo-admin-live-drivers')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_presence' }, loadAdminDrivers)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_freezes' }, loadAdminDrivers)
+      .subscribe();
+    const refresh = setInterval(loadAdminDrivers, 15000);
+    return () => { clearInterval(refresh); supabase.removeChannel(channel); };
+  }, [profile?.role, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
     if (!profile?.is_super_admin || !supabase) return;
