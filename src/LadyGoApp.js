@@ -1274,6 +1274,7 @@ export default function LadyGoApp() {
     let alive = true;
     const getQuote = async () => {
       if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
+      setQuote(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
@@ -1295,8 +1296,8 @@ export default function LadyGoApp() {
       setTab('orders');
       return Alert.alert('У тебя уже есть активный заказ', 'Сначала заверши или отмени текущую поездку.');
     }
-    const amount = Number(quote?.amount_rub || quote?.price_rub || previewFare);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const amount = Number(quote?.amount_rub || quote?.price_rub);
+    if (!quote?.price_token || !Number.isFinite(amount) || amount <= 0) {
       return Alert.alert('Не удалось рассчитать стоимость', 'Проверь маршрут и тариф. Заказ без рассчитанной стоимости не будет отправлен.');
     }
     setBusy(true);
@@ -1409,8 +1410,8 @@ export default function LadyGoApp() {
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{previewFare && tariff === t.id ? <Text style={st.tariffPrice}>{fmt(previewFare)}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quote?.price_token || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
         {quoteExpanded && <>
           <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quotedFare ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
