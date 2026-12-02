@@ -253,11 +253,11 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
 function formatRussianPhone(value) {
   const raw = String(value || '');
   if (raw.includes('@')) return raw;
-  let digits = raw.replace(/\\D/g, '');
+  let digits = raw.replace(/\D/g, '');
   // The +7 prefix is rendered separately, so a single leading 7 is a
   // legitimate first digit while typing. Strip it only from a pasted
   // complete international number.
-  const pastedInternational = /^\\s*\\+7/.test(raw) || ((raw.startsWith('7') || raw.startsWith('8')) && digits.length >= 11);
+  const pastedInternational = /^\s*\+7/.test(raw) || ((raw.startsWith('7') || raw.startsWith('8')) && digits.length >= 11);
   if (pastedInternational) digits = digits.slice(1);
   digits = digits.slice(0, 10);
   const a = digits.slice(0, 3), b = digits.slice(3, 6), d = digits.slice(6, 8), e = digits.slice(8, 10);
@@ -1217,16 +1217,16 @@ export default function LadyGoApp() {
   const signIn = async () => {
     const identifier = email.trim();
     const isEmail = identifier.includes('@');
-    let phoneDigits = identifier.replace(/\\D/g, '');
+    let phoneDigits = identifier.replace(/\D/g, '');
     if (!isEmail) {
       if (phoneDigits.length === 10) phoneDigits = '7' + phoneDigits;
       else if (phoneDigits.length === 11 && phoneDigits.startsWith('8')) phoneDigits = '7' + phoneDigits.slice(1);
     }
     if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
-    if (register && (isEmail || !/^7\\d{10}$/.test(phoneDigits))) {
+    if (register && (isEmail || !/^7\d{10}$/.test(phoneDigits))) {
       return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
     }
-    if (!register && !isEmail && !/^7\\d{10}$/.test(phoneDigits)) {
+    if (!register && !isEmail && !/^7\d{10}$/.test(phoneDigits)) {
       return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
     }
     // Для двух существующих аккаунтов телефон служит новым логином:
