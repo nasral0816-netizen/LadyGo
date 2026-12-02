@@ -116,7 +116,7 @@ TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
 
 const P = {
   green: '#176344', gold: '#C79A38', pale: '#F6F0E4', ink: '#1F2923',
-  muted: '#756F63', line: '#E8DEC9', white: '#FFFCF6',
+  muted: '#756F63', placeholder: '#AAA69C', line: '#E8DEC9', white: '#FFFCF6',
   map: 'https://tiles.openfreemap.org/styles/liberty'
 };
 const TARIFFS = [
@@ -254,15 +254,14 @@ function formatRussianPhone(value) {
   const raw = String(value || '');
   if (raw.includes('@')) return raw;
   let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
+  // The +7 prefix is rendered separately, so a single leading 7 is a
+  // legitimate first digit while typing. Strip it only from a pasted
+  // complete international number.
+  const pastedInternational = /^\s*\+7/.test(raw) || ((raw.startsWith('7') || raw.startsWith('8')) && digits.length >= 11);
+  if (pastedInternational) digits = digits.slice(1);
   digits = digits.slice(0, 10);
-  if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
-  let result = '+7-(' + digits.slice(0, 3);
-  if (digits.length >= 3) result += ')';
-  if (digits.length > 3) result += '-' + digits.slice(3, 6);
-  if (digits.length > 6) result += '-' + digits.slice(6, 8);
-  if (digits.length > 8) result += '-' + digits.slice(8, 10);
-  return result;
+  const a = digits.slice(0, 3), b = digits.slice(3, 6), d = digits.slice(6, 8), e = digits.slice(8, 10);
+  return [a ? '(' + a + (a.length === 3 ? ')' : '') : '', b ? ' ' + b : '', d ? '-' + d : '', e ? '-' + e : ''].join('');
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
@@ -1217,14 +1216,18 @@ export default function LadyGoApp() {
   };
   const signIn = async () => {
     const identifier = email.trim();
-    const phoneDigits = identifier.replace(/\D/g, '');
     const isEmail = identifier.includes('@');
-    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
-    if (register && (isEmail || phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате, например +79991234567.');
+    let phoneDigits = identifier.replace(/\D/g, '');
+    if (!isEmail) {
+      if (phoneDigits.length === 10) phoneDigits = '7' + phoneDigits;
+      else if (phoneDigits.length === 11 && phoneDigits.startsWith('8')) phoneDigits = '7' + phoneDigits.slice(1);
     }
-    if (!register && !isEmail && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате.');
+    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
+    if (register && (isEmail || !/^7\d{10}$/.test(phoneDigits))) {
+      return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
+    }
+    if (!register && !isEmail && !/^7\d{10}$/.test(phoneDigits)) {
+      return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
     }
     // Для двух существующих аккаунтов телефон служит новым логином:
     // авторизация идёт в прежний Supabase Auth аккаунт, поэтому пароль и ID сохраняются.
@@ -1417,14 +1420,19 @@ export default function LadyGoApp() {
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
-    <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
-      <TextInput style={st.authInput} value={email} onChangeText={(value) => setEmail(value.includes("@") ? value : formatRussianPhone(value))} placeholder={register ? "+7-(999)-999-99-99" : "Номер телефона или email"} autoCapitalize="none" keyboardType={register || !email.includes("@") ? "phone-pad" : "email-address"} textContentType="telephoneNumber"/>
-      <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry/>
-      <TouchableOpacity style={st.primaryBtn} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
-    </View>
-    <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+    <ScrollView contentContainerStyle={st.authContent} keyboardShouldPersistTaps="handled">
+      <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
+      <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
+        <View style={st.authPhoneRow}>
+          {!email.includes('@') && <Text style={st.authCountryCode}>+7</Text>}
+          <TextInput style={st.authPhoneField} value={email} onChangeText={(value) => setEmail(value.includes('@') ? value : formatRussianPhone(value))} placeholder={email.includes('@') ? 'Телефон или email' : '(000) 000-00-00'} placeholderTextColor="#A6A69D" autoCapitalize="none" keyboardType={email.includes('@') ? 'email-address' : 'phone-pad'} textContentType={email.includes('@') ? 'emailAddress' : 'telephoneNumber'} maxLength={email.includes('@') ? 254 : 15}/>
+        </View>
+        <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor="#A6A69D" secureTextEntry autoCapitalize="none"/>
+        <TouchableOpacity style={[st.primaryBtn, busy && st.disabled]} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
+        <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      </View>
+      <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+    </ScrollView>
   </SafeAreaView>;
 
   if (searchField) return <SafeAreaView style={st.searchScreen}>
@@ -1442,7 +1450,7 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   return <SafeAreaView style={st.screen}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={[st.topbar, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
+    <View style={st.topbar}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
         <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
@@ -1761,21 +1769,23 @@ export default function LadyGoApp() {
           </TouchableOpacity>
         </View>
         <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F6F0E4', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
-          <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
-          <View style={{flex:1}}>
-            <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
-            <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
+          <View style={st.driverModeSummary}>
+            <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
+            <View style={{flex:1, minWidth:0}}>
+              <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
+              <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
+            </View>
           </View>
           <TouchableOpacity onPress={toggleDriverShift} disabled={driverPresenceLoading}
-            style={{backgroundColor:driverOnline?'#FFFFFF':P.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
+            style={[st.driverShiftAction, {backgroundColor:driverOnline?'#FFFFFF':P.green}]}>
             {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.green:P.white}/> :
-              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
+              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900',fontSize:15}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
           </TouchableOpacity>
         </View>
         <View style={st.adminStats}>
           <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>o.offer_id).length}</Text><Text style={st.adminStatLabel}>Предложения</Text></View>
           <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length}</Text><Text style={st.adminStatLabel}>Активные</Text></View>
-          <View style={st.adminStat}><Text style={st.adminStatValue}>{fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))}</Text><Text style={st.adminStatLabel}>Заработано</Text></View>
+          <View style={st.adminStat}><Text style={[st.adminStatValue, {fontSize:17}]}>{fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))}</Text><Text style={st.adminStatLabel}>Заработано</Text></View>
         </View>
         <View style={st.adminTabs}>
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
@@ -1846,16 +1856,25 @@ export default function LadyGoApp() {
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <Text style={st.pageTitle}>Анкета водителя</Text>
       <Text style={st.muted}>Заполни данные. После отправки администратор проверит заявку лично.</Text>
-      <TextInput style={st.authInput} placeholder="ФИО полностью *" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))}/>
-      <TextInput style={st.authInput} placeholder="Телефон *" keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
-      <TextInput style={st.authInput} placeholder="Стаж вождения" value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
+      <Text style={st.applicationFieldLabel}>ФИО</Text>
+      <TextInput style={st.authInput} placeholder="Например, Иванов Иван Иванович" placeholderTextColor={P.placeholder} value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))} autoCapitalize="words"/>
+      <Text style={st.applicationFieldLabel}>Номер телефона</Text>
+      <TextInput style={st.authInput} placeholder="+7 999 123-45-67" placeholderTextColor={P.placeholder} keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
+      <Text style={st.applicationFieldLabel}>Стаж вождения</Text>
+      <TextInput style={st.authInput} placeholder="Например, 5 лет" placeholderTextColor={P.placeholder} value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
       <Text style={st.sectionTitle}>Автомобиль</Text>
-      <TextInput style={st.authInput} placeholder="Марка *" value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
-      <TextInput style={st.authInput} placeholder="Модель *" value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
-      <TextInput style={st.authInput} placeholder="Цвет" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
-      <TextInput style={st.authInput} placeholder="Госномер" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v}))}/>
-      <TextInput style={st.authInput} placeholder="Год выпуска" keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v}))}/>
-      <TextInput style={st.authInput} placeholder="Информация о водительских документах" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
+      <Text style={st.applicationFieldLabel}>Марка автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, Kia" placeholderTextColor={P.placeholder} value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
+      <Text style={st.applicationFieldLabel}>Модель автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, Rio" placeholderTextColor={P.placeholder} value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
+      <Text style={st.applicationFieldLabel}>Цвет автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, белый" placeholderTextColor={P.placeholder} value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
+      <Text style={st.applicationFieldLabel}>Государственный номер</Text>
+      <TextInput style={st.authInput} placeholder="Например, А123ВС 12" placeholderTextColor={P.placeholder} value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
+      <Text style={st.applicationFieldLabel}>Год выпуска</Text>
+      <TextInput style={st.authInput} placeholder="Например, 2020" placeholderTextColor={P.placeholder} keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
+      <Text style={st.applicationFieldLabel}>Водительские документы</Text>
+      <TextInput style={st.authInput} placeholder="Например, категория B, серия и номер ВУ" placeholderTextColor={P.placeholder} value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
       <Text style={st.sectionTitle}>Фотографии</Text>
       <View style={st.adminPhotoRow}>
         <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('avatar')}><Text style={st.applicationPhotoText}>{applicationAvatar?'✓ Фото профиля добавлено':'+ Фото профиля'}</Text></TouchableOpacity>
@@ -1902,51 +1921,55 @@ export default function LadyGoApp() {
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: P.white },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: P.white },
-  auth: { flex: 1, backgroundColor: P.white, padding: 24, justifyContent: 'center' },
-  authLogo: { alignItems: 'center', marginBottom: 38 },
+  auth: { flex: 1, backgroundColor: P.white },
+  authContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28 },
+  authLogo: { alignItems: 'center', marginBottom: 34 },
   logo: { color: P.green, fontSize: 42, fontWeight: '900', letterSpacing: -2 },
   tagline: { color: P.muted, fontSize: 15, marginTop: 4 },
   authCard: { gap: 14 },
   heading: { color: P.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 17, fontSize: 16, color: P.ink, backgroundColor: '#FFFCF6' },
+  authInput: { minHeight: 66, borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingHorizontal: 17, paddingVertical: 16, fontSize: 17, color: P.ink, backgroundColor: '#FFFCF6' },
+  authPhoneRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingHorizontal: 17, backgroundColor: '#FFFCF6' },
+  authCountryCode: { color: P.ink, fontSize: 18, fontWeight: '600', marginRight: 12 },
+  authPhoneField: { flex: 1, minWidth: 0, minHeight: 64, paddingVertical: 12, fontSize: 17, color: P.ink },
   primaryBtn: { backgroundColor: P.green, minHeight: 60, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, marginTop: 1, elevation: 2 },
   primaryText: { color: P.white, fontSize: 16, fontWeight: '800' },
   phoneOrderBtn: { minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
   switchText: { color: P.green, textAlign: 'center', fontWeight: '700', padding: 12 },
   footnote: { color: P.muted, fontSize: 11, textAlign: 'center', marginTop: 20 },
-  topbar: { height: 76, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
-  topbarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'transparent', borderBottomWidth: 0, elevation: 0, zIndex: 40 },
-  brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  topLogo: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerAction: { width: 44, height: 44, borderRadius: 22, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.line },
+  topbar: { minHeight: 76, height: 'auto', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', rowGap: 7, columnGap: 8, alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
+  topbarOverlay: { backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, elevation: 3, zIndex: 12 },
+  brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 112 },
+  topLogo: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale, flexShrink: 0 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  headerAction: { width: 38, height: 38, borderRadius: 19, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.line },
   headerActionIcon: { color: P.green, fontSize: 23, fontWeight: '700' },
   notificationDot: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: P.gold, borderWidth: 1, borderColor: P.white },
-  logoSmall: { color: P.green, fontSize: 25, fontWeight: '900', letterSpacing: -1 },
-  topSub: { color: P.muted, fontSize: 10, marginTop: -2 },
+  logoSmall: { color: P.green, fontSize: 22, fontWeight: '900', letterSpacing: -1 },
+  topSub: { color: P.muted, fontSize: 9, marginTop: -2 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  modeSwitch: { flexDirection: 'row', backgroundColor: P.pale, borderRadius: 16, padding: 4, gap: 3, borderWidth: 1, borderColor: P.line, flexShrink: 1 },
-  modeOption: { paddingHorizontal: 9, paddingVertical: 9, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  modeSwitch: { flexDirection: 'row', backgroundColor: P.pale, borderRadius: 15, padding: 3, gap: 2, borderWidth: 1, borderColor: P.line, flexShrink: 1, maxWidth: 142 },
+  modeOption: { paddingHorizontal: 6, paddingVertical: 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexShrink: 1 },
   modeOptionActive: { backgroundColor: P.green, elevation: 2, shadowColor: P.green, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
-  modeText: { color: P.muted, fontSize: 10, fontWeight: '900' },
+  modeText: { color: P.muted, fontSize: 9, fontWeight: '900' },
   modeTextActive: { color: P.white },
-  adminTopButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
+  adminTopButton: { paddingHorizontal: 9, paddingVertical: 9, borderRadius: 12, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9', flexShrink: 0 },
   adminTopButtonActive: { backgroundColor: P.green, borderColor: P.green },
   adminTopButtonText: { color: P.green, fontSize: 12, fontWeight: '900' },
   adminTopButtonTextActive: { color: P.white },
   adminRefresh: { width: 42, height: 42, borderRadius: 14, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   adminRefreshText: { color: P.green, fontSize: 25, fontWeight: '900' },
-  adminStats: { flexDirection: 'row', gap: 9 },
-  adminStat: { flex: 1, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 13, gap: 5 },
-  adminStatValue: { color: P.green, fontSize: 24, fontWeight: '900' },
-  adminStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800' },
+  adminStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  adminStat: { flex: 1, minWidth: 88, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 11, gap: 5 },
+  adminStatValue: { color: P.green, fontSize: 22, fontWeight: '900', flexShrink: 1 },
+  adminStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800', lineHeight: 14, flexShrink: 1 },
   adminHero: { flexDirection:'row', alignItems:'center', gap:12, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:'#E8DEC9', borderRadius:20, padding:16 },
   adminEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
-  adminTabs: { flexDirection:'row', gap:7, flexWrap:'wrap' },
-  adminTab: { paddingHorizontal:12, paddingVertical:11, borderRadius:13, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line },
+  adminTabs: { flexDirection:'row', gap:7, flexWrap:'wrap', alignItems:'stretch' },
+  adminTab: { paddingHorizontal:10, paddingVertical:10, borderRadius:13, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line, minHeight:40, justifyContent:'center', maxWidth:'100%' },
   adminTabActive: { backgroundColor:P.green, borderColor:P.green },
-  adminTabText: { color:P.muted, fontSize:11, fontWeight:'800' },
+  adminTabText: { color:P.muted, fontSize:10, fontWeight:'800', flexShrink:1 },
   adminTabTextActive: { color:P.white },
   adminApplicationCard: { backgroundColor:P.white, borderWidth:1, borderColor:P.line, borderRadius:18, padding:15, gap:8 },
   adminApplicantName: { color:P.ink, fontSize:16, fontWeight:'900', flexShrink:1 },
@@ -1975,18 +1998,20 @@ const st = StyleSheet.create({
   driverSubtitle: { color: P.muted, fontSize: 12, lineHeight: 17, marginTop: -2 },
   driverRefresh: { width: 44, height: 44, borderRadius: 15, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   driverRefreshText: { color: P.green, fontSize: 26, fontWeight: '900' },
-  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
+  driverModeHint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 14, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
+  driverModeSummary: { flexDirection: 'row', alignItems: 'center', gap: 11, width: '100%' },
+  driverShiftAction: { width: '100%', minHeight: 50, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 11 },
   driverModeIcon: { fontSize: 24 },
-  driverModeTitle: { color: P.ink, fontSize: 13, fontWeight: '900' },
-  driverModeSub: { color: P.muted, fontSize: 10, marginTop: 3 },
+  driverModeTitle: { color: P.ink, fontSize: 14, fontWeight: '900', flexShrink: 1 },
+  driverModeSub: { color: P.muted, fontSize: 11, lineHeight: 15, marginTop: 3, flexShrink: 1 },
   driverOnlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  shiftButton: { minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  shiftButton: { minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, flexShrink: 1 },
   shiftButtonOff: { backgroundColor: P.green },
   shiftButtonText: { color: P.white, fontSize: 15, fontWeight: '900' },
   driverStatsGrid: { flexDirection: 'row', gap: 8 },
   driverStatCard: { flex: 1, backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: P.line, borderRadius: 15, padding: 12, gap: 7 },
-  driverStatValue: { color: P.green, fontSize: 24, fontWeight: '900' },
-  driverStatLabel: { color: P.muted, fontSize: 9, fontWeight: '800', lineHeight: 13 },
+  driverStatValue: { color: P.green, fontSize: 22, fontWeight: '900', flexShrink: 1 },
+  driverStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800', lineHeight: 14 },
   driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1F2923', borderRadius: 18, padding: 16 },
   driverEarningsLabel: { color: '#E8DEC9', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   driverEarningsValue: { color: P.white, fontSize: 25, fontWeight: '900', marginTop: 5 },
@@ -2064,7 +2089,8 @@ const st = StyleSheet.create({
   locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F6F0E4', padding: 11, borderRadius: 12 },
   routeMetaText: { color: P.muted, fontSize: 12, fontWeight: '700', flexShrink: 1, lineHeight: 18 },
-  sectionTitle: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 6 },
+  sectionTitle: { color: P.ink, fontSize: 18, fontWeight: '800', marginTop: 10, marginBottom: 2 },
+  applicationFieldLabel: { color: '#77766F', fontSize: 13, fontWeight: '600', marginBottom: -7, marginLeft: 3 },
   tariffs: { flexDirection: 'row', gap: 7, marginTop: 1 },
   tariff: { flex: 1, minHeight: 88, borderWidth: 1, borderColor: P.line, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, gap: 5, backgroundColor: '#FBF8F1' },
   tariffSelected: { borderColor: P.gold, backgroundColor: '#F4EBD5', borderWidth: 2, shadowColor: P.gold, shadowOpacity: 0.16, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
@@ -2101,7 +2127,7 @@ const st = StyleSheet.create({
   suggestionTitle: { color: P.ink, fontSize: 15, fontWeight: '700' },
   suggestionSub: { color: P.muted, fontSize: 12, marginTop: 3 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
-  pageContent: { padding: 18, gap: 13, paddingBottom: 28 },
+  pageContent: { paddingHorizontal: 16, paddingTop: 18, gap: 13, paddingBottom: 46 },
   pageTitle: { color: P.ink, fontSize: 27, fontWeight: '900', marginBottom: 5 },
   emptyCard: { alignItems: 'center', padding: 28, backgroundColor: '#FFFCF6', borderRadius: 20, gap: 10 },
   emptyIcon: { color: P.green, fontSize: 38 },
