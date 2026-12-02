@@ -253,16 +253,15 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
 function formatRussianPhone(value) {
   const raw = String(value || '');
   if (raw.includes('@')) return raw;
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
+  let digits = raw.replace(/\\D/g, '');
+  // The +7 prefix is rendered separately, so a single leading 7 is a
+  // legitimate first digit while typing. Strip it only from a pasted
+  // complete international number.
+  const pastedInternational = /^\\s*\\+7/.test(raw) || ((raw.startsWith('7') || raw.startsWith('8')) && digits.length >= 11);
+  if (pastedInternational) digits = digits.slice(1);
   digits = digits.slice(0, 10);
-  if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
-  let result = '+7-(' + digits.slice(0, 3);
-  if (digits.length >= 3) result += ')';
-  if (digits.length > 3) result += '-' + digits.slice(3, 6);
-  if (digits.length > 6) result += '-' + digits.slice(6, 8);
-  if (digits.length > 8) result += '-' + digits.slice(8, 10);
-  return result;
+  const a = digits.slice(0, 3), b = digits.slice(3, 6), d = digits.slice(6, 8), e = digits.slice(8, 10);
+  return [a ? '(' + a + (a.length === 3 ? ')' : '') : '', b ? ' ' + b : '', d ? '-' + d : '', e ? '-' + e : ''].join('');
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
@@ -1217,14 +1216,18 @@ export default function LadyGoApp() {
   };
   const signIn = async () => {
     const identifier = email.trim();
-    const phoneDigits = identifier.replace(/\D/g, '');
     const isEmail = identifier.includes('@');
-    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
-    if (register && (isEmail || phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате, например +79991234567.');
+    let phoneDigits = identifier.replace(/\\D/g, '');
+    if (!isEmail) {
+      if (phoneDigits.length === 10) phoneDigits = '7' + phoneDigits;
+      else if (phoneDigits.length === 11 && phoneDigits.startsWith('8')) phoneDigits = '7' + phoneDigits.slice(1);
     }
-    if (!register && !isEmail && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате.');
+    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
+    if (register && (isEmail || !/^7\\d{10}$/.test(phoneDigits))) {
+      return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
+    }
+    if (!register && !isEmail && !/^7\\d{10}$/.test(phoneDigits)) {
+      return Alert.alert('Проверь номер', 'Введи 10 цифр номера после +7.');
     }
     // Для двух существующих аккаунтов телефон служит новым логином:
     // авторизация идёт в прежний Supabase Auth аккаунт, поэтому пароль и ID сохраняются.
@@ -1417,14 +1420,19 @@ export default function LadyGoApp() {
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
-    <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
-      <TextInput style={st.authInput} value={email} onChangeText={(value) => setEmail(value.includes("@") ? value : formatRussianPhone(value))} placeholder={register ? "+7-(999)-999-99-99" : "Номер телефона или email"} autoCapitalize="none" keyboardType={register || !email.includes("@") ? "phone-pad" : "email-address"} textContentType="telephoneNumber"/>
-      <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry/>
-      <TouchableOpacity style={st.primaryBtn} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
-    </View>
-    <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+    <ScrollView contentContainerStyle={st.authContent} keyboardShouldPersistTaps="handled">
+      <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
+      <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
+        <View style={st.authPhoneRow}>
+          {!email.includes('@') && <Text style={st.authCountryCode}>+7</Text>}
+          <TextInput style={st.authPhoneField} value={email} onChangeText={(value) => setEmail(value.includes('@') ? value : formatRussianPhone(value))} placeholder={email.includes('@') ? 'Телефон или email' : '(000) 000-00-00'} placeholderTextColor="#A6A69D" autoCapitalize="none" keyboardType={email.includes('@') ? 'email-address' : 'phone-pad'} textContentType={email.includes('@') ? 'emailAddress' : 'telephoneNumber'} maxLength={email.includes('@') ? 254 : 15}/>
+        </View>
+        <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor="#A6A69D" secureTextEntry autoCapitalize="none"/>
+        <TouchableOpacity style={[st.primaryBtn, busy && st.disabled]} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
+        <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      </View>
+      <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+    </ScrollView>
   </SafeAreaView>;
 
   if (searchField) return <SafeAreaView style={st.searchScreen}>
@@ -1442,7 +1450,7 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   return <SafeAreaView style={st.screen}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={[st.topbar, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
+    <View style={st.topbar}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
         <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
@@ -1902,13 +1910,17 @@ export default function LadyGoApp() {
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: P.white },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: P.white },
-  auth: { flex: 1, backgroundColor: P.white, padding: 24, justifyContent: 'center' },
-  authLogo: { alignItems: 'center', marginBottom: 38 },
+  auth: { flex: 1, backgroundColor: P.white },
+  authContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28 },
+  authLogo: { alignItems: 'center', marginBottom: 34 },
   logo: { color: P.green, fontSize: 42, fontWeight: '900', letterSpacing: -2 },
   tagline: { color: P.muted, fontSize: 15, marginTop: 4 },
   authCard: { gap: 14 },
   heading: { color: P.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 17, fontSize: 16, color: P.ink, backgroundColor: '#FFFCF6' },
+  authInput: { minHeight: 66, borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingHorizontal: 17, paddingVertical: 16, fontSize: 17, color: P.ink, backgroundColor: '#FFFCF6' },
+  authPhoneRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingHorizontal: 17, backgroundColor: '#FFFCF6' },
+  authCountryCode: { color: P.ink, fontSize: 18, fontWeight: '600', marginRight: 12 },
+  authPhoneField: { flex: 1, minWidth: 0, minHeight: 64, paddingVertical: 12, fontSize: 17, color: P.ink },
   primaryBtn: { backgroundColor: P.green, minHeight: 60, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, marginTop: 1, elevation: 2 },
   primaryText: { color: P.white, fontSize: 16, fontWeight: '800' },
   phoneOrderBtn: { minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
@@ -1916,7 +1928,7 @@ const st = StyleSheet.create({
   switchText: { color: P.green, textAlign: 'center', fontWeight: '700', padding: 12 },
   footnote: { color: P.muted, fontSize: 11, textAlign: 'center', marginTop: 20 },
   topbar: { height: 76, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
-  topbarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'transparent', borderBottomWidth: 0, elevation: 0, zIndex: 40 },
+  topbarOverlay: { backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, elevation: 3, zIndex: 12 },
   brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   topLogo: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
