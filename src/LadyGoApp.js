@@ -1769,21 +1769,23 @@ export default function LadyGoApp() {
           </TouchableOpacity>
         </View>
         <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F6F0E4', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
-          <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
-          <View style={{flex:1}}>
-            <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
-            <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
+          <View style={st.driverModeSummary}>
+            <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
+            <View style={{flex:1, minWidth:0}}>
+              <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
+              <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
+            </View>
           </View>
           <TouchableOpacity onPress={toggleDriverShift} disabled={driverPresenceLoading}
-            style={{backgroundColor:driverOnline?'#FFFFFF':P.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
+            style={[st.driverShiftAction, {backgroundColor:driverOnline?'#FFFFFF':P.green}]}>
             {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.green:P.white}/> :
-              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
+              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900',fontSize:15}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
           </TouchableOpacity>
         </View>
         <View style={st.adminStats}>
           <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>o.offer_id).length}</Text><Text style={st.adminStatLabel}>Предложения</Text></View>
           <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length}</Text><Text style={st.adminStatLabel}>Активные</Text></View>
-          <View style={st.adminStat}><Text style={st.adminStatValue}>{fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))}</Text><Text style={st.adminStatLabel}>Заработано</Text></View>
+          <View style={st.adminStat}><Text style={[st.adminStatValue, {fontSize:17}]}>{fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))}</Text><Text style={st.adminStatLabel}>Заработано</Text></View>
         </View>
         <View style={st.adminTabs}>
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
@@ -1936,38 +1938,38 @@ const st = StyleSheet.create({
   phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
   switchText: { color: P.green, textAlign: 'center', fontWeight: '700', padding: 12 },
   footnote: { color: P.muted, fontSize: 11, textAlign: 'center', marginTop: 20 },
-  topbar: { height: 76, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
+  topbar: { minHeight: 76, height: 'auto', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', rowGap: 7, columnGap: 8, alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
   topbarOverlay: { backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, elevation: 3, zIndex: 12 },
-  brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  topLogo: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerAction: { width: 44, height: 44, borderRadius: 22, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.line },
+  brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 112 },
+  topLogo: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale, flexShrink: 0 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  headerAction: { width: 38, height: 38, borderRadius: 19, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.line },
   headerActionIcon: { color: P.green, fontSize: 23, fontWeight: '700' },
   notificationDot: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: P.gold, borderWidth: 1, borderColor: P.white },
-  logoSmall: { color: P.green, fontSize: 25, fontWeight: '900', letterSpacing: -1 },
-  topSub: { color: P.muted, fontSize: 10, marginTop: -2 },
+  logoSmall: { color: P.green, fontSize: 22, fontWeight: '900', letterSpacing: -1 },
+  topSub: { color: P.muted, fontSize: 9, marginTop: -2 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  modeSwitch: { flexDirection: 'row', backgroundColor: P.pale, borderRadius: 16, padding: 4, gap: 3, borderWidth: 1, borderColor: P.line, flexShrink: 1 },
-  modeOption: { paddingHorizontal: 9, paddingVertical: 9, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  modeSwitch: { flexDirection: 'row', backgroundColor: P.pale, borderRadius: 15, padding: 3, gap: 2, borderWidth: 1, borderColor: P.line, flexShrink: 1, maxWidth: 142 },
+  modeOption: { paddingHorizontal: 6, paddingVertical: 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexShrink: 1 },
   modeOptionActive: { backgroundColor: P.green, elevation: 2, shadowColor: P.green, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
-  modeText: { color: P.muted, fontSize: 10, fontWeight: '900' },
+  modeText: { color: P.muted, fontSize: 9, fontWeight: '900' },
   modeTextActive: { color: P.white },
-  adminTopButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
+  adminTopButton: { paddingHorizontal: 9, paddingVertical: 9, borderRadius: 12, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9', flexShrink: 0 },
   adminTopButtonActive: { backgroundColor: P.green, borderColor: P.green },
   adminTopButtonText: { color: P.green, fontSize: 12, fontWeight: '900' },
   adminTopButtonTextActive: { color: P.white },
   adminRefresh: { width: 42, height: 42, borderRadius: 14, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   adminRefreshText: { color: P.green, fontSize: 25, fontWeight: '900' },
-  adminStats: { flexDirection: 'row', gap: 9 },
-  adminStat: { flex: 1, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 13, gap: 5 },
-  adminStatValue: { color: P.green, fontSize: 24, fontWeight: '900' },
-  adminStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800' },
+  adminStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  adminStat: { flex: 1, minWidth: 88, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 11, gap: 5 },
+  adminStatValue: { color: P.green, fontSize: 22, fontWeight: '900', flexShrink: 1 },
+  adminStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800', lineHeight: 14, flexShrink: 1 },
   adminHero: { flexDirection:'row', alignItems:'center', gap:12, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:'#E8DEC9', borderRadius:20, padding:16 },
   adminEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
-  adminTabs: { flexDirection:'row', gap:7, flexWrap:'wrap' },
-  adminTab: { paddingHorizontal:12, paddingVertical:11, borderRadius:13, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line },
+  adminTabs: { flexDirection:'row', gap:7, flexWrap:'wrap', alignItems:'stretch' },
+  adminTab: { paddingHorizontal:10, paddingVertical:10, borderRadius:13, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line, minHeight:40, justifyContent:'center', maxWidth:'100%' },
   adminTabActive: { backgroundColor:P.green, borderColor:P.green },
-  adminTabText: { color:P.muted, fontSize:11, fontWeight:'800' },
+  adminTabText: { color:P.muted, fontSize:10, fontWeight:'800', flexShrink:1 },
   adminTabTextActive: { color:P.white },
   adminApplicationCard: { backgroundColor:P.white, borderWidth:1, borderColor:P.line, borderRadius:18, padding:15, gap:8 },
   adminApplicantName: { color:P.ink, fontSize:16, fontWeight:'900', flexShrink:1 },
@@ -1996,18 +1998,20 @@ const st = StyleSheet.create({
   driverSubtitle: { color: P.muted, fontSize: 12, lineHeight: 17, marginTop: -2 },
   driverRefresh: { width: 44, height: 44, borderRadius: 15, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   driverRefreshText: { color: P.green, fontSize: 26, fontWeight: '900' },
-  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
+  driverModeHint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 14, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
+  driverModeSummary: { flexDirection: 'row', alignItems: 'center', gap: 11, width: '100%' },
+  driverShiftAction: { width: '100%', minHeight: 50, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 11 },
   driverModeIcon: { fontSize: 24 },
-  driverModeTitle: { color: P.ink, fontSize: 13, fontWeight: '900' },
-  driverModeSub: { color: P.muted, fontSize: 10, marginTop: 3 },
+  driverModeTitle: { color: P.ink, fontSize: 14, fontWeight: '900', flexShrink: 1 },
+  driverModeSub: { color: P.muted, fontSize: 11, lineHeight: 15, marginTop: 3, flexShrink: 1 },
   driverOnlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  shiftButton: { minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  shiftButton: { minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, flexShrink: 1 },
   shiftButtonOff: { backgroundColor: P.green },
   shiftButtonText: { color: P.white, fontSize: 15, fontWeight: '900' },
   driverStatsGrid: { flexDirection: 'row', gap: 8 },
   driverStatCard: { flex: 1, backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: P.line, borderRadius: 15, padding: 12, gap: 7 },
-  driverStatValue: { color: P.green, fontSize: 24, fontWeight: '900' },
-  driverStatLabel: { color: P.muted, fontSize: 9, fontWeight: '800', lineHeight: 13 },
+  driverStatValue: { color: P.green, fontSize: 22, fontWeight: '900', flexShrink: 1 },
+  driverStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800', lineHeight: 14 },
   driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1F2923', borderRadius: 18, padding: 16 },
   driverEarningsLabel: { color: '#E8DEC9', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   driverEarningsValue: { color: P.white, fontSize: 25, fontWeight: '900', marginTop: 5 },
@@ -2123,7 +2127,7 @@ const st = StyleSheet.create({
   suggestionTitle: { color: P.ink, fontSize: 15, fontWeight: '700' },
   suggestionSub: { color: P.muted, fontSize: 12, marginTop: 3 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
-  pageContent: { padding: 18, gap: 13, paddingBottom: 28 },
+  pageContent: { paddingHorizontal: 16, paddingTop: 18, gap: 13, paddingBottom: 46 },
   pageTitle: { color: P.ink, fontSize: 27, fontWeight: '900', marginBottom: 5 },
   emptyCard: { alignItems: 'center', padding: 28, backgroundColor: '#FFFCF6', borderRadius: 20, gap: 10 },
   emptyIcon: { color: P.green, fontSize: 38 },
