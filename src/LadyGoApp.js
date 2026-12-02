@@ -1868,7 +1868,7 @@ export default function LadyGoApp() {
       <Text style={st.applicationFieldLabel}>Цвет автомобиля</Text>
       <TextInput style={st.authInput} placeholder="Например, белый" placeholderTextColor={P.placeholder} value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
       <Text style={st.applicationFieldLabel}>Государственный номер</Text>
-      <TextInput style={st.authInput} placeholder="Например, А123ВС 26" placeholderTextColor={P.placeholder} value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
+      <TextInput style={st.authInput} placeholder="Например, А123ВС 12" placeholderTextColor={P.placeholder} value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
       <Text style={st.applicationFieldLabel}>Год выпуска</Text>
       <TextInput style={st.authInput} placeholder="Например, 2020" placeholderTextColor={P.placeholder} keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
       <Text style={st.applicationFieldLabel}>Водительские документы</Text>
