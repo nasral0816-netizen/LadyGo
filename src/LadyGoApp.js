@@ -116,7 +116,7 @@ TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
 
 const P = {
   green: '#176344', gold: '#C79A38', pale: '#F6F0E4', ink: '#1F2923',
-  muted: '#756F63', line: '#E8DEC9', white: '#FFFCF6',
+  muted: '#756F63', placeholder: '#AAA69C', line: '#E8DEC9', white: '#FFFCF6',
   map: 'https://tiles.openfreemap.org/styles/liberty'
 };
 const TARIFFS = [
@@ -1854,16 +1854,25 @@ export default function LadyGoApp() {
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <Text style={st.pageTitle}>Анкета водителя</Text>
       <Text style={st.muted}>Заполни данные. После отправки администратор проверит заявку лично.</Text>
-      <TextInput style={st.authInput} placeholder="ФИО полностью *" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))}/>
-      <TextInput style={st.authInput} placeholder="Телефон *" keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
-      <TextInput style={st.authInput} placeholder="Стаж вождения" value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
+      <Text style={st.applicationFieldLabel}>ФИО</Text>
+      <TextInput style={st.authInput} placeholder="Например, Иванов Иван Иванович" placeholderTextColor={P.placeholder} value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))} autoCapitalize="words"/>
+      <Text style={st.applicationFieldLabel}>Номер телефона</Text>
+      <TextInput style={st.authInput} placeholder="+7 999 123-45-67" placeholderTextColor={P.placeholder} keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
+      <Text style={st.applicationFieldLabel}>Стаж вождения</Text>
+      <TextInput style={st.authInput} placeholder="Например, 5 лет" placeholderTextColor={P.placeholder} value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
       <Text style={st.sectionTitle}>Автомобиль</Text>
-      <TextInput style={st.authInput} placeholder="Марка *" value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
-      <TextInput style={st.authInput} placeholder="Модель *" value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
-      <TextInput style={st.authInput} placeholder="Цвет" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
-      <TextInput style={st.authInput} placeholder="Госномер" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v}))}/>
-      <TextInput style={st.authInput} placeholder="Год выпуска" keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v}))}/>
-      <TextInput style={st.authInput} placeholder="Информация о водительских документах" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
+      <Text style={st.applicationFieldLabel}>Марка автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, Kia" placeholderTextColor={P.placeholder} value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
+      <Text style={st.applicationFieldLabel}>Модель автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, Rio" placeholderTextColor={P.placeholder} value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
+      <Text style={st.applicationFieldLabel}>Цвет автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например, белый" placeholderTextColor={P.placeholder} value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
+      <Text style={st.applicationFieldLabel}>Государственный номер</Text>
+      <TextInput style={st.authInput} placeholder="Например, А123ВС 26" placeholderTextColor={P.placeholder} value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
+      <Text style={st.applicationFieldLabel}>Год выпуска</Text>
+      <TextInput style={st.authInput} placeholder="Например, 2020" placeholderTextColor={P.placeholder} keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
+      <Text style={st.applicationFieldLabel}>Водительские документы</Text>
+      <TextInput style={st.authInput} placeholder="Например, категория B, серия и номер ВУ" placeholderTextColor={P.placeholder} value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
       <Text style={st.sectionTitle}>Фотографии</Text>
       <View style={st.adminPhotoRow}>
         <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('avatar')}><Text style={st.applicationPhotoText}>{applicationAvatar?'✓ Фото профиля добавлено':'+ Фото профиля'}</Text></TouchableOpacity>
@@ -2076,7 +2085,8 @@ const st = StyleSheet.create({
   locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F6F0E4', padding: 11, borderRadius: 12 },
   routeMetaText: { color: P.muted, fontSize: 12, fontWeight: '700', flexShrink: 1, lineHeight: 18 },
-  sectionTitle: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 6 },
+  sectionTitle: { color: P.ink, fontSize: 18, fontWeight: '800', marginTop: 10, marginBottom: 2 },
+  applicationFieldLabel: { color: '#77766F', fontSize: 13, fontWeight: '600', marginBottom: -7, marginLeft: 3 },
   tariffs: { flexDirection: 'row', gap: 7, marginTop: 1 },
   tariff: { flex: 1, minHeight: 88, borderWidth: 1, borderColor: P.line, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, gap: 5, backgroundColor: '#FBF8F1' },
   tariffSelected: { borderColor: P.gold, backgroundColor: '#F4EBD5', borderWidth: 2, shadowColor: P.gold, shadowOpacity: 0.16, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
