@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder,
+  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
 import { YandexMapView, Marker, Polyline, geocodeAddress, findDrivingRoutes } from 'expo-yandex-mapkit';
@@ -331,6 +331,10 @@ export default function LadyGoApp() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
+  const [incomingOffer, setIncomingOffer] = useState(null);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
+  const offerSlideX = useRef(new Animated.Value(0)).current;
+  const offerAutoHandled = useRef(false);
   const [driverPrices, setDriverPrices] = useState({});
   const [driverSection, setDriverSection] = useState('overview');
   const [driverLoading, setDriverLoading] = useState(false);
@@ -466,7 +470,7 @@ export default function LadyGoApp() {
       setSession(next);
       if (next?.user) await loadProfile(next.user); else { setProfile(null); setOrders([]); setActiveOrder(null); }
     }) || { data: { subscription: null } };
-    return () => { alive = false; listener?.subscription?.unsubscribe(); };
+    return () => { alive = false; listener?.subscription?.unsubscribe?.(); };
   }, [loadProfile]);
 
   useEffect(() => {
@@ -493,7 +497,7 @@ export default function LadyGoApp() {
       ]);
       return true;
     });
-    return () => subscription.remove();
+    return () => subscription?.remove?.();
   }, [searchField, tab]);
 
   useEffect(() => {
@@ -502,7 +506,7 @@ export default function LadyGoApp() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
         filter: 'passenger_id=eq.' + session.user.id }, () => loadOrders())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
 
   useEffect(() => {
@@ -693,7 +697,7 @@ export default function LadyGoApp() {
     });
     return () => {
       alive = false;
-      responseSubscription.remove();
+      responseSubscription?.remove?.();
     };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
@@ -1180,6 +1184,17 @@ export default function LadyGoApp() {
 
   const toggleDriverShift = async () => {
     if (!session?.user?.id || driverPresenceLoading) return;
+    if (driverOnline) {
+      const activeTrip = driverOrders.find(order => order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status));
+      if (activeTrip) {
+        Alert.alert('Нельзя завершить смену', 'У вас есть активная поездка. Сначала завершите её, после этого можно будет выйти с линии.');
+        return;
+      }
+      if (incomingOffer) {
+        Alert.alert('Есть новый заказ', 'Сначала примите заказ или отклоните предложение.');
+        return;
+      }
+    }
     setDriverPresenceLoading(true);
     try {
       if (driverOnline) {
@@ -1213,7 +1228,9 @@ export default function LadyGoApp() {
   };
 
   const acceptDriverOrder = async order => {
-    if (!order?.id || !order?.offer_id || busy) return;
+    if (!order?.id || !order?.offer_id || busy || offerAutoHandled.current) return;
+    offerAutoHandled.current = true;
+    Vibration.cancel();
     const price = Number(order.estimated_price_rub || order.price_rub || driverPrices[order.id]);
     if (!Number.isFinite(price) || price <= 0) {
       Alert.alert('Цена не рассчитана', 'Заказ нельзя принять: отсутствует подтверждённая стоимость.');
@@ -1225,22 +1242,96 @@ export default function LadyGoApp() {
         p_order_id: order.id, p_price: price
       });
       if (error) throw error;
+      setIncomingOffer(null);
       await loadDriverOrders();
       Alert.alert('Заказ назначен вам', 'Пассажир увидит ваши данные и статус поездки.');
     } catch (e) {
+      offerAutoHandled.current = false;
       Alert.alert('Не удалось принять заказ', translateError(e));
       await loadDriverOrders();
     } finally { setBusy(false); }
   };
 
   const declineDriverOrder = async order => {
-    if (!order?.id) return;
+    if (!order?.id || !order?.offer_id) return;
+    if (offerAutoHandled.current && incomingOffer?.offer_id === order.offer_id) return;
+    offerAutoHandled.current = true;
+    Vibration.cancel();
+    if (incomingOffer?.offer_id === order.offer_id) setIncomingOffer(null);
     try {
       const { error } = await supabase.rpc('ladygo_decline_order', { p_order_id: order.id });
       if (error) throw error;
       await loadDriverOrders();
-    } catch (e) { Alert.alert('Не удалось отклонить заказ', translateError(e)); }
+    } catch (e) {
+      offerAutoHandled.current = false;
+      Alert.alert('Не удалось отклонить заказ', translateError(e));
+      await loadDriverOrders();
+    }
   };
+
+  useEffect(() => {
+    if (profile?.role !== 'driver' || !driverOnline) {
+      setIncomingOffer(null);
+      return;
+    }
+    const nextOffer = driverOrders.find(order => order.offer_id && order.offer_expires_at);
+    setIncomingOffer(current => {
+      if (!nextOffer) return null;
+      if (current?.offer_id === nextOffer.offer_id) return current;
+      offerAutoHandled.current = false;
+      offerSlideX.setValue(0);
+      return nextOffer;
+    });
+  }, [driverOrders, driverOnline, profile?.role]);
+
+  useEffect(() => {
+    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
+      setOfferSecondsLeft(15);
+      Vibration.cancel();
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(incomingOffer.offer_expires_at).getTime() - Date.now()) / 1000));
+      setOfferSecondsLeft(remaining);
+      if (remaining <= 0 && !offerAutoHandled.current) {
+        offerAutoHandled.current = true;
+        Vibration.cancel();
+        declineDriverOrder(incomingOffer);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [incomingOffer?.offer_id]);
+
+  useEffect(() => {
+    if (!incomingOffer?.offer_id) {
+      Vibration.cancel();
+      return;
+    }
+    Vibration.vibrate([0, 650, 250, 650, 250, 650], true);
+    return () => Vibration.cancel();
+  }, [incomingOffer?.offer_id]);
+
+  const offerPanResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dx > 4,
+    onPanResponderMove: (_, gesture) => {
+      offerSlideX.setValue(Math.max(0, Math.min(gesture.dx, 205)));
+    },
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dx >= 125 && incomingOffer && !busy) {
+        Animated.timing(offerSlideX, { toValue: 205, duration: 120, useNativeDriver: true }).start(() => {
+          acceptDriverOrder(incomingOffer);
+        });
+      } else {
+        Animated.spring(offerSlideX, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
+      }
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(offerSlideX, { toValue: 0, useNativeDriver: true }).start();
+    }
+  }), [incomingOffer, busy, offerSlideX, acceptDriverOrder]);
 
   const updateDriverStatus = async (order, status) => {
     if (!order?.id) return;
@@ -1799,7 +1890,7 @@ export default function LadyGoApp() {
     {tab === 'driver' && profile?.role === 'driver' && (() => {
       const mine = driverOrders.filter(o => o.driver_id === session.user.id);
       const active = mine.filter(o => ['accepted','arrived','in_progress'].includes(o.status));
-      const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id);
+      const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id && !o.offer_id);
       const history = mine.filter(o => ['completed','cancelled','declined'].includes(o.status));
       const earnings = history.filter(o => o.status === 'completed').reduce((sum,o) => sum + Number(o.price_rub || 0), 0);
       const shown = driverSection === 'available' ? available
@@ -1963,11 +2054,46 @@ export default function LadyGoApp() {
 
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
-      <Text style={st.footnote}>LadyGo · 6.9.2 · Создано независимым автором @acyma</Text>
+      <Text style={st.footnote}>LadyGo · 6.9.6 · Создано независимым автором @acyma</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
       {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
+    {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
+      <View style={st.offerCard}>
+        <View style={st.offerTopRow}>
+          <View style={{flex:1}}>
+            <Text style={st.offerEyebrow}>LADYGO · НОВОЕ ПРЕДЛОЖЕНИЕ</Text>
+            <Text style={st.offerTitle}>Новый заказ</Text>
+          </View>
+          <View style={st.offerTimer}>
+            <Text style={st.offerTimerNumber}>{offerSecondsLeft}</Text>
+            <Text style={st.offerTimerCaption}>секунд</Text>
+          </View>
+        </View>
+        <View style={st.offerPriceRow}>
+          <Text style={st.offerPrice}>{fmt(incomingOffer.price_rub || incomingOffer.estimated_price_rub || 0)}</Text>
+          <Text style={st.offerPriceCaption}>Стоимость поездки</Text>
+        </View>
+        <View style={st.offerRouteRow}>
+          <View style={st.offerRouteRail}><View style={st.offerRouteDot}/><View style={st.offerRouteLine}/><View style={st.offerRouteDotEnd}/></View>
+          <View style={{flex:1,gap:12}}>
+            <View><Text style={st.offerRouteLabel}>ОТКУДА</Text><Text style={st.offerAddress}>{incomingOffer.pickup_address || 'Адрес подачи не указан'}</Text></View>
+            <View><Text style={st.offerRouteLabel}>КУДА</Text><Text style={st.offerAddress}>{incomingOffer.destination_address || 'Адрес назначения не указан'}</Text></View>
+          </View>
+        </View>
+        <Text style={st.offerSwipeHint}>Проведите зелёную кнопку вправо, чтобы принять</Text>
+        <View style={st.offerSliderTrack}>
+          <Text style={st.offerSliderText}>ПРИНЯТЬ ЗАКАЗ</Text>
+          <Animated.View {...offerPanResponder.panHandlers} style={[st.offerSliderThumb,{transform:[{translateX:offerSlideX}]}]}>
+            <Text style={st.offerSliderArrow}>›</Text>
+          </Animated.View>
+        </View>
+        <TouchableOpacity style={st.offerDeclineButton} onPress={()=>declineDriverOrder(incomingOffer)}>
+          <Text style={st.offerDeclineText}>Отклонить заказ</Text>
+        </TouchableOpacity>
+      </View>
+    </View>}
   </SafeAreaView>;
 }
 
@@ -2042,6 +2168,31 @@ const st = StyleSheet.create({
   applicationPhotoText: { color:P.green, fontSize:11, fontWeight:'900', textAlign:'center' },
   adultConfirm: { padding:14, borderRadius:14, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line },
   adultConfirmText: { color:P.ink, fontSize:13, fontWeight:'800' },
+  offerOverlay: { position:'absolute', top:0, left:0, right:0, bottom:0, zIndex:1000, elevation:40, backgroundColor:'rgba(16,35,25,0.58)', justifyContent:'center', paddingHorizontal:18, paddingVertical:24 },
+  offerCard: { backgroundColor:P.white, borderRadius:28, padding:20, gap:15, borderWidth:1, borderColor:'#E8DEC9', elevation:18 },
+  offerTopRow: { flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:12 },
+  offerEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.1, marginBottom:5 },
+  offerTitle: { color:P.ink, fontSize:25, fontWeight:'900' },
+  offerTimer: { width:64, height:64, borderRadius:20, backgroundColor:'#F7EBDD', alignItems:'center', justifyContent:'center' },
+  offerTimerNumber: { color:'#9C4B22', fontSize:24, fontWeight:'900', lineHeight:27 },
+  offerTimerCaption: { color:'#9C4B22', fontSize:9, fontWeight:'800' },
+  offerPriceRow: { backgroundColor:'#EAF4EC', borderRadius:17, padding:13, flexDirection:'row', alignItems:'center', justifyContent:'space-between' },
+  offerPrice: { color:P.green, fontSize:25, fontWeight:'900' },
+  offerPriceCaption: { color:P.muted, fontSize:11, fontWeight:'700' },
+  offerRouteRow: { flexDirection:'row', gap:12, paddingVertical:4 },
+  offerRouteRail: { width:13, alignItems:'center', paddingTop:5 },
+  offerRouteDot: { width:10, height:10, borderRadius:5, backgroundColor:P.green },
+  offerRouteLine: { width:2, height:31, backgroundColor:'#C7DDCE' },
+  offerRouteDotEnd: { width:10, height:10, borderRadius:5, backgroundColor:P.gold },
+  offerRouteLabel: { color:P.muted, fontSize:9, fontWeight:'900', letterSpacing:0.8, marginBottom:3 },
+  offerAddress: { color:P.ink, fontSize:13, fontWeight:'700', lineHeight:19 },
+  offerSwipeHint: { color:P.muted, fontSize:11, fontWeight:'700', textAlign:'center' },
+  offerSliderTrack: { height:66, borderRadius:19, backgroundColor:'#EAF4EC', justifyContent:'center', alignItems:'center', overflow:'hidden', paddingHorizontal:6 },
+  offerSliderText: { color:P.green, fontSize:12, fontWeight:'900', letterSpacing:0.7 },
+  offerSliderThumb: { position:'absolute', left:6, top:6, width:54, height:54, borderRadius:16, backgroundColor:P.green, alignItems:'center', justifyContent:'center', elevation:5 },
+  offerSliderArrow: { color:P.white, fontSize:36, fontWeight:'900', lineHeight:39 },
+  offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E8DEC9', backgroundColor:'#FBF8F1', alignItems:'center', justifyContent:'center' },
+  offerDeclineText: { color:P.ink, fontSize:13, fontWeight:'900' },
   driverNavigationCard: { backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 12, gap: 10, overflow: 'hidden' },
   driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   driverEyebrow: { color: P.green, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 5 },
