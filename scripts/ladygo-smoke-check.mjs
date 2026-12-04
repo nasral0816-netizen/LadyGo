@@ -23,6 +23,7 @@ assert.ok(packageJson.scripts?.['test:smoke'], 'Smoke test script is registered'
 const shiftCleanup = app.slice(app.indexOf("if (profile?.role !== 'driver' || !session?.user?.id || !driverOnline || !supabase) return;"), app.indexOf("  }, [profile?.role, session?.user?.id, driverOnline]);"));
 assert.ok(shiftCleanup.includes('Promise.resolve().then(() => supabase.rpc('), 'Driver shift cleanup wraps Supabase RPC in a native Promise');
 assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n        p_is_online: false, p_latitude: null, p_longitude: null, p_heading: null\n      }).catch"), 'Driver shift cleanup does not call catch directly on the PostgREST builder');
+assert.ok(app.includes("sound: 'driver_order.wav'") && app.includes("driver-order-offers-v2") && app.includes('scheduleNotificationAsync'), 'Incoming driver offers trigger the bundled sound');
 
 console.log('LadyGo static smoke checks: PASS');
 console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, offer timer/duplicate guard, driver fare privacy.');
