@@ -11,6 +11,16 @@ import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
 import { supabase } from './supabase';
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true
+  })
+});
+
 
 function LineIcon({ name, size = 24, color = '#176344' }) {
   const scale = size / 24;
@@ -646,10 +656,17 @@ export default function LadyGoApp() {
       try {
         if (Platform.OS === 'android') {
           await Notifications.setNotificationChannelAsync('driver-orders', {
-            name: 'Заказы LadyGo',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 250, 150, 250],
+            name: 'Уведомления LadyGo',
+            importance: Notifications.AndroidImportance.HIGH,
+            vibrationPattern: [0, 180, 100, 180],
             sound: 'default'
+          });
+          await Notifications.setNotificationChannelAsync('driver-order-offers', {
+            name: 'Новые заказы LadyGo',
+            description: 'Звуковое оповещение о новом заказе водителю',
+            importance: Notifications.AndroidNotificationImportance.MAX,
+            vibrationPattern: [0, 300, 150, 300, 150, 300],
+            sound: 'driver-order.wav'
           });
         }
         let permission = await Notifications.getPermissionsAsync();
