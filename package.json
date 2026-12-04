@@ -8,7 +8,8 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "build:android": "eas build --platform android --profile apk",
-    "build:android:apk": "eas build --platform android --profile apk"
+    "build:android:apk": "eas build --platform android --profile apk",
+    "test:smoke": "node scripts/ladygo-smoke-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
