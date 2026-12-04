@@ -327,6 +327,8 @@ export default function LadyGoApp() {
   const [driverOnline, setDriverOnline] = useState(false);
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
+  const [driverRoute, setDriverRoute] = useState([]);
+  const [driverRouteInfo, setDriverRouteInfo] = useState(null);
   const [driverVehicle, setDriverVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
@@ -563,6 +565,7 @@ export default function LadyGoApp() {
           accuracy: Location.Accuracy.High, timeInterval: 6000, distanceInterval: 20
         }, async position => {
           if (!alive) return;
+          setDriverLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, heading: position.coords.heading });
           const { error } = await supabase.rpc('ladygo_driver_heartbeat', {
             p_is_online: true,
             p_latitude: position.coords.latitude,
@@ -597,6 +600,44 @@ export default function LadyGoApp() {
     const refresh = setInterval(loadDriverOrders, 15000);
     return () => { clearInterval(refresh); supabase.removeChannel(channel); };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
+
+  useEffect(() => {
+    if (profile?.role !== 'driver' || !session?.user?.id || !supabase) return;
+    const channel = supabase.channel('ladygo-own-driver-location-' + session.user.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations', filter: 'driver_id=eq.' + session.user.id }, payload => {
+        const row = payload.new;
+        if (row?.latitude != null && row?.longitude != null) setDriverLocation({ latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading });
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [profile?.role, session?.user?.id]);
+
+  useEffect(() => {
+    if (profile?.role !== 'driver') { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    const active = driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status));
+    if (!active) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    let alive = true;
+    const buildDriverRoute = async () => {
+      const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
+      const destinationPoint = active.destination_lat != null && active.destination_lng != null ? { latitude: Number(active.destination_lat), longitude: Number(active.destination_lng) } : null;
+      const toPickup = active.status === 'accepted' && driverLocation && pickupPoint;
+      const origin = toPickup ? driverLocation : pickupPoint;
+      const target = toPickup ? pickupPoint : destinationPoint;
+      if (!origin || !target) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+      try {
+        const routes = await findDrivingRoutes([origin, target], { vehicleType: 'taxi' });
+        const first = routes?.[0];
+        const points = (first?.points || []).map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        if (alive && points.length > 1) {
+          const km = calculatePolylineKm(points);
+          const minutes = parseRouteMinutes(first.timeWithTraffic || first.time || first.duration || first.durationSeconds, km);
+          setDriverRoute(points);
+          setDriverRouteInfo({ km: km.toFixed(1), minutes, label: toPickup ? 'До пассажира' : 'До пункта назначения' });
+        }
+      } catch (_) { if (alive) { setDriverRoute([]); setDriverRouteInfo(null); } }
+    };
+    buildDriverRoute();
+    return () => { alive = false; };
+  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude]);
 
   useEffect(() => {
     if (profile?.role !== 'driver' || !session?.user?.id || !supabase || !Device.isDevice) return;
@@ -1596,7 +1637,7 @@ export default function LadyGoApp() {
     {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
       <View style={st.adminHero}>
         <View style={{flex:1}}>
-          <Text style={st.adminEyebrow}>LADYGO CONTROL CENTER</Text>
+          <Text style={st.adminEyebrow}>ПАНЕЛЬ УПРАВЛЕНИЯ LADYGO</Text>
           <Text style={st.pageTitle}>Администрирование</Text>
           <Text style={st.muted}>Заявки, водители и поездки — в одном месте</Text>
         </View>
@@ -1750,9 +1791,23 @@ export default function LadyGoApp() {
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
       return <ScrollView contentContainerStyle={st.pageContent}>
+        {active[0] && <View style={st.driverNavigationCard}>
+          <View style={st.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.driverEyebrow}>НАВИГАЦИЯ ВОДИТЕЛЯ</Text>
+              <Text style={st.heading}>{active[0].status === 'accepted' ? 'Маршрут к пассажиру' : active[0].status === 'arrived' ? 'Пассажир ожидает' : 'Маршрут поездки'}</Text>
+              <Text style={st.muted}>{driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Загружаем маршрут…'}</Text>
+            </View>
+            <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
+          </View>
+          <MapPanel pickup={active[0].status === 'accepted' && driverLocation ? driverLocation : (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null)}
+            destination={active[0].status === 'accepted' ? (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null) : (active[0].destination_lat != null && active[0].destination_lng != null ? { latitude: Number(active[0].destination_lat), longitude: Number(active[0].destination_lng) } : null)}
+            route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
+          <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
+        </View>}
         <View style={st.driverHeader}>
           <View style={{flex:1}}>
-            <Text style={st.driverEyebrow}>РАБОЧЕЕ ПРОСТРАНСТВО</Text>
+            <Text style={st.driverEyebrow}>РАБОЧИЙ РАЗДЕЛ</Text>
             <Text style={st.pageTitle}>Панель водителя</Text>
             <Text style={st.driverSubtitle}>Профиль водителя и данные автомобиля</Text>
           </View>
@@ -2086,10 +2141,10 @@ const st = StyleSheet.create({
   payText: { color: P.ink, fontSize: 12, fontWeight: '700' },
   phoneInput: { borderWidth: 1, borderColor: P.line, borderRadius: 13, padding: 14, fontSize: 14, color: P.ink },
   disabled: { opacity: 0.45 },
-  bottomNav: { height: 68, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 4 : 0, zIndex: 30, elevation: 12 },
-  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  navIcon: { color: '#87938A', fontSize: 21, fontWeight: '800' },
-  navLabel: { color: '#87938A', fontSize: 10, fontWeight: '700' },
+  bottomNav: { height: 82, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 5 : 0, paddingTop: 5, zIndex: 30, elevation: 12 },
+  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 72, paddingVertical: 5 },
+  navIcon: { color: '#87938A', fontSize: 24, fontWeight: '800' },
+  navLabel: { color: '#87938A', fontSize: 12, fontWeight: '800' },
   navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: P.white },
   searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, minHeight: 60, borderBottomWidth: 1, borderColor: P.line },
