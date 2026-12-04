@@ -37,7 +37,7 @@
           "isIosBackgroundLocationEnabled": true
         }
       ],
-      ["expo-notifications", { "sounds": ["./assets/sounds/driver-order.wav"] }],
+      ["expo-notifications", { "sounds": ["./assets/sounds/driver_order.wav"] }],
       [
         "expo-image-picker",
         {

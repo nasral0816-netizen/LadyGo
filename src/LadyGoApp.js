@@ -666,7 +666,7 @@ export default function LadyGoApp() {
             description: 'Звуковое оповещение о новом заказе водителю',
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 300, 150, 300, 150, 300],
-            sound: 'driver-order.wav'
+            sound: 'driver_order.wav'
           });
         }
         let permission = await Notifications.getPermissionsAsync();
