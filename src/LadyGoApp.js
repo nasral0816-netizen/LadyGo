@@ -670,7 +670,7 @@ export default function LadyGoApp() {
             vibrationPattern: [0, 180, 100, 180],
             sound: 'default'
           });
-          await Notifications.setNotificationChannelAsync('driver-order-offers', {
+          await Notifications.setNotificationChannelAsync('driver-order-offers-v2', {
             name: 'Новые заказы LadyGo',
             description: 'Звуковое оповещение о новом заказе водителю',
             importance: Notifications.AndroidImportance.MAX,
@@ -1360,6 +1360,34 @@ export default function LadyGoApp() {
     Vibration.vibrate([0, 650, 250, 650, 250, 650], true);
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
+
+  // Play the bundled custom order tone even while the driver screen is open.
+  // Android uses a fresh channel ID because sound settings on an existing channel are immutable.
+  useEffect(() => {
+    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') return;
+    let alive = true;
+    let notificationId = null;
+    (async () => {
+      try {
+        notificationId = await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Новый заказ LadyGo',
+            body: 'Откройте приложение, чтобы принять или отклонить заказ.',
+            sound: 'driver_order.wav',
+            ...(Platform.OS === 'android' ? { channelId: 'driver-order-offers-v2' } : {})
+          },
+          trigger: null
+        });
+        if (!alive && notificationId) await Notifications.dismissNotificationAsync(notificationId);
+      } catch (error) {
+        console.warn('LadyGo driver offer sound failed:', error?.message);
+      }
+    })();
+    return () => {
+      alive = false;
+      if (notificationId) void Promise.resolve().then(() => Notifications.dismissNotificationAsync(notificationId)).catch(() => {});
+    };
+  }, [incomingOffer?.offer_id, incomingOffer?.offer_expires_at, driverOnline, profile?.role]);
 
   const offerPanResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
