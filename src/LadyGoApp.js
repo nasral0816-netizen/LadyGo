@@ -664,7 +664,7 @@ export default function LadyGoApp() {
           await Notifications.setNotificationChannelAsync('driver-order-offers', {
             name: 'Новые заказы LadyGo',
             description: 'Звуковое оповещение о новом заказе водителю',
-            importance: Notifications.AndroidNotificationImportance.MAX,
+            importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 300, 150, 300, 150, 300],
             sound: 'driver-order.wav'
           });
