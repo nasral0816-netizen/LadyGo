@@ -1233,6 +1233,7 @@ export default function LadyGoApp() {
     Vibration.cancel();
     const price = Number(order.estimated_price_rub || order.price_rub || driverPrices[order.id]);
     if (!Number.isFinite(price) || price <= 0) {
+      offerAutoHandled.current = false;
       Alert.alert('Цена не рассчитана', 'Заказ нельзя принять: отсутствует подтверждённая стоимость.');
       return;
     }
