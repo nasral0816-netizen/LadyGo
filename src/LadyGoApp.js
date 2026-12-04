@@ -2025,6 +2025,7 @@ const st = StyleSheet.create({
   applicationPhotoText: { color:P.green, fontSize:11, fontWeight:'900', textAlign:'center' },
   adultConfirm: { padding:14, borderRadius:14, backgroundColor:'#F6F0E4', borderWidth:1, borderColor:P.line },
   adultConfirmText: { color:P.ink, fontSize:13, fontWeight:'800' },
+  driverNavigationCard: { backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 12, gap: 10, overflow: 'hidden' },
   driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   driverEyebrow: { color: P.green, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 5 },
   driverSubtitle: { color: P.muted, fontSize: 12, lineHeight: 17, marginTop: -2 },
