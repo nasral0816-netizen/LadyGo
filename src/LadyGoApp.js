@@ -1222,7 +1222,7 @@ export default function LadyGoApp() {
     setBusy(true);
     try {
       const { error } = await supabase.rpc('ladygo_accept_order', {
-        p_order_id: order.id, p_price_rub: price
+        p_order_id: order.id, p_price: price
       });
       if (error) throw error;
       await loadDriverOrders();
