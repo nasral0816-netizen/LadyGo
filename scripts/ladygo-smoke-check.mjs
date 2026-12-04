@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
+const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
+const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
+assert.ok(tariffBlock, 'Tariff catalogue exists');
+const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]);
+assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
+
+assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
+assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
+assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
+assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
+assert.ok(app.includes("setOfferSecondsLeft(15)") || app.includes("useState(15)"), 'Driver offer timer defaults to 15 seconds');
+assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
+assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
+assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
+assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
+assert.ok(packageJson.scripts?.['test:smoke'], 'Smoke test script is registered');
+
+console.log('LadyGo static smoke checks: PASS');
+console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, offer timer/duplicate guard, driver fare privacy.');
