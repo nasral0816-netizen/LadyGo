@@ -593,8 +593,8 @@ export default function LadyGoApp() {
     return () => {
       alive = false;
       watch?.remove?.();
-      Location.hasStartedLocationUpdatesAsync(LADYGO_DRIVER_LOCATION_TASK)
-        .then(started => started ? Location.stopLocationUpdatesAsync(LADYGO_DRIVER_LOCATION_TASK) : null)
+      Promise.resolve(Location.hasStartedLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK))
+        .then(started => started ? Location.stopLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK) : null)
         .catch(() => {});
       supabase.rpc('ladygo_driver_heartbeat', {
         p_is_online: false, p_latitude: null, p_longitude: null, p_heading: null
@@ -1252,9 +1252,9 @@ export default function LadyGoApp() {
     } finally { setBusy(false); }
   };
 
-  const declineDriverOrder = async order => {
+  const declineDriverOrder = async (order, automatic = false) => {
     if (!order?.id || !order?.offer_id) return;
-    if (offerAutoHandled.current && incomingOffer?.offer_id === order.offer_id) return;
+    if (offerAutoHandled.current && !automatic && incomingOffer?.offer_id === order.offer_id) return;
     offerAutoHandled.current = true;
     Vibration.cancel();
     if (incomingOffer?.offer_id === order.offer_id) setIncomingOffer(null);
@@ -1296,7 +1296,7 @@ export default function LadyGoApp() {
       if (remaining <= 0 && !offerAutoHandled.current) {
         offerAutoHandled.current = true;
         Vibration.cancel();
-        declineDriverOrder(incomingOffer);
+        declineDriverOrder(incomingOffer, true);
       }
     };
     tick();
