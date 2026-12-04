@@ -298,10 +298,10 @@ export default function LadyGoApp() {
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
   const [quoteExpanded, setQuoteExpanded] = useState(false);
-  const expandedMapHeight = Math.round(Math.min(440, Math.max(300, Dimensions.get('window').height * 0.44)));
+  const expandedMapHeight = Math.round(Math.min(640, Math.max(380, Dimensions.get('window').height * 0.58)));
   const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
   const animateMapHeight = useCallback((collapsed) => {
-    Animated.spring(mapHeight, { toValue: collapsed ? 176 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
+    Animated.spring(mapHeight, { toValue: collapsed ? 220 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
   }, [mapHeight, expandedMapHeight]);
   const mapPanResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
@@ -1450,7 +1450,7 @@ export default function LadyGoApp() {
       {profile?.role === 'admin' && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="gear" size={16} color={tab === 'admin' ? P.white : P.green}/><Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>Админ</Text></View>
       </TouchableOpacity>}
-      <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => setTab('orders')} accessibilityRole="button" accessibilityLabel="Уведомления и поездки"><LineIcon name="bell" size={23}/>{activeOrder ? <View style={st.notificationDot}/> : null}</TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
+      <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
@@ -1894,7 +1894,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · 6.9.2 · Создано независимым автором @acyma</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {([['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { if (profile?.role === 'driver') { setTab('driver'); loadDriverOrders(); } else setTab('apply'); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
   </SafeAreaView>;
 }
