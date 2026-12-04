@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
+import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
 
 Notifications.setNotificationHandler({
@@ -287,6 +288,7 @@ function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCap
 }
 
 export default function LadyGoApp() {
+  const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [boot, setBoot] = useState(true);
@@ -1361,31 +1363,25 @@ export default function LadyGoApp() {
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
 
-  // Play the bundled custom order tone even while the driver screen is open.
-  // Android uses a fresh channel ID because sound settings on an existing channel are immutable.
+  // Loop the bundled offer tone continuously while the 15-second offer is active.
+  // The player is stopped and rewound immediately when the offer ends or is handled.
   useEffect(() => {
-    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') return;
-    let alive = true;
-    let notificationId = null;
-    (async () => {
-      try {
-        notificationId = await Notifications.scheduleNotificationAsync({
-          content: {
-            title: 'Новый заказ LadyGo',
-            body: 'Откройте приложение, чтобы принять или отклонить заказ.',
-            sound: 'driver_order.wav',
-            ...(Platform.OS === 'android' ? { channelId: 'driver-order-offers-v2' } : {})
-          },
-          trigger: null
-        });
-        if (!alive && notificationId) await Notifications.dismissNotificationAsync(notificationId);
-      } catch (error) {
-        console.warn('LadyGo driver offer sound failed:', error?.message);
-      }
-    })();
+    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
+      offerAudioPlayer.pause();
+      offerAudioPlayer.seekTo(0);
+      return;
+    }
+    try {
+      offerAudioPlayer.volume = 1.0;
+      offerAudioPlayer.loop = true;
+      offerAudioPlayer.seekTo(0);
+      offerAudioPlayer.play();
+    } catch (error) {
+      console.warn('LadyGo looping offer audio failed:', error?.message);
+    }
     return () => {
-      alive = false;
-      if (notificationId) void Promise.resolve().then(() => Notifications.dismissNotificationAsync(notificationId)).catch(() => {});
+      offerAudioPlayer.pause();
+      offerAudioPlayer.seekTo(0);
     };
   }, [incomingOffer?.offer_id, incomingOffer?.offer_expires_at, driverOnline, profile?.role]);
 
