@@ -156,11 +156,11 @@ const translateError = error => {
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
-async function findAddresses(q) {
+async function findAddresses(q, userPosition = null) {
   const clean = String(q || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const results = await geocodeAddress(clean, {
-    userPosition: { latitude: 43.9052, longitude: 42.7168 },
+    userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
     resultPageSize: 12
   });
   return (results || []).filter(item => item.point &&
@@ -383,6 +383,8 @@ export default function LadyGoApp() {
   const [ratingValue, setRatingValue] = useState(0);
   const [ratingSaving, setRatingSaving] = useState(false);
   const [driverRatingStats, setDriverRatingStats] = useState({});
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
@@ -715,17 +717,51 @@ export default function LadyGoApp() {
   }, [session?.user?.id, profile?.role]);
 
 
+  const loadNotifications = useCallback(async () => {
+    if (!session?.user?.id || !supabase) return;
+    setNotificationsLoading(true);
+    try {
+      const { data, error } = await supabase.from('notifications')
+        .select('id,kind,title,body,created_at,read_at,order_id')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      setNotifications(data || []);
+    } catch (error) {
+      Alert.alert('Уведомления', 'Не удалось загрузить уведомления. Проверь подключение и попробуй ещё раз.');
+      console.warn('LadyGo notifications load failed:', error?.message);
+    } finally { setNotificationsLoading(false); }
+  }, [session?.user?.id]);
+
+  const markNotificationRead = useCallback(async notification => {
+    if (!notification?.id || notification.read_at || !supabase) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt })
+      .eq('id', notification.id).eq('user_id', session.user.id);
+    if (error) { Alert.alert('Не удалось обновить', 'Попробуй ещё раз.'); return; }
+    setNotifications(current => current.map(item => item.id === notification.id ? { ...item, read_at: readAt } : item));
+  }, [session?.user?.id]);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!session?.user?.id || !supabase) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt })
+      .eq('user_id', session.user.id).is('read_at', null);
+    if (error) { Alert.alert('Не удалось обновить', 'Попробуй ещё раз.'); return; }
+    setNotifications(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+  }, [session?.user?.id]);
+
   useEffect(() => {
     if (!query.trim() || query.trim().length < 2) { setSuggestions([]); return; }
     let alive = true;
     const timer = setTimeout(async () => {
       setSearching(true);
-      try { const result = await findAddresses(query); if (alive) setSuggestions(result); }
+      try { const result = await findAddresses(query, pickup); if (alive) setSuggestions(result); }
       catch (_) { if (alive) setSuggestions([]); }
       finally { if (alive) setSearching(false); }
     }, 400);
     return () => { alive = false; clearTimeout(timer); };
-  }, [query]);
+  }, [query, pickup?.latitude, pickup?.longitude]);
 
   const loadAdminOrders = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
@@ -1609,7 +1645,7 @@ export default function LadyGoApp() {
       {profile?.role === 'admin' && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="gear" size={16} color={tab === 'admin' ? P.white : P.green}/><Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>Админ</Text></View>
       </TouchableOpacity>}
-      <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
+      <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
@@ -1897,6 +1933,19 @@ export default function LadyGoApp() {
       </>}
       <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
     </ScrollView>}
+    {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
+      <View style={st.rowBetween}>
+        <Text style={st.pageTitle}>Уведомления</Text>
+        <TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>
+      </View>
+      {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
+      {notificationsLoading ? <ActivityIndicator color={P.green}/> : notifications.length === 0 ? <View style={st.emptyCard}><Text style={st.heading}>Пока нет уведомлений</Text><Text style={st.muted}>Здесь появятся обновления по заказам и ответы поддержки.</Text></View> : notifications.map(item => <TouchableOpacity key={item.id} activeOpacity={0.8} onPress={() => markNotificationRead(item)} style={[st.notificationCard, !item.read_at && st.notificationUnread]}>
+        <View style={st.rowBetween}><Text style={st.notificationTitle}>{item.title || 'Уведомление LadyGo'}</Text>{!item.read_at && <View style={st.notificationUnreadDot}/>}</View>
+        <Text style={st.notificationBody}>{item.body || ''}</Text>
+        <Text style={st.notificationDate}>{item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : ''}</Text>
+      </TouchableOpacity>)}
+      <TouchableOpacity style={st.phoneOrderBtn} onPress={() => setTab('ride')}><Text style={st.phoneOrderText}>Вернуться к поездкам</Text></TouchableOpacity>
+    </ScrollView>}
     {tab === 'driver' && profile?.role === 'driver' && (() => {
       const mine = driverOrders.filter(o => o.driver_id === session.user.id);
       const active = mine.filter(o => ['accepted','arrived','in_progress'].includes(o.status));
@@ -1965,10 +2014,7 @@ export default function LadyGoApp() {
           </View>
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
-          <View style={st.rowBetween}>
-            <Text style={st.orderPrice}>{fmt(order.price_rub||order.estimated_price_rub||0)}</Text>
-            <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
-          </View>
+          <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
           {order.offer_id && <View style={{flexDirection:'row',gap:8,marginTop:10}}>
             <TouchableOpacity onPress={()=>acceptDriverOrder(order)} disabled={busy} style={{flex:1,backgroundColor:P.green,borderRadius:12,padding:13,alignItems:'center'}}>
               <Text style={{color:P.white,fontWeight:'900'}}>Принять заказ</Text>
@@ -2127,6 +2173,14 @@ const st = StyleSheet.create({
   formIntro: { color: P.muted, fontSize: 14, lineHeight: 21, marginBottom: 3 },
   formLabel: { color: P.ink, fontSize: 14, fontWeight: '800', marginTop: 3, marginBottom: -5 },
   formMultiline: { minHeight: 132, textAlignVertical: 'top', paddingTop: 14 },
+  markAllRead: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 4 },
+  markAllReadText: { color: P.green, fontWeight: '800', fontSize: 13 },
+  notificationCard: { borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 15, backgroundColor: P.white, gap: 7 },
+  notificationUnread: { backgroundColor: '#F1F8F3', borderColor: '#B9DCC8' },
+  notificationTitle: { color: P.ink, fontWeight: '900', fontSize: 15, flex: 1 },
+  notificationBody: { color: P.ink, fontSize: 14, lineHeight: 20 },
+  notificationDate: { color: P.muted, fontSize: 11 },
+  notificationUnreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
   primaryBtn: { backgroundColor: P.green, minHeight: 60, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, marginTop: 1, elevation: 2 },
   primaryText: { color: P.white, fontSize: 16, fontWeight: '800' },
   phoneOrderBtn: { minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
