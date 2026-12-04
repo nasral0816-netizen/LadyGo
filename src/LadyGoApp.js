@@ -335,6 +335,7 @@ export default function LadyGoApp() {
   const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
+  const handledOfferId = useRef(null);
   const [driverPrices, setDriverPrices] = useState({});
   const [driverSection, setDriverSection] = useState('overview');
   const [driverLoading, setDriverLoading] = useState(false);
@@ -1230,10 +1231,12 @@ export default function LadyGoApp() {
   const acceptDriverOrder = async order => {
     if (!order?.id || !order?.offer_id || busy || offerAutoHandled.current) return;
     offerAutoHandled.current = true;
+    handledOfferId.current = order.offer_id;
     Vibration.cancel();
     const price = Number(order.estimated_price_rub || order.price_rub || driverPrices[order.id]);
     if (!Number.isFinite(price) || price <= 0) {
       offerAutoHandled.current = false;
+      handledOfferId.current = null;
       Alert.alert('Цена не рассчитана', 'Заказ нельзя принять: отсутствует подтверждённая стоимость.');
       return;
     }
@@ -1248,6 +1251,7 @@ export default function LadyGoApp() {
       Alert.alert('Заказ назначен вам', 'Пассажир увидит ваши данные и статус поездки.');
     } catch (e) {
       offerAutoHandled.current = false;
+      handledOfferId.current = null;
       Alert.alert('Не удалось принять заказ', translateError(e));
       await loadDriverOrders();
     } finally { setBusy(false); }
@@ -1257,6 +1261,7 @@ export default function LadyGoApp() {
     if (!order?.id || !order?.offer_id) return;
     if (offerAutoHandled.current && !automatic && incomingOffer?.offer_id === order.offer_id) return;
     offerAutoHandled.current = true;
+    handledOfferId.current = order.offer_id;
     Vibration.cancel();
     if (incomingOffer?.offer_id === order.offer_id) setIncomingOffer(null);
     try {
@@ -1265,6 +1270,7 @@ export default function LadyGoApp() {
       await loadDriverOrders();
     } catch (e) {
       offerAutoHandled.current = false;
+      handledOfferId.current = null;
       Alert.alert('Не удалось отклонить заказ', translateError(e));
       await loadDriverOrders();
     }
@@ -1278,6 +1284,7 @@ export default function LadyGoApp() {
     const nextOffer = driverOrders.find(order => order.offer_id && order.offer_expires_at);
     setIncomingOffer(current => {
       if (!nextOffer) return null;
+      if (handledOfferId.current === nextOffer.offer_id) return null;
       if (current?.offer_id === nextOffer.offer_id) return current;
       offerAutoHandled.current = false;
       offerSlideX.setValue(0);
