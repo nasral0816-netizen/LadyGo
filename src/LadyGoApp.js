@@ -1269,8 +1269,10 @@ export default function LadyGoApp() {
       if (error) throw error;
       await loadDriverOrders();
     } catch (e) {
-      offerAutoHandled.current = false;
-      handledOfferId.current = null;
+      if (!automatic) {
+        offerAutoHandled.current = false;
+        handledOfferId.current = null;
+      }
       Alert.alert('Не удалось отклонить заказ', translateError(e));
       await loadDriverOrders();
     }
