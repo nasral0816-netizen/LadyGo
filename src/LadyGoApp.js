@@ -2081,10 +2081,6 @@ export default function LadyGoApp() {
             <Text style={st.offerTimerCaption}>секунд</Text>
           </View>
         </View>
-        <View style={st.offerPriceRow}>
-          <Text style={st.offerPrice}>{fmt(incomingOffer.price_rub || incomingOffer.estimated_price_rub || 0)}</Text>
-          <Text style={st.offerPriceCaption}>Стоимость поездки</Text>
-        </View>
         <View style={st.offerRouteRow}>
           <View style={st.offerRouteRail}><View style={st.offerRouteDot}/><View style={st.offerRouteLine}/><View style={st.offerRouteDotEnd}/></View>
           <View style={{flex:1,gap:12}}>
