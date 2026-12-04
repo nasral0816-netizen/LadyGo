@@ -27,3 +27,8 @@ assert.ok(app.includes("sound: 'driver_order.wav'") && app.includes("driver-orde
 
 console.log('LadyGo static smoke checks: PASS');
 console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, offer timer/duplicate guard, driver fare privacy.');
+
+assert.match(appSource, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
+assert.match(appSource, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
+assert.match(appSource, /offerAudioPlayer\.volume = 1\.0/, 'Driver offer tone uses maximum app playback volume');
+assert.match(appSource, /offerAudioPlayer\.pause\(\)/, 'Driver offer tone stops when offer ends');
