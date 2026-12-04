@@ -1,6 +1,6 @@
 {
   "name": "ladygo",
-  "version": "6.9.8",
+  "version": "6.9.9",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
@@ -27,7 +27,8 @@
     "expo-image-picker": "~55.0.24",
     "react-native-webview": "13.16.0",
     "@maplibre/maplibre-react-native": "^11.5.1",
-    "expo-yandex-mapkit": "^2.23.0"
+    "expo-yandex-mapkit": "^2.23.0",
+    "expo-audio": "~1.1.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2"
