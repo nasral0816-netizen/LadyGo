@@ -2150,7 +2150,7 @@ const st = StyleSheet.create({
   modeOptionActive: { backgroundColor: P.green, elevation: 2, shadowColor: P.green, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
   modeText: { color: P.muted, fontSize: 11, fontWeight: '900', flexShrink: 1 },
   modeTextActive: { color: P.white },
-  adminTopButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
+  adminTopButton: { position: 'absolute', left: 12, right: 12, bottom: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
   adminTopButtonActive: { backgroundColor: P.green, borderColor: P.green },
   adminTopButtonText: { color: P.green, fontSize: 12, fontWeight: '900' },
   adminTopButtonTextActive: { color: P.white },
