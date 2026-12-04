@@ -1385,7 +1385,7 @@ export default function LadyGoApp() {
     })();
     return () => {
       alive = false;
-      if (notificationId) Notifications.dismissNotificationAsync(notificationId).catch(() => {});
+      if (notificationId) void Promise.resolve().then(() => Notifications.dismissNotificationAsync(notificationId)).catch(() => {});
     };
   }, [incomingOffer?.offer_id, incomingOffer?.offer_expires_at, driverOnline, profile?.role]);
 
