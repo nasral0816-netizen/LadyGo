@@ -599,9 +599,11 @@ export default function LadyGoApp() {
       Promise.resolve(Location.hasStartedLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK))
         .then(started => started ? Location.stopLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK) : null)
         .catch(() => {});
-      supabase.rpc('ladygo_driver_heartbeat', {
+      // PostgREST RPC builders are thenable, but are not guaranteed to expose .catch().
+      // Wrap the request in a native Promise so unmount cleanup never throws during React's effect teardown.
+      void Promise.resolve().then(() => supabase.rpc('ladygo_driver_heartbeat', {
         p_is_online: false, p_latitude: null, p_longitude: null, p_heading: null
-      }).catch(() => {});
+      })).catch(() => {});
     };
   }, [profile?.role, session?.user?.id, driverOnline]);
 
