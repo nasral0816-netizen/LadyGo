@@ -163,10 +163,10 @@ Deno.serve(async (req: Request) => {
       to: token.expo_push_token,
       title: "Новый заказ LadyGo",
       body: `Подача: ${order.pickup_address || "Адрес не указан"}`,
-      sound: "default",
+      sound: "driver_order.wav",
       priority: "high",
-      channelId: "driver-orders",
-      ttl: 25,
+      channelId: "driver-order-offers",
+      ttl: 15,
       data: { orderId: offer.order_id, offerId: offer.id },
     }));
     const delivery = await sendExpoPush(messages);
