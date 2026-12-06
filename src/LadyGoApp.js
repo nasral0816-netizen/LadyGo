@@ -298,7 +298,8 @@ export default function LadyGoApp() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('ride');
-  const [pickupText, setPickupText] = useState('Моё местоположение');
+  const [pickupText, setPickupText] = useState('');
+  const pickupGeocodeRequest = useRef(0);
   const [destinationText, setDestinationText] = useState('');
   const [pickup, setPickup] = useState(null);
   const [destination, setDestination] = useState(null);
@@ -1489,45 +1490,96 @@ export default function LadyGoApp() {
   };
 
   const locate = async ({ silent = false } = {}) => {
+    const requestId = ++pickupGeocodeRequest.current;
+    const coordinateFallback = point =>
+      'Точка на карте (' + point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) + ')';
+    const clean = value => String(value || '').trim().replace(/\\s+/g, ' ');
+    const uniqueAddress = parts => [...new Set(parts.map(clean).filter(Boolean))].join(', ');
+    const isUsefulAddress = value => Boolean(value) && !/^(unknown|неизвестно|мое местоположение|my location)$/i.test(value);
+
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') { if (!silent) Alert.alert('Нужен доступ к геолокации', 'Разреши LadyGo определять место подачи.'); return null; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      if (perm.status !== 'granted') {
+        if (requestId === pickupGeocodeRequest.current) {
+          setPickupText('Укажите адрес подачи вручную');
+          if (!silent) Alert.alert('Нужен доступ к геолокации', 'Разреши LadyGo определять место подачи или введи адрес вручную.');
+        }
+        return null;
+      }
+
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+        mayShowUserSettingsDialog: true
+      });
       const point = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       setPickup(point);
-      // Resolve the coordinates to a human-readable address before the order can be sent.
       setPickupText('Определяем адрес…');
+
       let resolvedAddress = '';
+      // 1. Native Android/iOS reverse geocoder.
       try {
-        const nativeResults = await Location.reverseGeocodeAsync({
-          latitude: point.latitude,
-          longitude: point.longitude
-        });
+        const nativeResults = await Location.reverseGeocodeAsync(point);
         const p = nativeResults?.[0] || {};
-        const street = [p.street, p.name && p.name !== p.street ? p.name : null, p.streetNumber]
-          .filter(Boolean).join(' ');
+        const street = uniqueAddress([
+          p.street || p.name,
+          p.streetNumber
+        ]);
         const locality = p.city || p.district || p.subregion || p.region;
-        resolvedAddress = [street, locality].filter(Boolean).join(', ');
-      } catch (_) {}
-      if (!resolvedAddress) {
+        resolvedAddress = uniqueAddress([street, locality]);
+      } catch (error) {
+        console.warn('LadyGo native reverse geocoding failed:', error?.message);
+      }
+
+      // 2. Photon fallback; native geocoding is unavailable on some devices/networks.
+      if (!isUsefulAddress(resolvedAddress)) {
         try {
-          const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude + '&lon=' + point.longitude + '&lang=ru';
+          const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude +
+            '&lon=' + point.longitude + '&lang=ru';
           const response = await fetch(url);
           if (response.ok) {
-            const data = await response.json();
-            const p = data?.features?.[0]?.properties || {};
-            const street = [p.street || p.name, p.housenumber].filter(Boolean).join(', ');
+            const p = (await response.json())?.features?.[0]?.properties || {};
+            const street = uniqueAddress([p.street || p.name, p.housenumber]);
             const locality = p.city || p.town || p.village || p.suburb || p.district;
-            resolvedAddress = [street, locality].filter(Boolean).join(', ');
+            resolvedAddress = uniqueAddress([street, locality]);
           }
-        } catch (_) {}
+        } catch (error) {
+          console.warn('LadyGo Photon reverse geocoding failed:', error?.message);
+        }
       }
-      if (!resolvedAddress || /unknown|неизвестн/i.test(resolvedAddress)) {
-        resolvedAddress = 'Адрес не определён (' + point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) + ')';
+
+      // 3. OpenStreetMap fallback gives a second independent reverse-geocoding source.
+      if (!isUsefulAddress(resolvedAddress)) {
+        try {
+          const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=ru&lat=' +
+            point.latitude + '&lon=' + point.longitude;
+          const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+          if (response.ok) {
+            const address = (await response.json())?.address || {};
+            const street = uniqueAddress([
+              address.road || address.pedestrian || address.residential || address.footway,
+              address.house_number
+            ]);
+            const locality = address.city || address.town || address.village ||
+              address.municipality || address.suburb || address.city_district ||
+              address.county || address.state;
+            resolvedAddress = uniqueAddress([street, locality]);
+          }
+        } catch (error) {
+          console.warn('LadyGo OSM reverse geocoding failed:', error?.message);
+        }
       }
-      setPickupText(resolvedAddress);
+
+      if (!isUsefulAddress(resolvedAddress)) resolvedAddress = coordinateFallback(point);
+      if (requestId === pickupGeocodeRequest.current) setPickupText(resolvedAddress);
       return point;
-    } catch (_) { if (!silent) Alert.alert('Не удалось определить место', 'Попробуй ещё раз или введи адрес вручную.'); return null; }
+    } catch (error) {
+      if (requestId === pickupGeocodeRequest.current) {
+        setPickupText('Адрес не определён — выберите точку на карте');
+      }
+      if (!silent) Alert.alert('Не удалось определить место', 'Проверь геолокацию и подключение к интернету или введи адрес вручную.');
+      console.warn('LadyGo pickup location failed:', error?.message);
+      return null;
+    }
   };
 
   useEffect(() => {
