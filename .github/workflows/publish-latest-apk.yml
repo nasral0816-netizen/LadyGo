@@ -1,0 +1,50 @@
+name: Publish latest LadyGo APK
+
+on:
+  workflow_run:
+    workflows: ["Android APK Build"]
+    types: [completed]
+    branches: [release/green-design]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK artifact from successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: LadyGo-Android-APK
+          path: ./dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Verify and rename APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find ./dist -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          mkdir -p ./publish
+          cp "$APK" ./publish/LadyGo.apk
+          test -s ./publish/LadyGo.apk
+
+      - name: Create or update stable latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest ./publish/LadyGo.apk \
+              --title "LadyGo — последняя версия" \
+              --notes "Автоматически обновляется после каждой успешной Android APK Build."
+          else
+            gh release upload latest ./publish/LadyGo.apk --clobber
+          fi
