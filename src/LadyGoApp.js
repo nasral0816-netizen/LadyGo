@@ -178,10 +178,11 @@ async function findAddresses(q, userPosition = null) {
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
   const cameraRef = useRef(null);
-  const [zoom, setZoom] = useState(17);
-  const [is3D, setIs3D] = useState(true);
+  const [zoom, setZoom] = useState(16);
+  // Start with a readable straight-down street map; 3D is an explicit user choice.
+  const [is3D, setIs3D] = useState(false);
   const [cameraPosition, setCameraPosition] = useState({
-    latitude: 43.9052, longitude: 42.7168, zoom: 13, tilt: 0
+    latitude: 43.9052, longitude: 42.7168, zoom: 16, tilt: 0
   });
 
   useEffect(() => {
@@ -1477,15 +1478,24 @@ export default function LadyGoApp() {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') { if (!silent) Alert.alert('Нужен доступ к геолокации', 'Разреши LadyGo определять место подачи.'); return null; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const point = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       setPickup(point);
+      // Never replace a valid location label with generic reverse-geocoder output such as
+      // “Unknown Road” / “Неизвестная дорога”. Resolve a real nearby street or keep the clear label.
       setPickupText('Моё местоположение');
-      Location.reverseGeocodeAsync(point).then(places => {
-        const p = places?.[0] || {};
-        const address = [p.street, p.streetNumber, p.city || p.subregion].filter(Boolean).join(', ');
-        if (address) setPickupText(address);
-      }).catch(() => {});
+      try {
+        const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude + '&lon=' + point.longitude + '&lang=ru';
+        const response = await fetch(url);
+        if (response.ok) {
+          const data = await response.json();
+          const p = data?.features?.[0]?.properties || {};
+          const street = [p.street || p.name, p.housenumber].filter(Boolean).join(', ');
+          const locality = p.city || p.town || p.village || p.suburb;
+          const address = [street, locality].filter(Boolean).join(', ');
+          if (address && !/unknown|неизвестн/i.test(address)) setPickupText(address);
+        }
+      } catch (_) { /* Keep “Моё местоположение” when reverse lookup is unavailable. */ }
       return point;
     } catch (_) { if (!silent) Alert.alert('Не удалось определить место', 'Попробуй ещё раз или введи адрес вручную.'); return null; }
   };
@@ -2371,19 +2381,19 @@ const st = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
   sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -12, zIndex: 20, elevation: 18, overflow: 'hidden' },
-  sheetContent: { paddingHorizontal: 19, paddingTop: 15, paddingBottom: 28, gap: 15 },
+  sheetContent: { paddingHorizontal: 20, paddingTop: 17, paddingBottom: 32, gap: 16 },
   sheetHandleWrap: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingBottom: 3, zIndex: 21, elevation: 2 },
   sheetHandleHint: { display: 'none' },
   sheetHandle: { width: 46, height: 5, borderRadius: 4, backgroundColor: '#D8D6D1', alignSelf: 'center', marginBottom: 3 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cityPill: { backgroundColor: P.pale, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20 },
   cityPillText: { color: P.green, fontSize: 11, fontWeight: '800' },
-  field: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 15, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: '#F7F1E8', borderWidth: 1, borderColor: '#EFE6D6', borderRadius: 22 },
+  field: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#FBF8F1', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 24, shadowColor: '#23382B', shadowOpacity: 0.045, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   fieldIconWrap: { width: 34, alignItems: 'center', justifyContent: 'center' },
   fieldChevron: { color: P.ink, fontSize: 27, fontWeight: '300', paddingLeft: 5 },
   fieldIcon: { color: P.green, fontSize: 16, fontWeight: '900' },
-  fieldLabel: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '800', letterSpacing: 0 },
-  fieldInput: { color: P.muted, fontSize: 14, lineHeight: 20, padding: 0, marginTop: 4, minHeight: 24 },
+  fieldLabel: { color: P.ink, fontSize: 17, lineHeight: 23, fontWeight: '900', letterSpacing: 0 },
+  fieldInput: { color: P.muted, fontSize: 15, lineHeight: 22, padding: 0, marginTop: 5, minHeight: 25 },
   connector: { height: 7, width: 1, backgroundColor: '#D8E6D6', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
   locateRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
   locateRowIcon: { color: P.green, fontSize: 18 },
@@ -2412,7 +2422,7 @@ const st = StyleSheet.create({
   payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
   phoneInput: { borderWidth: 1, borderColor: P.line, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, color: P.ink, minHeight: 56 },
   disabled: { opacity: 0.45 },
-  bottomNav: { minHeight: Platform.OS === 'android' ? 94 : 86, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 12 : 4, paddingTop: 9, zIndex: 30, elevation: 12 },
+  bottomNav: { minHeight: Platform.OS === 'android' ? 98 : 88, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 14 : 5, paddingTop: 10, zIndex: 30, elevation: 12 },
   navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 76, paddingHorizontal: 4, paddingVertical: 7 },
   navIcon: { color: '#87938A', fontSize: 24, fontWeight: '800' },
   navLabel: { color: '#87938A', fontSize: 12, lineHeight: 17, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
