@@ -82,7 +82,7 @@ jobs:
               # The previous workflow changed only pluginManagement, so Gson and other
               # app dependencies still went directly to rate-limited repo.maven.apache.org.
               if "mavenCentral()" in content and mirror not in content:
-                  content = content.replace("mavenCentral()", mirror + "\\n                  mavenCentral()")
+                  content = content.replace("mavenCentral()", mirror + "\n                  mavenCentral()")
                   path.write_text(content)
                   changed.append(str(path))
           if not changed:
