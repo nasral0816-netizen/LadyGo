@@ -1495,21 +1495,37 @@ export default function LadyGoApp() {
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const point = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       setPickup(point);
-      // Never replace a valid location label with generic reverse-geocoder output such as
-      // “Unknown Road” / “Неизвестная дорога”. Resolve a real nearby street or keep the clear label.
-      setPickupText('Моё местоположение');
+      // Resolve the coordinates to a human-readable address before the order can be sent.
+      setPickupText('Определяем адрес…');
+      let resolvedAddress = '';
       try {
-        const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude + '&lon=' + point.longitude + '&lang=ru';
-        const response = await fetch(url);
-        if (response.ok) {
-          const data = await response.json();
-          const p = data?.features?.[0]?.properties || {};
-          const street = [p.street || p.name, p.housenumber].filter(Boolean).join(', ');
-          const locality = p.city || p.town || p.village || p.suburb;
-          const address = [street, locality].filter(Boolean).join(', ');
-          if (address && !/unknown|неизвестн/i.test(address)) setPickupText(address);
-        }
-      } catch (_) { /* Keep “Моё местоположение” when reverse lookup is unavailable. */ }
+        const nativeResults = await Location.reverseGeocodeAsync({
+          latitude: point.latitude,
+          longitude: point.longitude
+        });
+        const p = nativeResults?.[0] || {};
+        const street = [p.street, p.name && p.name !== p.street ? p.name : null, p.streetNumber]
+          .filter(Boolean).join(' ');
+        const locality = p.city || p.district || p.subregion || p.region;
+        resolvedAddress = [street, locality].filter(Boolean).join(', ');
+      } catch (_) {}
+      if (!resolvedAddress) {
+        try {
+          const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude + '&lon=' + point.longitude + '&lang=ru';
+          const response = await fetch(url);
+          if (response.ok) {
+            const data = await response.json();
+            const p = data?.features?.[0]?.properties || {};
+            const street = [p.street || p.name, p.housenumber].filter(Boolean).join(', ');
+            const locality = p.city || p.town || p.village || p.suburb || p.district;
+            resolvedAddress = [street, locality].filter(Boolean).join(', ');
+          }
+        } catch (_) {}
+      }
+      if (!resolvedAddress || /unknown|неизвестн/i.test(resolvedAddress)) {
+        resolvedAddress = 'Адрес не определён (' + point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) + ')';
+      }
+      setPickupText(resolvedAddress);
       return point;
     } catch (_) { if (!silent) Alert.alert('Не удалось определить место', 'Попробуй ещё раз или введи адрес вручную.'); return null; }
   };
@@ -1589,6 +1605,9 @@ export default function LadyGoApp() {
     if (!session?.user?.id || !supabase) return;
     if (!pickup || !destination || !routeInfo) {
       return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись построения маршрута.');
+    }
+    if (!pickupText || pickupText === 'Моё местоположение' || pickupText === 'Определяем адрес…') {
+      return Alert.alert('Адрес подачи ещё определяется', 'Подожди завершения определения адреса или введи адрес подачи вручную.');
     }
     if (activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status)) {
       setTab('orders');
