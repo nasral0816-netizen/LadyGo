@@ -2179,7 +2179,7 @@ export default function LadyGoApp() {
               <Text style={{color:P.ink,fontWeight:'800'}}>Отказаться</Text>
             </TouchableOpacity>
           </View>}
-          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={st.primaryBtn}><Text style={st.primaryText}>Я на месте</Text></TouchableOpacity>}
+          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]}><Text style={st.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Я на месте</Text></TouchableOpacity>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
         </View>)}
