@@ -1,4 +1,6 @@
 name: Android APK Build
+# Build green-design APK with current driver admin controls
+# Successful release/green-design builds are published by the main-branch latest-release workflow.
 # Native map renderer: MapLibre
 
 on:
@@ -6,12 +8,14 @@ on:
   push:
     branches:
       - main
+      - release/green-design
+      - audit/**
     paths:
       - '**'
       - '!README.md'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -42,40 +46,83 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run LadyGo source smoke tests
+        run: npm run test:smoke
+
+      - name: Render LadyGo launcher and adaptive icons
+        run: |
+          python3 -m pip install --quiet cairosvg pillow
+          python3 - <<'PY'
+          import cairosvg
+          from PIL import Image
+          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='icon.png', output_width=1024, output_height=1024)
+          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='/tmp/ladygo-adaptive.png', output_width=720, output_height=720)
+          foreground = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+          emblem = Image.open('/tmp/ladygo-adaptive.png').convert('RGBA')
+          foreground.alpha_composite(emblem, ((1024-emblem.width)//2, (1024-emblem.height)//2))
+          foreground.save('adaptive-icon.png')
+          print('LadyGo launcher/adaptive icons rendered')
+          PY
+
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
 
-      - name: Configure Gradle plugin repositories
+      - name: Configure reliable Maven Central mirror for every Gradle repository
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
-          path = Path("android/settings.gradle")
-          content = path.read_text()
-          marker = "pluginManagement {"
-          if marker not in content:
-              raise SystemExit("pluginManagement block is missing from android/settings.gradle")
-          repositories = """pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
-              }
-          """
-          content = content.replace(marker, repositories, 1)
-          path.write_text(content)
-          print("Configured plugin repositories")
+          android = Path("android")
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          changed = []
+          for path in android.rglob("*"):
+              if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
+                  continue
+              content = path.read_text()
+              lines = [line for line in content.splitlines() if mirror not in line]
+              content = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
+              content, count = re.subn(
+                  r"(?m)^(\s*)mavenCentral\(\s*\)",
+                  lambda match: match.group(1) + mirror + "\n" + match.group(0),
+                  content,
+              )
+              if count:
+                  path.write_text(content)
+                  changed.append(f"{path} ({count})")
+          if not changed:
+              raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
+          print("Maven Central mirror added to: " + ", ".join(changed))
           PY
+
+      - name: Read app version
+        id: app_version
+        run: node -e "console.log('version=' + require('./app.json').expo.version)" >> "$GITHUB_OUTPUT"
 
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+      - name: Rename APK to LadyGo.apk
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          mv "$APK" "android/app/build/outputs/apk/release/LadyGo.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LadyGo-Android-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/LadyGo.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish public GitHub Release
+        if: github.ref == 'refs/heads/release/green-design' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: LadyGo ${{ steps.app_version.outputs.version }}
+          files: android/app/build/outputs/apk/release/LadyGo.apk
+          generate_release_notes: true
+          make_latest: true
