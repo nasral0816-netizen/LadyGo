@@ -14,7 +14,7 @@ on:
       - '!README.md'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -79,15 +79,20 @@ jobs:
           repositories = """pluginManagement {
               repositories {
                   google()
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                  google()
                   mavenCentral()
                   gradlePluginPortal()
-                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
               }
           """
           content = content.replace(marker, repositories, 1)
           path.write_text(content)
           print("Configured plugin repositories")
           PY
+
+      - name: Read app version
+        id: app_version
+        run: echo "version=$(node -p \"require('./app.json').expo.version\")" >> "$GITHUB_OUTPUT"
 
       - name: Build release APK
         working-directory: android
@@ -100,3 +105,13 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish public GitHub Release
+        if: github.ref == 'refs/heads/release/green-design' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: LadyGo ${{ steps.app_version.outputs.version }}
+          files: android/app/build/outputs/apk/release/*.apk
+          generate_release_notes: true
+          make_latest: true
