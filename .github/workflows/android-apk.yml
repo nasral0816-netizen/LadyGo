@@ -66,28 +66,28 @@ jobs:
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
 
-      - name: Configure Gradle plugin repositories
+      - name: Configure reliable Maven Central mirror for all Android dependencies
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          path = Path("android/settings.gradle")
-          content = path.read_text()
-          marker = "pluginManagement {"
-          if marker not in content:
-              raise SystemExit("pluginManagement block is missing from android/settings.gradle")
-          repositories = """pluginManagement {
-              repositories {
-                  google()
-                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          """
-          content = content.replace(marker, repositories, 1)
-          path.write_text(content)
-          print("Configured plugin repositories")
+          android = Path("android")
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          changed = []
+          for path in android.rglob("*"):
+              if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
+                  continue
+              content = path.read_text()
+              # Add the mirror to dependency repositories as well as plugin repositories.
+              # The previous workflow changed only pluginManagement, so Gson and other
+              # app dependencies still went directly to rate-limited repo.maven.apache.org.
+              if "mavenCentral()" in content and mirror not in content:
+                  content = content.replace("mavenCentral()", mirror + "\\n                  mavenCentral()")
+                  path.write_text(content)
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No Gradle Maven Central repositories found to configure")
+          print("Added Google-hosted Maven Central mirror to: " + ", ".join(changed))
           PY
 
       - name: Read app version
