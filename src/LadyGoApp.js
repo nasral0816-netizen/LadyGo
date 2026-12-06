@@ -515,6 +515,20 @@ export default function LadyGoApp() {
     return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
 
+  // Realtime can be delayed or unavailable on mobile networks. Poll the passenger's
+  // own orders as a safety net so driver status transitions and completed trips appear.
+  useEffect(() => {
+    if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try { await loadOrders(); } finally { refreshing = false; }
+    };
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, [session?.user?.id, profile?.role, loadOrders]);
+
   useEffect(() => {
     if (!activeOrder?.id || activeOrder.status !== 'new' || !supabase) return;
     let running = false;
@@ -1623,15 +1637,23 @@ export default function LadyGoApp() {
 
   const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); };
   const cancelOrder = async order => {
-    if (!order?.id || !session?.user?.id) return;
+    if (!order?.id || !session?.user?.id || busy) return;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
       { text: 'Назад', style: 'cancel' },
       { text: 'Отменить поездку', style: 'destructive', onPress: async () => {
+        setBusy(true);
         try {
-          const { error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: order.id });
+          const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: order.id });
           if (error) throw error;
+          const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled' };
+          setActiveOrder(current => current?.id === order.id ? null : current);
+          setOrders(current => [cancelled, ...current.filter(item => item.id !== order.id)]);
           await loadOrders();
-        } catch (e) { Alert.alert('Не удалось отменить поездку', translateError(e)); }
+          Alert.alert('Поездка отменена', 'Заказ больше не активен.');
+        } catch (e) {
+          Alert.alert('Не удалось отменить поездку', translateError(e));
+          await loadOrders();
+        } finally { setBusy(false); }
       }}
     ]);
   };
