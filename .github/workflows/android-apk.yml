@@ -66,10 +66,11 @@ jobs:
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
 
-      - name: Configure reliable Maven Central mirror for all Android dependencies
+      - name: Configure reliable Maven Central mirror for every Gradle repository
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           android = Path("android")
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
@@ -78,16 +79,19 @@ jobs:
               if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
                   continue
               content = path.read_text()
-              # Add the mirror to dependency repositories as well as plugin repositories.
-              # The previous workflow changed only pluginManagement, so Gson and other
-              # app dependencies still went directly to rate-limited repo.maven.apache.org.
-              if "mavenCentral()" in content and mirror not in content:
-                  content = content.replace("mavenCentral()", mirror + "\n                  mavenCentral()")
+              lines = [line for line in content.splitlines() if mirror not in line]
+              content = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
+              content, count = re.subn(
+                  r"(?m)^(\s*)mavenCentral\(\s*\)",
+                  lambda match: match.group(1) + mirror + "\n" + match.group(0),
+                  content,
+              )
+              if count:
                   path.write_text(content)
-                  changed.append(str(path))
+                  changed.append(f"{path} ({count})")
           if not changed:
-              raise SystemExit("No Gradle Maven Central repositories found to configure")
-          print("Added Google-hosted Maven Central mirror to: " + ", ".join(changed))
+              raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
+          print("Maven Central mirror added to: " + ", ".join(changed))
           PY
 
       - name: Read app version
