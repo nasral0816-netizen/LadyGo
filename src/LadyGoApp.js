@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Keyboard, Linking, Platform, SafeAreaView, ScrollView,
+  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
 import { YandexMapView, Marker, Polyline, geocodeAddress, findDrivingRoutes } from 'expo-yandex-mapkit';
@@ -9,7 +9,41 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
+import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true
+  })
+});
+
+
+function LineIcon({ name, size = 24, color = '#176344' }) {
+  const scale = size / 24;
+  const box = { width: size, height: size, alignItems: 'center', justifyContent: 'center' };
+  const stroke = { borderColor: color, borderWidth: Math.max(1.4, 1.8 * scale) };
+  const shape = (width, height, extra = {}) => ({ width: width * scale, height: height * scale, ...stroke, ...extra });
+  const dot = (diameter, extra = {}) => ({ width: diameter * scale, height: diameter * scale, borderRadius: diameter * scale, ...stroke, ...extra });
+  const fill = { backgroundColor: color };
+  if (name === 'bell') return <View style={box}><View style={shape(15, 15, { borderTopLeftRadius: 9 * scale, borderTopRightRadius: 9 * scale, borderBottomLeftRadius: 4 * scale, borderBottomRightRadius: 4 * scale, borderBottomWidth: 0, marginTop: 1 * scale })}/><View style={{ width: 19 * scale, height: 2 * scale, backgroundColor: color, marginTop: -1 * scale, borderRadius: 2 }}/><View style={{ width: 5 * scale, height: 3 * scale, backgroundColor: color, borderRadius: 3, marginTop: 2 * scale }}/></View>;
+  if (name === 'user') return <View style={box}><View style={dot(8, { marginBottom: 2 * scale })}/><View style={shape(17, 9, { borderTopLeftRadius: 10 * scale, borderTopRightRadius: 10 * scale, borderBottomWidth: 0, marginTop: 1 * scale })}/></View>;
+  if (name === 'car') return <View style={box}><View style={shape(17, 8, { borderTopLeftRadius: 7 * scale, borderTopRightRadius: 7 * scale, borderBottomWidth: 0, marginBottom: -1 * scale })}/><View style={shape(21, 8, { borderRadius: 4 * scale })}/><View style={{ flexDirection: 'row', width: 17 * scale, justifyContent: 'space-between', marginTop: -2 * scale }}><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/></View></View>;
+  if (name === 'child') return <View style={box}><View style={dot(12, { marginBottom: 1 * scale })}/><View style={shape(13, 7, { borderTopLeftRadius: 8 * scale, borderTopRightRadius: 8 * scale, borderBottomWidth: 0 })}/></View>;
+  if (name === 'parcel') return <View style={box}><View style={shape(17, 17, { borderRadius: 2 * scale })}/><View style={{ position: 'absolute', width: 11 * scale, height: 1.5 * scale, backgroundColor: color, top: 5 * scale, transform: [{ rotate: '25deg' }] }}/><View style={{ position: 'absolute', width: 1.5 * scale, height: 9 * scale, backgroundColor: color, top: 5 * scale }}/></View>;
+  if (name === 'navigation') return <View style={box}><View style={{ width: 0, height: 0, borderLeftWidth: 9 * scale, borderRightWidth: 9 * scale, borderBottomWidth: 21 * scale, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color, transform: [{ rotate: '38deg' }] }}/><View style={{ position: 'absolute', width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: '#F6F0E4', top: 10 * scale, left: 10 * scale }}/></View>;
+  if (name === 'pin') return <View style={box}><View style={{ width: 15 * scale, height: 15 * scale, borderRadius: 10 * scale, borderWidth: 2 * scale, borderColor: color, alignItems: 'center', justifyContent: 'center', marginTop: -4 * scale }}><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/></View><View style={{ width: 9 * scale, height: 9 * scale, borderRightWidth: 2 * scale, borderBottomWidth: 2 * scale, borderColor: color, transform: [{ rotate: '45deg' }], marginTop: -6 * scale }}/></View>;
+  if (name === 'chat') return <View style={box}><View style={shape(19, 14, { borderRadius: 6 * scale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 * scale })}><View style={dot(2, { backgroundColor: color })}/><View style={dot(2, { backgroundColor: color })}/><View style={dot(2, { backgroundColor: color })}/></View><View style={{ width: 5 * scale, height: 5 * scale, borderLeftWidth: 1.6 * scale, borderBottomWidth: 1.6 * scale, borderColor: color, transform: [{ rotate: '-12deg' }], alignSelf: 'flex-start', marginLeft: 5 * scale, marginTop: -1 * scale }}/></View>;
+  if (name === 'cash') return <View style={box}><View style={shape(21, 14, { borderRadius: 2 * scale, alignItems: 'center', justifyContent: 'center' })}><View style={{ width: 6 * scale, height: 6 * scale, borderRadius: 4 * scale, borderWidth: 1.4 * scale, borderColor: color }}/></View><View style={{ position: 'absolute', width: 15 * scale, height: 1.3 * scale, backgroundColor: color, top: 5 * scale }}/></View>;
+  if (name === 'female') return <View style={box}><View style={{ width: 13 * scale, height: 13 * scale, borderRadius: 8 * scale, borderWidth: 2 * scale, borderColor: color, marginTop: -4 * scale }}/><View style={{ width: 2 * scale, height: 7 * scale, backgroundColor: color }}/><View style={{ width: 8 * scale, height: 2 * scale, backgroundColor: color, marginTop: -1 * scale }}/></View>;
+  if (name === 'support') return <View style={box}><View style={shape(18, 18, { borderRadius: 10 * scale, alignItems: 'center', justifyContent: 'center' })}><View style={{ width: 2 * scale, height: 7 * scale, backgroundColor: color, borderRadius: 2 }}/><View style={{ width: 2 * scale, height: 2 * scale, backgroundColor: color, borderRadius: 2, marginTop: 2 * scale }}/></View></View>;
+  if (name === 'gear') return <View style={box}><View style={dot(13, { alignItems: 'center', justifyContent: 'center' })}><View style={dot(5, { borderWidth: 1.4 * scale })}/></View>{[0,45,90,135].map(a=><View key={a} style={{ position: 'absolute', width: 3 * scale, height: 7 * scale, backgroundColor: color, borderRadius: 2, transform: [{ rotate: a + 'deg' }] }}/>)}</View>;
+  return <View style={box}><View style={dot(15)}/></View>;
+}
 
 function calculatePolylineKm(points) {
   const toRad = value => value * Math.PI / 180;
@@ -92,17 +126,23 @@ TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
 });
 
 const P = {
-  pink: '#E84F87', pinkDark: '#C93670', pale: '#FFF0F5', ink: '#19171B',
-  muted: '#817A80', line: '#ECE8EB', white: '#FFFFFF', green: '#16845B',
+  green: '#176344', gold: '#C79A38', pale: '#F6F0E4', ink: '#1F2923',
+  muted: '#756F63', line: '#E8DEC9', white: '#FFFCF6',
   map: 'https://tiles.openfreemap.org/styles/liberty'
 };
 const TARIFFS = [
   // Сохраняем тарифные ID для совместимости с действующим сервисом расчёта цены.
-  { id: 'economy', name: 'Женский', sub: 'Поездки для женщин', icon: '♀' },
-  { id: 'comfort', name: 'Детский', sub: 'Поездки с детьми', icon: '♡' },
-  { id: 'comfort_plus', name: 'Доставка', sub: 'Доставка вещей и заказов', icon: '⌂' }
+  { id: 'economy', name: 'Женский', sub: 'Поездки для женщин', icon: 'female' },
+  { id: 'comfort', name: 'Детский', sub: 'Поездки с детьми', icon: 'child' },
+  { id: 'comfort_plus', name: 'Доставка', sub: 'Доставка вещей и заказов', icon: 'parcel' }
 ];
 const STATUS = { draft: 'Маршрут сохранён', saved: 'Тестовая заявка сохранена', new: 'Ищем водителя', accepted: 'Назначен', arrived: 'На месте', in_progress: 'В пути', completed: 'Завершена', cancelled: 'Отменена', declined: 'Отклонена' };
+const TRIP_PROGRESS = [
+  { status: 'new', label: 'Поиск водителя' },
+  { status: 'accepted', label: 'Водитель назначен' },
+  { status: 'arrived', label: 'Водитель на месте' },
+  { status: 'in_progress', label: 'Поездка началась' }
+];
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 
 const translateError = error => {
@@ -119,15 +159,16 @@ const translateError = error => {
   if (/permission denied|not allowed|unauthorized|forbidden|jwt/.test(message)) return 'Недостаточно прав для этого действия. Перезайди в аккаунт и попробуй снова.';
   if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
+  if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
-async function findAddresses(q) {
+async function findAddresses(q, userPosition = null) {
   const clean = String(q || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const results = await geocodeAddress(clean, {
-    userPosition: { latitude: 43.9052, longitude: 42.7168 },
+    userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
     resultPageSize: 12
   });
   return (results || []).filter(item => item.point &&
@@ -142,12 +183,13 @@ async function findAddresses(q) {
   }));
 }
 
-function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, allowPickDestination = true }) {
+function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
   const cameraRef = useRef(null);
-  const [zoom, setZoom] = useState(17);
-  const [is3D, setIs3D] = useState(true);
+  const [zoom, setZoom] = useState(16);
+  // Start with a readable straight-down street map; 3D is an explicit user choice.
+  const [is3D, setIs3D] = useState(false);
   const [cameraPosition, setCameraPosition] = useState({
-    latitude: 43.9052, longitude: 42.7168, zoom: 13, tilt: 0
+    latitude: 43.9052, longitude: 42.7168, zoom: 16, tilt: 0
   });
 
   useEffect(() => {
@@ -174,7 +216,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     }
   };
 
-  return <View style={st.map}>
+  return <Animated.View collapsable={false} style={[st.map, { height: mapHeight }]}>
     <YandexMapView
       ref={cameraRef}
       style={{ flex: 1 }}
@@ -193,20 +235,20 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         </View>
       </Marker>}
       {destination && <Marker point={{ latitude: Number(destination.latitude), longitude: Number(destination.longitude) }}>
-        <View style={{ backgroundColor: P.pink, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
+        <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Б</Text>
         </View>
       </Marker>}
-      {route?.length > 1 && <Polyline points={route} strokeColor={P.pink} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2} />}
+      {route?.length > 1 && <Polyline points={route} strokeColor={P.green} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2} />}
       {driverLocation && <Marker point={{ latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }}>
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 2, borderColor: P.pink, padding: 5 }}>
-          <Text style={{ fontSize: 20 }}>🚘</Text>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 2, borderColor: P.green, padding: 5 }}>
+          <LineIcon name="car" size={22} />
         </View>
       </Marker>}
     </YandexMapView>
     <View style={st.mapControls}>
-      <TouchableOpacity style={st.locateButton} onPress={handleLocate}>
-        <Text style={st.locateButtonText}>◎  Определить местоположение</Text>
+      <TouchableOpacity style={st.locateButton} onPress={handleLocate} accessibilityRole="button" accessibilityLabel="Определить местоположение">
+        <Text style={st.locateButtonText}>➤</Text>
       </TouchableOpacity>
       <View style={st.mapControlRow}>
         <TouchableOpacity style={[st.mapControl, is3D && st.mapControlActive]} onPress={() => {
@@ -224,7 +266,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
       </View>
     </View>
     <View style={st.mapLabel}><View style={st.liveDot}/><Text style={st.mapLabelText}>{pickingDestination ? 'Нажми на карту, чтобы выбрать точку' : 'Яндекс Карты'}</Text></View>
-  </View>;
+  </Animated.View>;
 }
 
 function formatRussianPhone(value) {
@@ -244,15 +286,17 @@ function formatRussianPhone(value) {
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
   return <View style={st.field}>
-    <Text style={st.fieldIcon}>{icon}</Text>
+    <View style={st.fieldIconWrap}><LineIcon name={icon === 'pickup' ? 'navigation' : 'pin'} size={23} color={P.green}/></View>
     <View style={{ flex: 1 }}>
       <Text style={st.fieldLabel}>{label}</Text>
-      <Text numberOfLines={1} style={[st.fieldInput, !value && { color: "#A9A2A7" }]}>{value || placeholder}</Text>
+      <Text numberOfLines={1} style={[st.fieldInput, !value && { color: "#8C918B" }]}>{value || placeholder}</Text>
     </View>
+    <Text style={st.fieldChevron}>›</Text>
   </View>;
 }
 
 export default function LadyGoApp() {
+  const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [boot, setBoot] = useState(true);
@@ -261,7 +305,8 @@ export default function LadyGoApp() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('ride');
-  const [pickupText, setPickupText] = useState('Моё местоположение');
+  const [pickupText, setPickupText] = useState('');
+  const pickupGeocodeRequest = useRef(0);
   const [destinationText, setDestinationText] = useState('');
   const [pickup, setPickup] = useState(null);
   const [destination, setDestination] = useState(null);
@@ -273,6 +318,21 @@ export default function LadyGoApp() {
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
+  const [quoteExpanded, setQuoteExpanded] = useState(false);
+  const expandedMapHeight = Math.round(Math.min(640, Math.max(380, Dimensions.get('window').height * 0.58)));
+  const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
+  const animateMapHeight = useCallback((collapsed) => {
+    Animated.spring(mapHeight, { toValue: collapsed ? 220 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
+  }, [mapHeight, expandedMapHeight]);
+  const mapPanResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy < -22 || gesture.vy < -0.45) animateMapHeight(true);
+      else if (gesture.dy > 22 || gesture.vy > 0.45) animateMapHeight(false);
+    }
+  }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -282,12 +342,19 @@ export default function LadyGoApp() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
+  const [incomingOffer, setIncomingOffer] = useState(null);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
+  const offerSlideX = useRef(new Animated.Value(0)).current;
+  const offerAutoHandled = useRef(false);
+  const handledOfferId = useRef(null);
   const [driverPrices, setDriverPrices] = useState({});
   const [driverSection, setDriverSection] = useState('overview');
   const [driverLoading, setDriverLoading] = useState(false);
   const [driverOnline, setDriverOnline] = useState(false);
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
+  const [driverRoute, setDriverRoute] = useState([]);
+  const [driverRouteInfo, setDriverRouteInfo] = useState(null);
   const [driverVehicle, setDriverVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
@@ -327,6 +394,8 @@ export default function LadyGoApp() {
   const [ratingValue, setRatingValue] = useState(0);
   const [ratingSaving, setRatingSaving] = useState(false);
   const [driverRatingStats, setDriverRatingStats] = useState({});
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
@@ -395,7 +464,8 @@ export default function LadyGoApp() {
       setDriverLocation(locationResult.data ? {
         latitude: Number(locationResult.data.latitude),
         longitude: Number(locationResult.data.longitude),
-        heading: locationResult.data.heading
+        heading: locationResult.data.heading,
+        updated_at: locationResult.data.updated_at
       } : null);
     } else {
       setDriverVehicle(null);
@@ -415,7 +485,7 @@ export default function LadyGoApp() {
       setSession(next);
       if (next?.user) await loadProfile(next.user); else { setProfile(null); setOrders([]); setActiveOrder(null); }
     }) || { data: { subscription: null } };
-    return () => { alive = false; listener?.subscription?.unsubscribe(); };
+    return () => { alive = false; listener?.subscription?.unsubscribe?.(); };
   }, [loadProfile]);
 
   useEffect(() => {
@@ -442,7 +512,7 @@ export default function LadyGoApp() {
       ]);
       return true;
     });
-    return () => subscription.remove();
+    return () => subscription?.remove?.();
   }, [searchField, tab]);
 
   useEffect(() => {
@@ -451,8 +521,28 @@ export default function LadyGoApp() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
         filter: 'passenger_id=eq.' + session.user.id }, () => loadOrders())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
+
+  // Realtime can be delayed or unavailable on mobile networks. Poll the passenger's
+  // own orders as a safety net so driver status transitions and completed trips appear.
+  useEffect(() => {
+    if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try { await loadOrders(); } finally { refreshing = false; }
+    };
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, [session?.user?.id, profile?.role, loadOrders]);
+
+  useEffect(() => {
+    if (activeOrder?.driver_id && ['accepted','arrived','in_progress'].includes(activeOrder.status)) {
+      setTab('orders');
+    }
+  }, [activeOrder?.driver_id, activeOrder?.status]);
 
   useEffect(() => {
     if (!activeOrder?.id || activeOrder.status !== 'new' || !supabase) return;
@@ -479,7 +569,8 @@ export default function LadyGoApp() {
         filter: 'driver_id=eq.' + activeOrder.driver_id }, payload => {
         const row = payload.new;
         if (row?.latitude != null && row?.longitude != null) setDriverLocation({
-          latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading
+          latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading,
+          updated_at: row.updated_at
         });
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -514,7 +605,7 @@ export default function LadyGoApp() {
             foregroundService: {
               notificationTitle: 'LadyGo — вы на линии',
               notificationBody: 'Обновляем местоположение, чтобы получать заказы рядом.',
-              notificationColor: '#E84F87'
+              notificationColor: '#176344'
             }
           });
         }
@@ -524,6 +615,7 @@ export default function LadyGoApp() {
           accuracy: Location.Accuracy.High, timeInterval: 6000, distanceInterval: 20
         }, async position => {
           if (!alive) return;
+          setDriverLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, heading: position.coords.heading });
           const { error } = await supabase.rpc('ladygo_driver_heartbeat', {
             p_is_online: true,
             p_latitude: position.coords.latitude,
@@ -537,12 +629,14 @@ export default function LadyGoApp() {
     return () => {
       alive = false;
       watch?.remove?.();
-      Location.hasStartedLocationUpdatesAsync(LADYGO_DRIVER_LOCATION_TASK)
-        .then(started => started ? Location.stopLocationUpdatesAsync(LADYGO_DRIVER_LOCATION_TASK) : null)
+      Promise.resolve(Location.hasStartedLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK))
+        .then(started => started ? Location.stopLocationUpdatesAsync?.(LADYGO_DRIVER_LOCATION_TASK) : null)
         .catch(() => {});
-      supabase.rpc('ladygo_driver_heartbeat', {
+      // PostgREST RPC builders are thenable, but are not guaranteed to expose .catch().
+      // Wrap the request in a native Promise so unmount cleanup never throws during React's effect teardown.
+      void Promise.resolve().then(() => supabase.rpc('ladygo_driver_heartbeat', {
         p_is_online: false, p_latitude: null, p_longitude: null, p_heading: null
-      }).catch(() => {});
+      })).catch(() => {});
     };
   }, [profile?.role, session?.user?.id, driverOnline]);
 
@@ -560,16 +654,61 @@ export default function LadyGoApp() {
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
   useEffect(() => {
+    if (profile?.role !== 'driver' || !session?.user?.id || !supabase) return;
+    const channel = supabase.channel('ladygo-own-driver-location-' + session.user.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations', filter: 'driver_id=eq.' + session.user.id }, payload => {
+        const row = payload.new;
+        if (row?.latitude != null && row?.longitude != null) setDriverLocation({ latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading });
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [profile?.role, session?.user?.id]);
+
+  useEffect(() => {
+    if (profile?.role !== 'driver') { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    const active = driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status));
+    if (!active) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    let alive = true;
+    const buildDriverRoute = async () => {
+      const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
+      const destinationPoint = active.destination_lat != null && active.destination_lng != null ? { latitude: Number(active.destination_lat), longitude: Number(active.destination_lng) } : null;
+      const toPickup = active.status === 'accepted' && driverLocation && pickupPoint;
+      const origin = toPickup ? driverLocation : pickupPoint;
+      const target = toPickup ? pickupPoint : destinationPoint;
+      if (!origin || !target) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+      try {
+        const routes = await findDrivingRoutes([origin, target], { vehicleType: 'taxi' });
+        const first = routes?.[0];
+        const points = (first?.points || []).map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        if (alive && points.length > 1) {
+          const km = calculatePolylineKm(points);
+          const minutes = parseRouteMinutes(first.timeWithTraffic || first.time || first.duration || first.durationSeconds, km);
+          setDriverRoute(points);
+          setDriverRouteInfo({ km: km.toFixed(1), minutes, label: toPickup ? 'До пассажира' : 'До пункта назначения' });
+        }
+      } catch (_) { if (alive) { setDriverRoute([]); setDriverRouteInfo(null); } }
+    };
+    buildDriverRoute();
+    return () => { alive = false; };
+  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude]);
+
+  useEffect(() => {
     if (profile?.role !== 'driver' || !session?.user?.id || !supabase || !Device.isDevice) return;
     let alive = true;
     (async () => {
       try {
         if (Platform.OS === 'android') {
           await Notifications.setNotificationChannelAsync('driver-orders', {
-            name: 'Заказы LadyGo',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 250, 150, 250],
+            name: 'Уведомления LadyGo',
+            importance: Notifications.AndroidImportance.HIGH,
+            vibrationPattern: [0, 180, 100, 180],
             sound: 'default'
+          });
+          await Notifications.setNotificationChannelAsync('driver-order-offers-v2', {
+            name: 'Новые заказы LadyGo',
+            description: 'Звуковое оповещение о новом заказе водителю',
+            importance: Notifications.AndroidImportance.MAX,
+            vibrationPattern: [0, 300, 150, 300, 150, 300],
+            sound: 'driver_order.wav'
           });
         }
         let permission = await Notifications.getPermissionsAsync();
@@ -596,7 +735,7 @@ export default function LadyGoApp() {
     });
     return () => {
       alive = false;
-      responseSubscription.remove();
+      responseSubscription?.remove?.();
     };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
@@ -613,17 +752,51 @@ export default function LadyGoApp() {
   }, [session?.user?.id, profile?.role]);
 
 
+  const loadNotifications = useCallback(async () => {
+    if (!session?.user?.id || !supabase) return;
+    setNotificationsLoading(true);
+    try {
+      const { data, error } = await supabase.from('notifications')
+        .select('id,kind,title,body,created_at,read_at,order_id')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      setNotifications(data || []);
+    } catch (error) {
+      Alert.alert('Уведомления', 'Не удалось загрузить уведомления. Проверь подключение и попробуй ещё раз.');
+      console.warn('LadyGo notifications load failed:', error?.message);
+    } finally { setNotificationsLoading(false); }
+  }, [session?.user?.id]);
+
+  const markNotificationRead = useCallback(async notification => {
+    if (!notification?.id || notification.read_at || !supabase) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt })
+      .eq('id', notification.id).eq('user_id', session.user.id);
+    if (error) { Alert.alert('Не удалось обновить', 'Попробуй ещё раз.'); return; }
+    setNotifications(current => current.map(item => item.id === notification.id ? { ...item, read_at: readAt } : item));
+  }, [session?.user?.id]);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!session?.user?.id || !supabase) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt })
+      .eq('user_id', session.user.id).is('read_at', null);
+    if (error) { Alert.alert('Не удалось обновить', 'Попробуй ещё раз.'); return; }
+    setNotifications(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+  }, [session?.user?.id]);
+
   useEffect(() => {
     if (!query.trim() || query.trim().length < 2) { setSuggestions([]); return; }
     let alive = true;
     const timer = setTimeout(async () => {
       setSearching(true);
-      try { const result = await findAddresses(query); if (alive) setSuggestions(result); }
+      try { const result = await findAddresses(query, pickup); if (alive) setSuggestions(result); }
       catch (_) { if (alive) setSuggestions([]); }
       finally { if (alive) setSearching(false); }
     }, 400);
     return () => { alive = false; clearTimeout(timer); };
-  }, [query]);
+  }, [query, pickup?.latitude, pickup?.longitude]);
 
   const loadAdminOrders = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
@@ -726,21 +899,64 @@ export default function LadyGoApp() {
   const loadAdminDrivers = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
     try {
-      const allDrivers = [];
-      const pageSize = 500;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase.from('driver_profiles')
-          .select('driver_id,display_name,phone,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year,avatar_url,vehicle_photo_url,updated_at')
-          .order('updated_at', { ascending: false }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        allDrivers.push(...(data || []));
-        if (!data || data.length < pageSize) break;
-      }
-      setAdminDrivers(allDrivers);
+      // The admin-only RPC returns live presence, trip state, GPS and freeze data
+      // under a server-side admin check; do not read private presence rows directly.
+      const { data, error } = await supabase.rpc('ladygo_admin_list_live_drivers');
+      if (error) throw error;
+      setAdminDrivers((data || []).map(driver => ({
+        ...driver,
+        display_name: driver.full_name,
+        presence: { updated_at: driver.presence_updated_at, online_since: driver.online_since },
+        freeze: driver.frozen_until ? { expires_at: driver.frozen_until, reason: driver.freeze_reason } : null,
+        is_on_line: ['available','in_order'].includes(driver.driver_status)
+      })));
     } catch (e) {
       Alert.alert('Не удалось загрузить водителей', translateError(e));
     }
   }, [profile?.role]);
+
+  const freezeAdminDriver = (driver, hours) => {
+    Alert.alert('Заморозить водителя?', `${driver.display_name || 'Водитель'} не сможет выходить на линию ${hours} ч.`, [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Заморозить', style: 'destructive', onPress: async () => {
+        try {
+          const { error } = await supabase.rpc('ladygo_admin_freeze_driver', {
+            p_driver_id: driver.driver_id,
+            p_duration_hours: hours,
+            p_reason: 'Временная блокировка администратором'
+          });
+          if (error) throw error;
+          await loadAdminDrivers();
+          Alert.alert('Водитель заморожен', 'Выход на линию и получение новых заказов заблокированы.');
+        } catch (e) { Alert.alert('Не удалось заморозить водителя', translateError(e)); }
+      }}
+    ]);
+  };
+
+  const unfreezeAdminDriver = (driver) => {
+    Alert.alert('Разморозить водителя?', 'Разрешить водителю снова выходить на линию?', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Разморозить', onPress: async () => {
+        try {
+          const { error } = await supabase.rpc('ladygo_admin_unfreeze_driver', { p_driver_id: driver.driver_id });
+          if (error) throw error;
+          await loadAdminDrivers();
+          Alert.alert('Готово', 'Водитель снова может выходить на линию.');
+        } catch (e) { Alert.alert('Не удалось разморозить водителя', translateError(e)); }
+      }}
+    ]);
+  };
+
+  useEffect(() => {
+    if (profile?.role !== 'admin' || !supabase) return;
+    loadAdminDrivers();
+    const channel = supabase.channel('ladygo-admin-live-drivers')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_presence' }, loadAdminDrivers)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_freezes' }, loadAdminDrivers)
+      .subscribe();
+    const refresh = setInterval(loadAdminDrivers, 15000);
+    return () => { clearInterval(refresh); supabase.removeChannel(channel); };
+  }, [profile?.role, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
     if (!profile?.is_super_admin || !supabase) return;
@@ -851,9 +1067,10 @@ export default function LadyGoApp() {
   };
 
   const uploadApplicationPhoto = async kind => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { Alert.alert('Нужен доступ к фото', 'Разреши доступ к галерее.'); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1,1] : [4,3], quality: 0.78, base64: true });
+    // Driver application photos must be captured live with the camera; gallery selection is intentionally disabled.
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) { Alert.alert('Нужен доступ к камере', 'Разреши доступ к камере, чтобы сделать фото прямо сейчас. Выбрать готовое фото из галереи нельзя.'); return; }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1,1] : [4,3], quality: 0.78, base64: true });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     try {
@@ -880,6 +1097,15 @@ export default function LadyGoApp() {
     }
     setApplicationSaving(true);
     try {
+      const { data: pendingApplication, error: pendingError } = await supabase.from('driver_applications')
+        .select('id').eq('user_id', session.user.id).eq('status', 'pending').limit(1).maybeSingle();
+      if (pendingError) throw pendingError;
+      if (pendingApplication) {
+        Alert.alert('Заявка уже на проверке', 'Повторно отправлять анкету не нужно. Администратор рассмотрит текущую заявку.');
+        setMyApplication({ status: 'pending' });
+        setTab('profile');
+        return;
+      }
       const { error } = await supabase.from('driver_applications').insert({
         user_id: session.user.id, full_name: application.full_name.trim(), phone: application.phone.trim(),
         experience: application.experience.trim() || null, license_info: application.license_info.trim() || 'Документы будут проверены администратором лично.',
@@ -1031,6 +1257,17 @@ export default function LadyGoApp() {
 
   const toggleDriverShift = async () => {
     if (!session?.user?.id || driverPresenceLoading) return;
+    if (driverOnline) {
+      const activeTrip = driverOrders.find(order => order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status));
+      if (activeTrip) {
+        Alert.alert('Нельзя завершить смену', 'У вас есть активная поездка. Сначала завершите её, после этого можно будет выйти с линии.');
+        return;
+      }
+      if (incomingOffer) {
+        Alert.alert('Есть новый заказ', 'Сначала примите заказ или отклоните предложение.');
+        return;
+      }
+    }
     setDriverPresenceLoading(true);
     try {
       if (driverOnline) {
@@ -1064,34 +1301,141 @@ export default function LadyGoApp() {
   };
 
   const acceptDriverOrder = async order => {
-    if (!order?.id || !order?.offer_id || busy) return;
+    if (!order?.id || !order?.offer_id || busy || offerAutoHandled.current) return;
+    offerAutoHandled.current = true;
+    handledOfferId.current = order.offer_id;
+    Vibration.cancel();
     const price = Number(order.estimated_price_rub || order.price_rub || driverPrices[order.id]);
     if (!Number.isFinite(price) || price <= 0) {
+      offerAutoHandled.current = false;
+      handledOfferId.current = null;
       Alert.alert('Цена не рассчитана', 'Заказ нельзя принять: отсутствует подтверждённая стоимость.');
       return;
     }
     setBusy(true);
     try {
       const { error } = await supabase.rpc('ladygo_accept_order', {
-        p_order_id: order.id, p_price_rub: price
+        p_order_id: order.id, p_price: price
       });
       if (error) throw error;
+      setIncomingOffer(null);
       await loadDriverOrders();
       Alert.alert('Заказ назначен вам', 'Пассажир увидит ваши данные и статус поездки.');
     } catch (e) {
+      offerAutoHandled.current = false;
+      handledOfferId.current = null;
       Alert.alert('Не удалось принять заказ', translateError(e));
       await loadDriverOrders();
     } finally { setBusy(false); }
   };
 
-  const declineDriverOrder = async order => {
-    if (!order?.id) return;
+  const declineDriverOrder = async (order, automatic = false) => {
+    if (!order?.id || !order?.offer_id) return;
+    if (offerAutoHandled.current && !automatic && incomingOffer?.offer_id === order.offer_id) return;
+    offerAutoHandled.current = true;
+    handledOfferId.current = order.offer_id;
+    Vibration.cancel();
+    if (incomingOffer?.offer_id === order.offer_id) setIncomingOffer(null);
     try {
       const { error } = await supabase.rpc('ladygo_decline_order', { p_order_id: order.id });
       if (error) throw error;
       await loadDriverOrders();
-    } catch (e) { Alert.alert('Не удалось отклонить заказ', translateError(e)); }
+    } catch (e) {
+      if (!automatic) {
+        offerAutoHandled.current = false;
+        handledOfferId.current = null;
+      }
+      Alert.alert('Не удалось отклонить заказ', translateError(e));
+      await loadDriverOrders();
+    }
   };
+
+  useEffect(() => {
+    if (profile?.role !== 'driver' || !driverOnline) {
+      setIncomingOffer(null);
+      return;
+    }
+    const nextOffer = driverOrders.find(order => order.offer_id && order.offer_expires_at);
+    setIncomingOffer(current => {
+      if (!nextOffer) return null;
+      if (handledOfferId.current === nextOffer.offer_id) return null;
+      if (current?.offer_id === nextOffer.offer_id) return current;
+      offerAutoHandled.current = false;
+      offerSlideX.setValue(0);
+      return nextOffer;
+    });
+  }, [driverOrders, driverOnline, profile?.role]);
+
+  useEffect(() => {
+    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
+      setOfferSecondsLeft(15);
+      Vibration.cancel();
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(incomingOffer.offer_expires_at).getTime() - Date.now()) / 1000));
+      setOfferSecondsLeft(remaining);
+      if (remaining <= 0 && !offerAutoHandled.current) {
+        offerAutoHandled.current = true;
+        Vibration.cancel();
+        declineDriverOrder(incomingOffer, true);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [incomingOffer?.offer_id]);
+
+  useEffect(() => {
+    if (!incomingOffer?.offer_id) {
+      Vibration.cancel();
+      return;
+    }
+    Vibration.vibrate([0, 650, 250, 650, 250, 650], true);
+    return () => Vibration.cancel();
+  }, [incomingOffer?.offer_id]);
+
+  // Loop the bundled offer tone continuously while the 15-second offer is active.
+  // The player is stopped and rewound immediately when the offer ends or is handled.
+  useEffect(() => {
+    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
+      offerAudioPlayer.pause();
+      offerAudioPlayer.seekTo(0);
+      return;
+    }
+    try {
+      offerAudioPlayer.volume = 1.0;
+      offerAudioPlayer.loop = true;
+      offerAudioPlayer.seekTo(0);
+      offerAudioPlayer.play();
+    } catch (error) {
+      console.warn('LadyGo looping offer audio failed:', error?.message);
+    }
+    return () => {
+      offerAudioPlayer.pause();
+      offerAudioPlayer.seekTo(0);
+    };
+  }, [incomingOffer?.offer_id, incomingOffer?.offer_expires_at, driverOnline, profile?.role]);
+
+  const offerPanResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dx > 4,
+    onPanResponderMove: (_, gesture) => {
+      offerSlideX.setValue(Math.max(0, Math.min(gesture.dx, 205)));
+    },
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dx >= 125 && incomingOffer && !busy) {
+        Animated.timing(offerSlideX, { toValue: 205, duration: 120, useNativeDriver: true }).start(() => {
+          acceptDriverOrder(incomingOffer);
+        });
+      } else {
+        Animated.spring(offerSlideX, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
+      }
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(offerSlideX, { toValue: 0, useNativeDriver: true }).start();
+    }
+  }), [incomingOffer, busy, offerSlideX, acceptDriverOrder]);
 
   const updateDriverStatus = async (order, status) => {
     if (!order?.id) return;
@@ -1161,20 +1505,96 @@ export default function LadyGoApp() {
   };
 
   const locate = async ({ silent = false } = {}) => {
+    const requestId = ++pickupGeocodeRequest.current;
+    const coordinateFallback = point =>
+      'Точка на карте (' + point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) + ')';
+    const clean = value => String(value || '').trim().replace(/\s+/g, ' ');
+    const uniqueAddress = parts => [...new Set(parts.map(clean).filter(Boolean))].join(', ');
+    const isUsefulAddress = value => Boolean(value) && !/^(unknown|неизвестно|мое местоположение|my location)$/i.test(value);
+
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') { if (!silent) Alert.alert('Нужен доступ к геолокации', 'Разреши LadyGo определять место подачи.'); return null; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (perm.status !== 'granted') {
+        if (requestId === pickupGeocodeRequest.current) {
+          setPickupText('Укажите адрес подачи вручную');
+          if (!silent) Alert.alert('Нужен доступ к геолокации', 'Разреши LadyGo определять место подачи или введи адрес вручную.');
+        }
+        return null;
+      }
+
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+        mayShowUserSettingsDialog: true
+      });
       const point = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       setPickup(point);
-      setPickupText('Моё местоположение');
-      Location.reverseGeocodeAsync(point).then(places => {
-        const p = places?.[0] || {};
-        const address = [p.street, p.streetNumber, p.city || p.subregion].filter(Boolean).join(', ');
-        if (address) setPickupText(address);
-      }).catch(() => {});
+      setPickupText('Определяем адрес…');
+
+      let resolvedAddress = '';
+      // 1. Native Android/iOS reverse geocoder.
+      try {
+        const nativeResults = await Location.reverseGeocodeAsync(point);
+        const p = nativeResults?.[0] || {};
+        const street = uniqueAddress([
+          p.street || p.name,
+          p.streetNumber
+        ]);
+        const locality = p.city || p.district || p.subregion || p.region;
+        resolvedAddress = uniqueAddress([street, locality]);
+      } catch (error) {
+        console.warn('LadyGo native reverse geocoding failed:', error?.message);
+      }
+
+      // 2. Photon fallback; native geocoding is unavailable on some devices/networks.
+      if (!isUsefulAddress(resolvedAddress)) {
+        try {
+          const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude +
+            '&lon=' + point.longitude + '&lang=ru';
+          const response = await fetch(url);
+          if (response.ok) {
+            const p = (await response.json())?.features?.[0]?.properties || {};
+            const street = uniqueAddress([p.street || p.name, p.housenumber]);
+            const locality = p.city || p.town || p.village || p.suburb || p.district;
+            resolvedAddress = uniqueAddress([street, locality]);
+          }
+        } catch (error) {
+          console.warn('LadyGo Photon reverse geocoding failed:', error?.message);
+        }
+      }
+
+      // 3. OpenStreetMap fallback gives a second independent reverse-geocoding source.
+      if (!isUsefulAddress(resolvedAddress)) {
+        try {
+          const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=ru&lat=' +
+            point.latitude + '&lon=' + point.longitude;
+          const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+          if (response.ok) {
+            const address = (await response.json())?.address || {};
+            const street = uniqueAddress([
+              address.road || address.pedestrian || address.residential || address.footway,
+              address.house_number
+            ]);
+            const locality = address.city || address.town || address.village ||
+              address.municipality || address.suburb || address.city_district ||
+              address.county || address.state;
+            resolvedAddress = uniqueAddress([street, locality]);
+          }
+        } catch (error) {
+          console.warn('LadyGo OSM reverse geocoding failed:', error?.message);
+        }
+      }
+
+      if (!isUsefulAddress(resolvedAddress)) resolvedAddress = coordinateFallback(point);
+      if (requestId === pickupGeocodeRequest.current) setPickupText(resolvedAddress);
       return point;
-    } catch (_) { if (!silent) Alert.alert('Не удалось определить место', 'Попробуй ещё раз или введи адрес вручную.'); return null; }
+    } catch (error) {
+      if (requestId === pickupGeocodeRequest.current) {
+        setPickupText('Адрес не определён — выберите точку на карте');
+      }
+      if (!silent) Alert.alert('Не удалось определить место', 'Проверь геолокацию и подключение к интернету или введи адрес вручную.');
+      console.warn('LadyGo pickup location failed:', error?.message);
+      return null;
+    }
   };
 
   useEffect(() => {
@@ -1235,6 +1655,7 @@ export default function LadyGoApp() {
     let alive = true;
     const getQuote = async () => {
       if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
+      setQuote(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
@@ -1252,36 +1673,38 @@ export default function LadyGoApp() {
     if (!pickup || !destination || !routeInfo) {
       return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись построения маршрута.');
     }
+    if (!pickupText || pickupText === 'Моё местоположение' || pickupText === 'Определяем адрес…') {
+      return Alert.alert('Адрес подачи ещё определяется', 'Подожди завершения определения адреса или введи адрес подачи вручную.');
+    }
     if (activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status)) {
       setTab('orders');
       return Alert.alert('У тебя уже есть активный заказ', 'Сначала заверши или отмени текущую поездку.');
     }
-    const amount = Number(quote?.amount_rub || quote?.price_rub || previewFare);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const amount = Number(quote?.amount_rub || quote?.price_rub);
+    if (!quote?.price_token || !Number.isFinite(amount) || amount <= 0) {
       return Alert.alert('Не удалось рассчитать стоимость', 'Проверь маршрут и тариф. Заказ без рассчитанной стоимости не будет отправлен.');
     }
     setBusy(true);
     try {
-      const payload = {
-        passenger_id: session.user.id,
-        driver_id: null,
-        pickup_address: pickupText,
-        destination_address: destinationText,
-        pickup_lat: Number(pickup.latitude),
-        pickup_lng: Number(pickup.longitude),
-        destination_lat: Number(destination.latitude),
-        destination_lng: Number(destination.longitude),
-        passenger_phone: phone.trim() || profile?.phone || null,
-        requested_for: 'Как можно скорее',
-        notes: null,
-        tariff_id: tariff,
-        estimated_price_rub: amount,
-        payment_method: payment,
-        price_rub: null,
-        status: 'new'
-      };
-      const { data, error } = await supabase.from('orders').insert(payload).select('*').single();
+      // Create through the pricing service: it validates the quote owner,
+      // expiry, tariff and exact route, then creates the order atomically.
+      // Direct inserts here could bypass quote consumption and desync prices.
+      const { data: result, error } = await supabase.functions.invoke('pricing-service', {
+        body: {
+          action: 'create_order',
+          price_token: quote.price_token,
+          pickup_lat: Number(pickup.latitude),
+          pickup_lng: Number(pickup.longitude),
+          destination_lat: Number(destination.latitude),
+          destination_lng: Number(destination.longitude),
+          pickup_address: pickupText,
+          destination_address: destinationText,
+          payment_method: payment
+        }
+      });
       if (error) throw error;
+      if (!result?.order?.id) throw new Error(result?.error || 'Заказ не подтверждён сервером.');
+      const data = result.order;
       setActiveOrder(data);
       setTab('orders');
       await loadOrders();
@@ -1300,15 +1723,23 @@ export default function LadyGoApp() {
 
   const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); };
   const cancelOrder = async order => {
-    if (!order?.id || !session?.user?.id) return;
+    if (!order?.id || !session?.user?.id || busy) return;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
       { text: 'Назад', style: 'cancel' },
       { text: 'Отменить поездку', style: 'destructive', onPress: async () => {
+        setBusy(true);
         try {
-          const { error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: order.id });
+          const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: order.id });
           if (error) throw error;
+          const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled' };
+          setActiveOrder(current => current?.id === order.id ? null : current);
+          setOrders(current => [cancelled, ...current.filter(item => item.id !== order.id)]);
           await loadOrders();
-        } catch (e) { Alert.alert('Не удалось отменить поездку', translateError(e)); }
+          Alert.alert('Поездка отменена', 'Заказ больше не активен.');
+        } catch (e) {
+          Alert.alert('Не удалось отменить поездку', translateError(e));
+          await loadOrders();
+        } finally { setBusy(false); }
       }}
     ]);
   };
@@ -1316,11 +1747,15 @@ export default function LadyGoApp() {
   const chatOrder = null;
   const renderTripChat = () => null;
 
-  const previewFare = routeInfo
-    ? Math.round((55 + (Number(routeInfo.km) || 0) * 14 + (Number(routeInfo.minutes) || 0) * 1.5) * (tariff === 'comfort' ? 1.25 : tariff === 'comfort_plus' ? 1.15 : 1) / 5) * 5
-    : null;
+  // Only the server-issued quote is authoritative. Never show a separate
+  // client-side preview formula as if it were the tariff price.
+  const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0);
+  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0);
+  const authoritativeKm = Number(quote?.breakdown?.route_km) || Number(routeInfo?.km) || 0;
+  const authoritativeMinutes = Number(quote?.breakdown?.route_min) || Number(routeInfo?.minutes) || 0;
+  const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
 
-  if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.pink}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
+  if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
     <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
@@ -1337,7 +1772,7 @@ export default function LadyGoApp() {
       <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={searchField === 'pickup' ? 'Откуда поедем?' : 'Куда поедем?'} style={st.searchInput}/>
       <TouchableOpacity onPress={() => setQuery('')}><Text style={st.clear}>×</Text></TouchableOpacity>
     </View>
-    {searching && <ActivityIndicator color={P.pink} style={{ marginTop: 20 }}/>}
+    {searching && <ActivityIndicator color={P.green} style={{ marginTop: 20 }}/>}
     <ScrollView keyboardShouldPersistTaps="handled">
       {suggestions.map(item => <TouchableOpacity key={item.id} style={st.suggestion} onPress={() => chooseSuggestion(item)}>
         <View style={st.suggestionIcon}><Text>⌖</Text></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
@@ -1347,37 +1782,36 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   return <SafeAreaView style={st.screen}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={st.topbar}><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View>
+    <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin') && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
-        <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>⌖  Пассажир</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>🚘  Водитель</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
+        <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
       </View>}
       {profile?.role === 'admin' && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
-        <Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>⚙ Админ</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="gear" size={16} color={tab === 'admin' ? P.white : P.green}/><Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>Админ</Text></View>
       </TouchableOpacity>}
-      <TouchableOpacity style={st.avatar} onPress={() => setTab('profile')}><Text style={st.avatarText}>{(profile?.email || 'L').slice(0,1).toUpperCase()}</Text></TouchableOpacity>
+      <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
-      <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination}/>
+      <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled">
-        <View style={st.sheetHandle}/>
-        <View style={st.rowBetween}><Text style={st.heading}>Куда едем?</Text><View style={st.cityPill}><Text style={st.cityPillText}>Поиск по России</Text></View></View>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="ОТКУДА" value={pickupText} placeholder="Выберите место подачи" icon="●"/></TouchableOpacity>
-        <View style={st.connector}/>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="КУДА" value={destinationText} placeholder="Введите адрес назначения" icon="●"/></TouchableOpacity>
-        <TouchableOpacity style={st.locateRow} onPress={locate}><Text style={st.locateRowIcon}>◎</Text><Text style={st.locateRowText}>Определить моё местоположение</Text></TouchableOpacity>
-        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>Маршрут {routeInfo.km} км</Text><Text style={st.routeMetaText}>Около {routeInfo.minutes} мин</Text></View>}
-        <Text style={st.sectionTitle}>Выберите тариф</Text>
+        <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
+        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
+        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <Text style={st.tariffIcon}>{t.icon}</Text><Text style={st.tariffName}>{t.name}</Text>{(previewFare) && tariff === t.id ? <Text style={st.tariffPrice}>{fmt(previewFare)}</Text> : null}
+          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
-        <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>{(previewFare) ? 'Предварительная стоимость' : 'Стоимость поездки'}</Text><Text style={st.priceHint}>{(previewFare) ? 'Расчёт по длине и времени маршрута' : 'Укажи оба адреса для расчёта'}</Text></View><Text style={st.priceValue}>{previewFare ? fmt(previewFare) : '—'}</Text></View>
-        <Text style={st.sectionTitle}>Способ оплаты</Text>
-        <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><Text style={st.payIcon}>Р</Text><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
-        <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={createOrder} disabled={!pickup || !destination || !routeInfo || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>Заказать поездку</Text>}
+        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
+        {quoteExpanded && <>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
+          <Text style={st.sectionTitle}>Способ оплаты</Text>
+          <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
+          <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
+        </>}
         <TouchableOpacity style={st.phoneOrderBtn} onPress={() => Linking.openURL('mailto:ladygosupport@gmail.com?subject=Поддержка%20LadyGo')}>
           <Text style={st.phoneOrderText}>✉  Написать в поддержку</Text>
         </TouchableOpacity>
@@ -1386,16 +1820,27 @@ export default function LadyGoApp() {
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent}>
       <Text style={st.pageTitle}>Мои поездки</Text>
-      {activeOrder && <View style={[st.orderCard,{borderColor:P.pink,borderWidth:1}]}>
+      {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
         <View style={st.rowBetween}>
           <Text style={st.orderStatus}>{STATUS[activeOrder.status]||activeOrder.status}</Text>
           <Text style={st.orderDate}>{activeOrder.created_at?new Date(activeOrder.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
         </View>
         <Text style={st.orderAddress}>● {activeOrder.pickup_address}</Text>
         <Text style={st.orderAddress}>● {activeOrder.destination_address}</Text>
+        <View style={{ gap: 9, paddingVertical: 7 }}>
+          {TRIP_PROGRESS.map((step, index) => {
+            const currentIndex = TRIP_PROGRESS.findIndex(item => item.status === activeOrder.status);
+            const done = currentIndex >= index;
+            return <View key={step.status} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              <Text style={{ color: done ? P.green : '#B8B8B8', fontSize: 16, fontWeight: '900' }}>{done ? '●' : '○'}</Text>
+              <Text style={{ color: done ? P.ink : P.muted, fontSize: 12, fontWeight: done ? '800' : '500' }}>{step.label}</Text>
+            </View>;
+          })}
+          <Text style={{ color: P.muted, fontSize: 10 }}>Статус поездки обновляется автоматически.</Text>
+        </View>
         <View style={st.rowBetween}>
           <Text style={st.orderPrice}>{fmt(activeOrder.price_rub||activeOrder.estimated_price_rub||0)}</Text>
-          {activeOrder.status==='new' ? <Text style={{color:P.pinkDark,fontWeight:'800'}}>Ищем водителя…</Text> : null}
+          {activeOrder.status==='new' ? <Text style={{color:P.green,fontWeight:'800'}}>Ищем водителя…</Text> : null}
         </View>
         {['new','accepted','arrived','in_progress'].includes(activeOrder.status) && <TouchableOpacity onPress={()=>cancelOrder(activeOrder)}><Text style={st.cancelText}>Отменить поездку</Text></TouchableOpacity>}
       </View>}
@@ -1415,7 +1860,7 @@ export default function LadyGoApp() {
           {driverVehicle?.vehicle_photo_signed_url && <Image source={{ uri: driverVehicle.vehicle_photo_signed_url }} style={st.passengerVehiclePhoto} resizeMode="cover" />}
           <Text style={st.heading}>{[driverVehicle?.vehicle_color, driverVehicle?.vehicle_make, driverVehicle?.vehicle_model].filter(Boolean).join(' ') || 'Автомобиль водителя'}</Text>
           <Text style={st.orderAddress}>{driverVehicle?.vehicle_plate || 'Номер автомобиля не указан'}{driverVehicle?.vehicle_year ? ' · ' + driverVehicle.vehicle_year : ''}</Text>
-          <Text style={st.muted}>{driverLocation ? 'Геопозиция обновляется в реальном времени' : 'Ожидаем первую геопозицию автомобиля…'}</Text>
+          <Text style={st.muted}>{driverLocation ? (driverLocation.updated_at ? 'Местоположение обновлено в ' + new Date(driverLocation.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Геопозиция получена') : 'Ожидаем первую геопозицию автомобиля…'}</Text>
           {driverVehicle?.phone ? <TouchableOpacity onPress={() => Linking.openURL('tel:' + String(driverVehicle.phone).replace(/[^+0-9]/g,''))} style={st.primaryBtn}><Text style={st.primaryText}>Позвонить водителю</Text></TouchableOpacity> : null}
         </View>
         {renderTripChat()}
@@ -1430,11 +1875,11 @@ export default function LadyGoApp() {
             <Text style={st.orderAddress}>●  {o.pickup_address}</Text>
             <Text style={st.orderAddress}>●  {o.destination_address}</Text>
             {o.localPresentation && o.virtual_driver && <>
-              <View style={{ marginTop: 12, padding: 13, borderRadius: 14, backgroundColor: '#FFF7FA', borderWidth: 1, borderColor: '#F4C6D7', gap: 8 }}>
-                <Text style={{ color: P.pinkDark, fontSize: 11, fontWeight: '900' }}>ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ</Text>
+              <View style={{ marginTop: 12, padding: 13, borderRadius: 14, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', gap: 8 }}>
+                <Text style={{ color: P.green, fontSize: 11, fontWeight: '900' }}>ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#F7D8E4', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: P.pinkDark, fontSize: 20, fontWeight: '900' }}>В</Text>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#E8DEC9', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: P.green, fontSize: 20, fontWeight: '900' }}>В</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: P.ink, fontSize: 16, fontWeight: '900' }}>{o.virtual_driver}</Text>
@@ -1443,7 +1888,7 @@ export default function LadyGoApp() {
                 </View>
                 <Text style={{ color: P.ink, fontWeight: '800' }}>Lada Granta · белая</Text>
                 <Text style={{ color: P.muted, fontSize: 12 }}>А000АА 26 · условный номер</Text>
-                <View style={{ height: 1, backgroundColor: '#F0DCE4', marginVertical: 3 }} />
+                <View style={{ height: 1, backgroundColor: '#E8DEC9', marginVertical: 3 }} />
                 <Text style={{ color: P.ink, fontWeight: '800' }}>Состояние поездки</Text>
                 {[
                   ['accepted', 'Водитель принял заказ'],
@@ -1467,21 +1912,21 @@ export default function LadyGoApp() {
                     const index = sequence.indexOf(item.status);
                     return { ...item, status: sequence[Math.min(index + 1, sequence.length - 1)] };
                   }))}
-                  style={{ backgroundColor: P.pink, borderRadius: 11, padding: 11, alignItems: 'center', marginTop: 4 }}>
+                  style={{ backgroundColor: P.green, borderRadius: 11, padding: 11, alignItems: 'center', marginTop: 4 }}>
                   <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Следующий этап (тест)</Text>
                 </TouchableOpacity>}
                 <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, gap: 4 }}>
                   <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>Данные тестовой поездки</Text>
-                  <Text style={{ color: P.muted, fontSize: 11 }}>Тариф: {o.tariff_id === 'comfort' ? 'Комфорт' : o.tariff_id === 'comfort_plus' ? 'Комфорт +' : 'Эконом'}</Text>
+                  <Text style={{ color: P.muted, fontSize: 11 }}>Тариф: {o.tariff_id === 'comfort' ? 'Детский' : o.tariff_id === 'comfort_plus' ? 'Доставка' : 'Женский'}</Text>
                   <Text style={{ color: P.muted, fontSize: 11 }}>Оплата: {o.payment_method === 'cash' ? 'Наличные' : o.payment_method === 'card' ? 'Карта (симуляция)' : (o.payment_method || 'Не выбрана')}</Text>
                   <Text style={{ color: P.muted, fontSize: 11 }}>Расчётная стоимость: {fmt(o.estimated_price_rub || o.price_rub || 0)}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка водителю', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DDE2', padding: 10, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка водителю', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DEC9', padding: 10, alignItems: 'center' }}>
                     <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>☎ Тест звонка водителю</Text>
                     <Text style={{ color: P.muted, fontSize: 10 }}>Без реального вызова</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка пассажиру', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DDE2', padding: 10, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка пассажиру', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DEC9', padding: 10, alignItems: 'center' }}>
                     <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>☎ Тест звонка пассажиру</Text>
                     <Text style={{ color: P.muted, fontSize: 10 }}>Без реального вызова</Text>
                   </TouchableOpacity>
@@ -1502,23 +1947,23 @@ export default function LadyGoApp() {
     {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
       <View style={st.adminHero}>
         <View style={{flex:1}}>
-          <Text style={st.adminEyebrow}>LADYGO CONTROL CENTER</Text>
+          <Text style={st.adminEyebrow}>ПАНЕЛЬ УПРАВЛЕНИЯ LADYGO</Text>
           <Text style={st.pageTitle}>Администрирование</Text>
           <Text style={st.muted}>Заявки, водители и поездки — в одном месте</Text>
         </View>
         <TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); }}>
-          {adminLoading ? <ActivityIndicator color={P.pink}/> : <Text style={st.adminRefreshText}>↻</Text>}
+          {adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}
         </TouchableOpacity>
       </View>
       <View style={st.adminStats}>
         <View style={st.adminStat}><Text style={st.adminStatValue}>{adminApplications.filter(x=>x.status==='pending').length}</Text><Text style={st.adminStatLabel}>Заявки на проверке</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.length}</Text><Text style={st.adminStatLabel}>Профили водителей</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDemoOrders.length}</Text><Text style={st.adminStatLabel}>Тестовые заявки</Text></View>
+        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.is_on_line).length}</Text><Text style={st.adminStatLabel}>На линии сейчас</Text></View>
+        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.freeze).length}</Text><Text style={st.adminStatLabel}>Заморожено</Text></View>
       </View>
       <View style={st.adminTabs}>
         {[
           ['applications','Заявки',adminApplications.filter(x=>x.status==='pending').length],
-          ['drivers','Водители',adminDrivers.length],
+          ['drivers','Водители',adminDrivers.filter(x=>x.is_on_line).length + ' на линии'],
           ['orders','Заказы',adminOrders.length],
           ['support','Поддержка',adminTickets.filter(x=>x.status==='open').length],
           ...(profile?.is_super_admin ? [['admins','Администраторы',adminAccounts.length]] : [])
@@ -1527,7 +1972,7 @@ export default function LadyGoApp() {
         </TouchableOpacity>)}
       </View>
       {adminSection==='admins' && profile?.is_super_admin && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Управление администраторами</Text>{adminAccountsLoading&&<ActivityIndicator color={P.pink}/>}</View>
+        <View style={st.rowBetween}><Text style={st.heading}>Управление администраторами</Text>{adminAccountsLoading&&<ActivityIndicator color={P.green}/>}</View>
         <Text style={st.muted}>Главный администратор назначает и снимает права. Максимум — 15 обычных администраторов. Пользователь должен сначала зарегистрироваться в LadyGo.</Text>
         <TextInput style={st.phoneInput} value={adminEmailDraft} onChangeText={setAdminEmailDraft} placeholder="Email зарегистрированного пользователя" autoCapitalize="none" keyboardType="email-address" maxLength={254}/>
         <TouchableOpacity style={st.adminApprove} onPress={()=>changeAdminAccess(adminEmailDraft.trim(),true)}><Text style={st.adminActionText}>Назначить администратором</Text></TouchableOpacity>
@@ -1537,7 +1982,7 @@ export default function LadyGoApp() {
         </View>)}
       </>}
       {adminSection==='applications' && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Заявки на подключение</Text>{adminLoading&&<ActivityIndicator color={P.pink}/>}</View>
+        <View style={st.rowBetween}><Text style={st.heading}>Заявки на подключение</Text>{adminLoading&&<ActivityIndicator color={P.green}/>}</View>
         {adminApplications.length===0 ? <View style={st.emptyCard}><Text style={st.emptyIcon}>▤</Text><Text style={st.heading}>Заявок пока нет</Text><Text style={st.muted}>Новые анкеты кандидатов появятся здесь.</Text></View> :
           adminApplications.map(item=><View key={item.id} style={st.adminApplicationCard}>
             <View style={st.rowBetween}><Text style={st.adminApplicantName}>{item.full_name||'Без имени'}</Text><Text style={[st.adminStatus,item.status==='pending'?st.adminStatusPending:item.status==='approved'?st.adminStatusApproved:st.adminStatusRejected]}>{item.status==='pending'?'На проверке':item.status==='approved'?'Одобрена':'Отклонена'}</Text></View>
@@ -1558,7 +2003,8 @@ export default function LadyGoApp() {
           </View>)}
       </>}
       {adminSection==='drivers' && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Водители и их история поездок</Text><Text style={st.muted}>{adminDrivers.length} всего</Text></View>
+        <View style={st.rowBetween}><Text style={st.heading}>Водители и их смены</Text><Text style={st.muted}>{adminDrivers.filter(x=>x.is_on_line).length} на линии · {adminDrivers.length} всего</Text></View>
+        <Text style={st.muted}>Статус линии обновляется по последнему сигналу приложения (не старше 90 секунд).</Text>
         {adminDrivers.length===0?<View style={st.emptyCard}><Text style={st.heading}>Водителей пока нет</Text></View>:adminDrivers.map(d=>{
           const driverTrips = adminOrders.filter(o => o.driver_id === d.driver_id);
           const expanded = adminSelectedDriverId === d.driver_id;
@@ -1566,11 +2012,19 @@ export default function LadyGoApp() {
             <TouchableOpacity activeOpacity={0.8} onPress={()=>setAdminSelectedDriverId(expanded ? null : d.driver_id)}>
               <View style={st.rowBetween}>
                 <Text style={st.adminApplicantName}>{d.display_name||'Водитель LadyGo'}</Text>
+                <Text style={[st.adminStatus, d.freeze ? st.adminStatusRejected : d.is_on_line ? st.adminStatusApproved : st.adminStatusPending]}>{d.freeze ? 'Заморожен' : d.is_on_line ? 'На линии' : 'Не на линии'}</Text>
                 <Text style={st.adminTabText}>{expanded ? 'Скрыть ▲' : 'История ▼'}</Text>
               </View>
               <Text style={st.adminDetail}>{[d.vehicle_color,d.vehicle_make,d.vehicle_model].filter(Boolean).join(' ')||'Автомобиль не заполнен'}</Text>
               <Text style={st.adminDetail}>{d.vehicle_plate||'Номер не указан'} {d.vehicle_year||''}</Text>
-              <Text style={[st.adminDetail,{marginTop:6,fontWeight:'700',color:P.pink}]}>Поездок: {driverTrips.length} · Нажмите, чтобы открыть историю</Text>
+              {d.presence?.updated_at ? <Text style={st.adminDate}>Последний сигнал: {new Date(d.presence.updated_at).toLocaleString('ru-RU')}</Text> : <Text style={st.adminDate}>Ещё не выходил на линию</Text>}
+              {d.freeze ? <Text style={[st.adminDetail,{color:'#9A5B00',fontWeight:'800'}]}>Причина: {d.freeze.reason} · До {new Date(d.freeze.expires_at).toLocaleString('ru-RU')}</Text> : null}
+              <View style={[st.adminActionRow,{marginTop:8}]}>
+                {d.freeze
+                  ? <TouchableOpacity style={st.adminApprove} onPress={()=>unfreezeAdminDriver(d)}><Text style={st.adminActionText}>Разморозить</Text></TouchableOpacity>
+                  : <TouchableOpacity style={st.adminReject} onPress={()=>freezeAdminDriver(d,24)}><Text style={st.adminRejectText}>Заморозить на 24 часа</Text></TouchableOpacity>}
+              </View>
+              <Text style={[st.adminDetail,{marginTop:6,fontWeight:'700',color:P.green}]}>Поездок: {driverTrips.length} · Нажмите, чтобы открыть историю</Text>
             </TouchableOpacity>
             {expanded && <View style={{marginTop:12,gap:10}}>
               {driverTrips.length===0 ? <Text style={st.muted}>У этого водителя пока нет назначенных поездок.</Text> : driverTrips.map(o=><View key={o.id} style={{backgroundColor:P.pale,borderRadius:12,padding:11,gap:5}}>
@@ -1590,7 +2044,7 @@ export default function LadyGoApp() {
         })}
       </>}
       {adminSection==='support' && <>
-        <View style={st.rowBetween}><Text style={st.heading}>Обращения пользователей</Text><TouchableOpacity onPress={loadAdminTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
+        <View style={[st.rowBetween, { flexWrap: 'wrap', alignItems: 'flex-start', rowGap: 6 }]}><Text style={[st.heading, { flex: 1, minWidth: 0, flexShrink: 1 }]}>Обращения пользователей</Text><TouchableOpacity style={{ flexShrink: 0, paddingLeft: 8 }} onPress={loadAdminTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
         {adminTickets.length===0 ? <View style={st.emptyCard}><Text style={st.heading}>Обращений пока нет</Text></View> : adminTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
           <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
           <Text style={st.adminDate}>{new Date(ticket.created_at).toLocaleString('ru-RU')} · ID {String(ticket.user_id).slice(0,8)}</Text>
@@ -1635,10 +2089,23 @@ export default function LadyGoApp() {
       </>}
       <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
     </ScrollView>}
+    {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
+      <View style={st.rowBetween}>
+        <Text style={st.pageTitle}>Уведомления</Text>
+        <TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>
+      </View>
+      {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
+      {notificationsLoading ? <ActivityIndicator color={P.green}/> : notifications.length === 0 ? <View style={st.emptyCard}><Text style={st.heading}>Пока нет уведомлений</Text><Text style={st.muted}>Здесь появятся обновления по заказам и ответы поддержки.</Text></View> : notifications.map(item => <TouchableOpacity key={item.id} activeOpacity={0.8} onPress={() => markNotificationRead(item)} style={[st.notificationCard, !item.read_at && st.notificationUnread]}>
+        <View style={st.rowBetween}><Text style={st.notificationTitle}>{item.title || 'Уведомление LadyGo'}</Text>{!item.read_at && <View style={st.notificationUnreadDot}/>}</View>
+        <Text style={st.notificationBody}>{item.body || ''}</Text>
+        <Text style={st.notificationDate}>{item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : ''}</Text>
+      </TouchableOpacity>)}
+      <TouchableOpacity style={st.phoneOrderBtn} onPress={() => setTab('ride')}><Text style={st.phoneOrderText}>Вернуться к поездкам</Text></TouchableOpacity>
+    </ScrollView>}
     {tab === 'driver' && profile?.role === 'driver' && (() => {
       const mine = driverOrders.filter(o => o.driver_id === session.user.id);
       const active = mine.filter(o => ['accepted','arrived','in_progress'].includes(o.status));
-      const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id);
+      const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id && !o.offer_id);
       const history = mine.filter(o => ['completed','cancelled','declined'].includes(o.status));
       const earnings = history.filter(o => o.status === 'completed').reduce((sum,o) => sum + Number(o.price_rub || 0), 0);
       const shown = driverSection === 'available' ? available
@@ -1647,26 +2114,40 @@ export default function LadyGoApp() {
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
       return <ScrollView contentContainerStyle={st.pageContent}>
+        {active[0] && <View style={st.driverNavigationCard}>
+          <View style={st.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.driverEyebrow}>НАВИГАЦИЯ ВОДИТЕЛЯ</Text>
+              <Text style={st.heading}>{active[0].status === 'accepted' ? 'Маршрут к пассажиру' : active[0].status === 'arrived' ? 'Пассажир ожидает' : 'Маршрут поездки'}</Text>
+              <Text style={st.muted}>{driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Загружаем маршрут…'}</Text>
+            </View>
+            <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
+          </View>
+          <MapPanel pickup={active[0].status === 'accepted' && driverLocation ? driverLocation : (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null)}
+            destination={active[0].status === 'accepted' ? (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null) : (active[0].destination_lat != null && active[0].destination_lng != null ? { latitude: Number(active[0].destination_lat), longitude: Number(active[0].destination_lng) } : null)}
+            route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
+          <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
+        </View>}
         <View style={st.driverHeader}>
           <View style={{flex:1}}>
-            <Text style={st.driverEyebrow}>РАБОЧЕЕ ПРОСТРАНСТВО</Text>
+            <Text style={st.driverEyebrow}>РАБОЧИЙ РАЗДЕЛ</Text>
             <Text style={st.pageTitle}>Панель водителя</Text>
             <Text style={st.driverSubtitle}>Профиль водителя и данные автомобиля</Text>
           </View>
           <TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>
-            {driverLoading ? <ActivityIndicator color={P.pink}/> : <Text style={st.driverRefreshText}>↻</Text>}
+            {driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}
           </TouchableOpacity>
         </View>
-        <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F7F5F6', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
-          <Text style={st.driverModeIcon}>🚘</Text>
+        <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F6F0E4', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
+          <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
           <View style={{flex:1}}>
             <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
             <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
           </View>
           <TouchableOpacity onPress={toggleDriverShift} disabled={driverPresenceLoading}
-            style={{backgroundColor:driverOnline?'#FFFFFF':P.pink,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
-            {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.pink:P.white}/> :
-              <Text style={{color:driverOnline?P.pinkDark:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
+            style={{backgroundColor:driverOnline?'#FFFFFF':P.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
+            {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.green:P.white}/> :
+              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
           </TouchableOpacity>
         </View>
         <View style={st.adminStats}>
@@ -1689,39 +2170,36 @@ export default function LadyGoApp() {
           </View>
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
-          <View style={st.rowBetween}>
-            <Text style={st.orderPrice}>{fmt(order.price_rub||order.estimated_price_rub||0)}</Text>
-            <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
-          </View>
+          <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
           {order.offer_id && <View style={{flexDirection:'row',gap:8,marginTop:10}}>
-            <TouchableOpacity onPress={()=>acceptDriverOrder(order)} disabled={busy} style={{flex:1,backgroundColor:P.pink,borderRadius:12,padding:13,alignItems:'center'}}>
+            <TouchableOpacity onPress={()=>acceptDriverOrder(order)} disabled={busy} style={{flex:1,backgroundColor:P.green,borderRadius:12,padding:13,alignItems:'center'}}>
               <Text style={{color:P.white,fontWeight:'900'}}>Принять заказ</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={()=>declineDriverOrder(order)} style={{borderWidth:1,borderColor:P.line,borderRadius:12,padding:13,alignItems:'center'}}>
               <Text style={{color:P.ink,fontWeight:'800'}}>Отказаться</Text>
             </TouchableOpacity>
           </View>}
-          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={st.primaryBtn}><Text style={st.primaryText}>Я на месте</Text></TouchableOpacity>}
+          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]}><Text style={st.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Я на месте</Text></TouchableOpacity>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
         </View>)}
         <View style={st.vehicleEditorCard}>
           <View style={st.rowBetween}><Text style={st.heading}>Фото водителя</Text><Text style={st.vehicleEditorHint}>Для карточки поездки</Text></View>
           <View style={st.driverPhotoEditorRow}>
-            {driverPhotoPreview ? <Image source={{ uri: driverPhotoPreview }} style={st.driverPhotoPreview} /> : <View style={st.driverPhotoPlaceholder}><Text style={st.driverPhotoPlaceholderText}>👤</Text></View>}
+            {driverPhotoPreview ? <Image source={{ uri: driverPhotoPreview }} style={st.driverPhotoPreview} /> : <View style={st.driverPhotoPlaceholder}><LineIcon name="user" size={30}/></View>}
             <View style={{ flex: 1, gap: 8 }}>
               <Text style={st.vehicleEditorHint}>Пассажир увидит это фото вместе с именем и рейтингом водителя</Text>
               <TouchableOpacity style={st.vehiclePhotoButton} onPress={chooseDriverPhoto} disabled={driverPhotoUploading}>
-                {driverPhotoUploading ? <ActivityIndicator color={P.pinkDark}/> : <Text style={st.vehiclePhotoButtonText}>{driverPhotoPreview ? 'Изменить фото водителя' : 'Добавить фото водителя'}</Text>}
+                {driverPhotoUploading ? <ActivityIndicator color={P.green}/> : <Text style={st.vehiclePhotoButtonText}>{driverPhotoPreview ? 'Изменить фото водителя' : 'Добавить фото водителя'}</Text>}
               </TouchableOpacity>
             </View>
           </View>
         </View>
         <View style={st.vehicleEditorCard}>
           <View style={st.rowBetween}><Text style={st.heading}>Мой автомобиль</Text><Text style={st.vehicleEditorHint}>Данные для пассажира</Text></View>
-          {vehiclePhotoPreview ? <Image source={{ uri: vehiclePhotoPreview }} style={st.vehiclePhotoPreview} resizeMode="cover" /> : <View style={st.vehiclePhotoPlaceholder}><Text style={st.vehiclePhotoIcon}>🚘</Text><Text style={st.vehiclePhotoPlaceholderText}>Добавь фото своего автомобиля</Text></View>}
+          {vehiclePhotoPreview ? <Image source={{ uri: vehiclePhotoPreview }} style={st.vehiclePhotoPreview} resizeMode="cover" /> : <View style={st.vehiclePhotoPlaceholder}><LineIcon name="car" size={30}/><Text style={st.vehiclePhotoPlaceholderText}>Добавь фото своего автомобиля</Text></View>}
           <TouchableOpacity style={st.vehiclePhotoButton} onPress={chooseVehiclePhoto} disabled={vehicleUploading}>
-            {vehicleUploading ? <ActivityIndicator color={P.pinkDark}/> : <Text style={st.vehiclePhotoButtonText}>{vehiclePhotoPreview ? 'Изменить фото машины' : 'Добавить фото машины'}</Text>}
+            {vehicleUploading ? <ActivityIndicator color={P.green}/> : <Text style={st.vehiclePhotoButtonText}>{vehiclePhotoPreview ? 'Изменить фото машины' : 'Добавить фото машины'}</Text>}
           </TouchableOpacity>
           <TextInput style={st.phoneInput} value={vehicleForm.display_name} onChangeText={v=>setVehicleForm(p=>({...p,display_name:v}))} placeholder="Имя водителя (как увидит пассажир)" maxLength={120}/>
           <View style={st.vehicleInputRow}>
@@ -1742,21 +2220,30 @@ export default function LadyGoApp() {
     })()}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <Text style={st.pageTitle}>Анкета водителя</Text>
-      <Text style={st.muted}>Заполни данные. После отправки администратор проверит заявку лично.</Text>
-      <TextInput style={st.authInput} placeholder="ФИО полностью *" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))}/>
-      <TextInput style={st.authInput} placeholder="Телефон *" keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
-      <TextInput style={st.authInput} placeholder="Стаж вождения" value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
+      <Text style={st.formIntro}>Заполни поля по порядку. Звёздочкой отмечены обязательные данные. После отправки заявку проверит администратор.</Text>
+      <Text style={st.formLabel}>ФИО полностью *</Text>
+      <TextInput style={st.authInput} placeholder="Например: Иванов Иван Иванович" placeholderTextColor="#8A8377" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))} autoCapitalize="words" returnKeyType="next"/>
+      <Text style={st.formLabel}>Номер телефона *</Text>
+      <TextInput style={st.authInput} placeholder="+7 999 123-45-67" placeholderTextColor="#8A8377" keyboardType="phone-pad" value={application.phone} onChangeText={v=>setApplication(p=>({...p,phone:v}))}/>
+      <Text style={st.formLabel}>Стаж вождения</Text>
+      <TextInput style={st.authInput} placeholder="Например: 5 лет" placeholderTextColor="#8A8377" value={application.experience} onChangeText={v=>setApplication(p=>({...p,experience:v}))}/>
       <Text style={st.sectionTitle}>Автомобиль</Text>
-      <TextInput style={st.authInput} placeholder="Марка *" value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
-      <TextInput style={st.authInput} placeholder="Модель *" value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
-      <TextInput style={st.authInput} placeholder="Цвет" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
-      <TextInput style={st.authInput} placeholder="Госномер" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v}))}/>
-      <TextInput style={st.authInput} placeholder="Год выпуска" keyboardType="numeric" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v}))}/>
-      <TextInput style={st.authInput} placeholder="Информация о водительских документах" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
+      <Text style={st.formLabel}>Марка автомобиля *</Text>
+      <TextInput style={st.authInput} placeholder="Например: Kia" placeholderTextColor="#8A8377" value={application.vehicle_make} onChangeText={v=>setApplication(p=>({...p,vehicle_make:v}))}/>
+      <Text style={st.formLabel}>Модель автомобиля *</Text>
+      <TextInput style={st.authInput} placeholder="Например: Rio" placeholderTextColor="#8A8377" value={application.vehicle_model} onChangeText={v=>setApplication(p=>({...p,vehicle_model:v}))}/>
+      <Text style={st.formLabel}>Цвет автомобиля</Text>
+      <TextInput style={st.authInput} placeholder="Например: белый" placeholderTextColor="#8A8377" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
+      <Text style={st.formLabel}>Государственный номер</Text>
+      <TextInput style={st.authInput} placeholder="Например: А123ВС 26" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
+      <Text style={st.formLabel}>Год выпуска</Text>
+      <TextInput style={st.authInput} placeholder="Например: 2020" placeholderTextColor="#8A8377" keyboardType="number-pad" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
+      <Text style={st.formLabel}>Водительские документы</Text>
+      <TextInput style={st.authInput} placeholder="Укажи категорию и дополнительные сведения" placeholderTextColor="#8A8377" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
       <Text style={st.sectionTitle}>Фотографии</Text>
       <View style={st.adminPhotoRow}>
-        <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('avatar')}><Text style={st.applicationPhotoText}>{applicationAvatar?'✓ Фото профиля добавлено':'+ Фото профиля'}</Text></TouchableOpacity>
-        <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('vehicle')}><Text style={st.applicationPhotoText}>{applicationVehiclePhoto?'✓ Фото машины добавлено':'+ Фото машины'}</Text></TouchableOpacity>
+        <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('avatar')}><Text style={st.applicationPhotoText}>{applicationAvatar?'✓ Фото профиля добавлено':'+ Сделать фото профиля'}</Text></TouchableOpacity>
+        <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('vehicle')}><Text style={st.applicationPhotoText}>{applicationVehiclePhoto?'✓ Фото машины добавлено':'+ Сфотографировать машину'}</Text></TouchableOpacity>
       </View>
       <TouchableOpacity style={st.adultConfirm} onPress={()=>setApplicationAdult(v=>!v)}><Text style={st.adultConfirmText}>{applicationAdult?'☑':'□'} Мне исполнилось 18 лет</Text></TouchableOpacity>
       <TouchableOpacity style={[st.primaryBtn,(!applicationAdult||applicationSaving)&&st.disabled]} onPress={submitDriverApplication} disabled={!applicationAdult||applicationSaving}>
@@ -1766,9 +2253,11 @@ export default function LadyGoApp() {
     </ScrollView>}
     {tab === 'support' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <Text style={st.pageTitle}>Поддержка LadyGo</Text>
-      <Text style={st.muted}>Опиши вопрос или проблему. Обращение сохранится в системе и будет доступно администратору.</Text>
-      <TextInput style={st.authInput} value={supportSubject} onChangeText={setSupportSubject} placeholder="Тема обращения" maxLength={120}/>
-      <TextInput style={[st.authInput,{minHeight:130,textAlignVertical:'top'}]} value={supportMessage} onChangeText={setSupportMessage} placeholder="Подробно опиши проблему…" multiline maxLength={4000}/>
+      <Text style={st.formIntro}>Сначала укажи тему, затем подробно опиши вопрос. Обращение сохранится в системе и будет доступно администратору.</Text>
+      <Text style={st.formLabel}>Тема обращения</Text>
+      <TextInput style={st.authInput} value={supportSubject} onChangeText={setSupportSubject} placeholder="Например: Не могу войти в аккаунт" placeholderTextColor="#8A8377" maxLength={120} returnKeyType="next"/>
+      <Text style={st.formLabel}>Описание проблемы</Text>
+      <TextInput style={[st.authInput,st.formMultiline]} value={supportMessage} onChangeText={setSupportMessage} placeholder="Что произошло? На каком экране? Что показывает приложение? Укажи шаги, после которых возникла ошибка." placeholderTextColor="#8A8377" multiline maxLength={4000}/>
       <TouchableOpacity style={[st.primaryBtn, supportSending&&st.disabled]} onPress={submitSupportTicket} disabled={supportSending}>{supportSending?<ActivityIndicator color={P.white}/>:<Text style={st.primaryText}>Отправить обращение</Text>}</TouchableOpacity>
       <View style={st.rowBetween}><Text style={st.heading}>Мои обращения</Text><TouchableOpacity onPress={loadMyTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
       {myTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
@@ -1781,257 +2270,343 @@ export default function LadyGoApp() {
     {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><Text style={st.pageTitle}>Профиль</Text>
       <View style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><Text style={st.muted}>{profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'}</Text></View>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><Text style={st.profileRowIcon}>◷</Text><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
-      {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><Text style={st.profileRowIcon}>⚙</Text><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
-      {profile?.role === 'passenger' && (myApplication?.status === 'pending' ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Мы сообщим результат после рассмотрения администратором.</Text></View> : myApplication?.status === 'rejected' ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка отклонена</Text><Text style={st.muted}>{myApplication.review_note || myApplication.admin_note || 'Можно обратиться в поддержку.'}</Text></View> : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><Text style={st.profileRowIcon}>🚘</Text><Text style={st.profileRowText}>Стать водителем LadyGo</Text><Text style={st.chevron}>›</Text></TouchableOpacity>)}
+      {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
+      {profile?.role === 'passenger' && (myApplication?.status === 'pending'
+        ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Повторно отправлять анкету не нужно. Администратор рассмотрит её и обновит статус здесь.</Text></View>
+        : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>)}
 
-      <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><Text style={st.profileRowIcon}>?</Text><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
-      <Text style={st.footnote}>LadyGo · 6.9.0 · Создано независимым автором @acyma</Text>
+      <Text style={st.footnote}>LadyGo · 6.9.6 · Создано независимым автором @acyma</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {([['ride','⌖','Заказать'],['orders','◷','Поездки'],['profile','○','Профиль']]).map(([id,icon,label]) => <TouchableOpacity key={id} style={st.navItem} onPress={() => setTab(id)}><Text style={[st.navIcon, tab === id && st.navActive]}>{icon}</Text><Text style={[st.navLabel, tab === id && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
+    {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
+      <View style={st.offerCard}>
+        <View style={st.offerTopRow}>
+          <View style={{flex:1}}>
+            <Text style={st.offerEyebrow}>LADYGO · НОВОЕ ПРЕДЛОЖЕНИЕ</Text>
+            <Text style={st.offerTitle}>Новый заказ</Text>
+          </View>
+          <View style={st.offerTimer}>
+            <Text style={st.offerTimerNumber}>{offerSecondsLeft}</Text>
+            <Text style={st.offerTimerCaption}>секунд</Text>
+          </View>
+        </View>
+        <View style={st.offerRouteRow}>
+          <View style={st.offerRouteRail}><View style={st.offerRouteDot}/><View style={st.offerRouteLine}/><View style={st.offerRouteDotEnd}/></View>
+          <View style={{flex:1,gap:12}}>
+            <View><Text style={st.offerRouteLabel}>ОТКУДА</Text><Text style={st.offerAddress}>{incomingOffer.pickup_address || 'Адрес подачи не указан'}</Text></View>
+            <View><Text style={st.offerRouteLabel}>КУДА</Text><Text style={st.offerAddress}>{incomingOffer.destination_address || 'Адрес назначения не указан'}</Text></View>
+          </View>
+        </View>
+        <Text style={st.offerSwipeHint}>Проведите зелёную кнопку вправо, чтобы принять</Text>
+        <View style={st.offerSliderTrack}>
+          <Text style={st.offerSliderText}>ПРИНЯТЬ ЗАКАЗ</Text>
+          <Animated.View {...offerPanResponder.panHandlers} style={[st.offerSliderThumb,{transform:[{translateX:offerSlideX}]}]}>
+            <Text style={st.offerSliderArrow}>›</Text>
+          </Animated.View>
+        </View>
+        <TouchableOpacity style={st.offerDeclineButton} onPress={()=>declineDriverOrder(incomingOffer)}>
+          <Text style={st.offerDeclineText}>Отклонить заказ</Text>
+        </TouchableOpacity>
+      </View>
+    </View>}
   </SafeAreaView>;
 }
 
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: P.white },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: P.white },
-  auth: { flex: 1, backgroundColor: P.white, padding: 24, justifyContent: 'center' },
+  auth: { flex: 1, backgroundColor: P.white, paddingHorizontal: 26, paddingVertical: 30, justifyContent: 'center' },
   authLogo: { alignItems: 'center', marginBottom: 38 },
-  logo: { color: P.pink, fontSize: 42, fontWeight: '900', letterSpacing: -2 },
+  logo: { color: P.green, fontSize: 42, fontWeight: '900', letterSpacing: -2 },
   tagline: { color: P.muted, fontSize: 15, marginTop: 4 },
-  authCard: { gap: 14 },
-  heading: { color: P.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 17, fontSize: 16, color: P.ink, backgroundColor: '#FBFAFB' },
-  primaryBtn: { backgroundColor: P.pink, minHeight: 56, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, marginTop: 8 },
-  primaryText: { color: P.white, fontSize: 16, fontWeight: '800' },
-  phoneOrderBtn: { minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderColor: P.pink, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
-  phoneOrderText: { color: P.pinkDark, fontSize: 15, fontWeight: '800' },
-  switchText: { color: P.pinkDark, textAlign: 'center', fontWeight: '700', padding: 12 },
-  footnote: { color: '#A69DA3', fontSize: 11, textAlign: 'center', marginTop: 20 },
-  topbar: { height: 62, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: '#F2EEF0' },
-  logoSmall: { color: P.pink, fontSize: 25, fontWeight: '900', letterSpacing: -1 },
-  topSub: { color: P.muted, fontSize: 10, marginTop: -2 },
+  authCard: { gap: 18 },
+  heading: { color: P.ink, fontSize: 24, lineHeight: 32, fontWeight: '800', letterSpacing: -0.25, flexShrink: 1 },
+  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 17, paddingVertical: 17, minHeight: 60, fontSize: 16, color: P.ink, backgroundColor: '#FFFCF6' },
+  formIntro: { color: P.muted, fontSize: 15, lineHeight: 24, marginBottom: 8 },
+  formLabel: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 8, marginBottom: 0 },
+  formMultiline: { minHeight: 148, textAlignVertical: 'top', paddingTop: 16 },
+  markAllRead: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 4 },
+  markAllReadText: { color: P.green, fontWeight: '800', fontSize: 13 },
+  notificationCard: { borderWidth: 1, borderColor: P.line, borderRadius: 20, padding: 18, backgroundColor: P.white, gap: 10 },
+  notificationUnread: { backgroundColor: '#F1F8F3', borderColor: '#B9DCC8' },
+  notificationTitle: { color: P.ink, fontWeight: '900', fontSize: 15, flex: 1 },
+  notificationBody: { color: P.ink, fontSize: 15, lineHeight: 23 },
+  notificationDate: { color: P.muted, fontSize: 11 },
+  notificationUnreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
+  primaryBtn: { backgroundColor: P.green, minHeight: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, marginTop: 6, elevation: 2 },
+  primaryText: { color: P.white, fontSize: 17, fontWeight: '800', textAlign: 'center', lineHeight: 23 },
+  phoneOrderBtn: { minHeight: 56, borderRadius: 18, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
+  switchText: { color: P.green, textAlign: 'center', fontWeight: '700', padding: 12 },
+  footnote: { color: P.muted, fontSize: 11, textAlign: 'center', marginTop: 20 },
+  topbar: { height: 82, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: P.white, borderBottomWidth: 1, borderColor: P.line, zIndex: 12, elevation: 3 },
+  topbarWithMode: { height: 142, alignItems: 'flex-start', paddingTop: 10, paddingBottom: 58 },
+  topbarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'transparent', borderBottomWidth: 0, elevation: 0, zIndex: 40 },
+  brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 11, flexShrink: 1, minWidth: 0 },
+  topLogo: { width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: P.gold, backgroundColor: P.pale },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 0 },
+  headerAction: { width: 48, height: 48, borderRadius: 24, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.line },
+  headerActionIcon: { color: P.green, fontSize: 23, fontWeight: '700' },
+  notificationDot: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: P.gold, borderWidth: 1, borderColor: P.white },
+  logoSmall: { color: P.green, fontSize: 26, lineHeight: 32, fontWeight: '900', letterSpacing: -0.6 },
+  topSub: { color: P.muted, fontSize: 12, lineHeight: 17, marginTop: 1 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  modeSwitch: { flexDirection: 'row', backgroundColor: '#F3EEF1', borderRadius: 16, padding: 4, gap: 3, borderWidth: 1, borderColor: '#EDE5E9', flexShrink: 1 },
-  modeOption: { paddingHorizontal: 9, paddingVertical: 9, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  modeOptionActive: { backgroundColor: P.pink, elevation: 2, shadowColor: P.pinkDark, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
-  modeText: { color: P.muted, fontSize: 10, fontWeight: '900' },
+  modeSwitch: { position: 'absolute', left: 16, right: 16, bottom: 8, flexDirection: 'row', backgroundColor: P.pale, borderRadius: 18, padding: 5, gap: 5, borderWidth: 1, borderColor: P.line },
+  modeOption: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  modeOptionActive: { backgroundColor: P.green, elevation: 2, shadowColor: P.green, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
+  modeText: { color: P.muted, fontSize: 13, lineHeight: 18, fontWeight: '900', flexShrink: 1, textAlign: 'center' },
   modeTextActive: { color: P.white },
-  adminTopButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#F5C7D8' },
-  adminTopButtonActive: { backgroundColor: P.pink, borderColor: P.pink },
-  adminTopButtonText: { color: P.pinkDark, fontSize: 12, fontWeight: '900' },
+  adminTopButton: { position: 'absolute', left: 12, right: 12, bottom: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
+  adminTopButtonActive: { backgroundColor: P.green, borderColor: P.green },
+  adminTopButtonText: { color: P.green, fontSize: 12, fontWeight: '900' },
   adminTopButtonTextActive: { color: P.white },
   adminRefresh: { width: 42, height: 42, borderRadius: 14, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  adminRefreshText: { color: P.pinkDark, fontSize: 25, fontWeight: '900' },
-  adminStats: { flexDirection: 'row', gap: 9 },
-  adminStat: { flex: 1, backgroundColor: '#FAF6F8', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 13, gap: 5 },
-  adminStatValue: { color: P.pinkDark, fontSize: 24, fontWeight: '900' },
-  adminStatLabel: { color: P.muted, fontSize: 10, fontWeight: '800' },
-  adminHero: { flexDirection:'row', alignItems:'center', gap:12, backgroundColor:'#FFF5F8', borderWidth:1, borderColor:'#F5D8E3', borderRadius:20, padding:16 },
-  adminEyebrow: { color:P.pinkDark, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
-  adminTabs: { flexDirection:'row', gap:7, flexWrap:'wrap' },
-  adminTab: { paddingHorizontal:12, paddingVertical:11, borderRadius:13, backgroundColor:'#F5F1F3', borderWidth:1, borderColor:P.line },
-  adminTabActive: { backgroundColor:P.pink, borderColor:P.pink },
-  adminTabText: { color:P.muted, fontSize:11, fontWeight:'800' },
+  adminRefreshText: { color: P.green, fontSize: 25, fontWeight: '900' },
+  adminStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  adminStat: { flexGrow: 1, flexBasis: '30%', minWidth: 92, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 15, gap: 8 },
+  adminStatValue: { color: P.green, fontSize: 23, lineHeight: 29, fontWeight: '900', flexWrap: 'wrap' },
+  adminStatLabel: { color: P.muted, fontSize: 11, lineHeight: 16, fontWeight: '800' },
+  adminHero: { flexDirection: 'row', alignItems: 'center', gap: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 22, padding: 19 },
+  adminEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
+  adminTabs: { flexDirection: 'row', gap: 9, flexWrap: 'wrap' },
+  adminTab: { paddingHorizontal: 15, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, minHeight: 46, justifyContent: 'center' },
+  adminTabActive: { backgroundColor:P.green, borderColor:P.green },
+  adminTabText: { color: P.muted, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   adminTabTextActive: { color:P.white },
-  adminApplicationCard: { backgroundColor:P.white, borderWidth:1, borderColor:P.line, borderRadius:18, padding:15, gap:8 },
+  adminApplicationCard: { backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: 21, padding: 18, gap: 12 },
   adminApplicantName: { color:P.ink, fontSize:16, fontWeight:'900', flexShrink:1 },
-  adminDetail: { color:P.ink, fontSize:12, lineHeight:17 },
+  adminDetail: { color: P.ink, fontSize: 14, lineHeight: 21 },
   adminDate: { color:P.muted, fontSize:10 },
   adminStatus: { overflow:'hidden', borderRadius:20, paddingHorizontal:9, paddingVertical:6, fontSize:10, fontWeight:'900' },
   adminStatusPending: { backgroundColor:'#FFF0D7', color:'#8A5A00' },
   adminStatusApproved: { backgroundColor:'#E5F6EC', color:'#247448' },
-  adminStatusRejected: { backgroundColor:'#FCE8EC', color:'#A8324C' },
+  adminStatusRejected: { backgroundColor:'#F6F0E4', color:'#176344' },
   adminPhotoRow: { flexDirection:'row', gap:10, flexWrap:'wrap', alignItems:'center' },
   adminPhoto: { width:64, height:64, borderRadius:15, backgroundColor:P.pale },
   adminCarPhoto: { width:132, height:82, borderRadius:13, backgroundColor:P.pale },
   adminActionRow: { flexDirection:'row', gap:9, marginTop:4 },
-  adminApprove: { flex:1, minHeight:44, borderRadius:13, backgroundColor:'#218653', alignItems:'center', justifyContent:'center' },
-  adminReject: { flex:1, minHeight:44, borderRadius:13, backgroundColor:'#FFF0F3', borderWidth:1, borderColor:'#F2C6D2', alignItems:'center', justifyContent:'center' },
+  adminApprove: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: '#218653', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  adminReject: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   adminActionText: { color:'#FFFFFF', fontWeight:'900', fontSize:12 },
-  adminRejectText: { color:'#B63254', fontWeight:'900', fontSize:12 },
-  applicationStatusCard: { backgroundColor:'#FFF5F8', borderRadius:16, padding:15, gap:6, borderWidth:1, borderColor:'#F5D8E3' },
-  applicationStatusTitle: { color:P.pinkDark, fontWeight:'900', fontSize:14 },
-  applicationPhotoButton: { flex:1, minHeight:52, padding:10, borderRadius:13, backgroundColor:P.pale, alignItems:'center', justifyContent:'center' },
-  applicationPhotoText: { color:P.pinkDark, fontSize:11, fontWeight:'900', textAlign:'center' },
-  adultConfirm: { padding:14, borderRadius:14, backgroundColor:'#F7F4F6', borderWidth:1, borderColor:P.line },
+  adminRejectText: { color:'#10432F', fontWeight:'900', fontSize:12 },
+  applicationStatusCard: { backgroundColor: '#F6F0E4', borderRadius: 19, padding: 18, gap: 9, borderWidth: 1, borderColor: '#E8DEC9' },
+  applicationStatusTitle: { color:P.green, fontWeight:'900', fontSize:14 },
+  applicationPhotoButton: { flex: 1, minHeight: 58, padding: 13, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
+  applicationPhotoText: { color:P.green, fontSize:11, fontWeight:'900', textAlign:'center' },
+  adultConfirm: { padding: 17, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line },
   adultConfirmText: { color:P.ink, fontSize:13, fontWeight:'800' },
-  driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  driverEyebrow: { color: P.pinkDark, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 5 },
-  driverSubtitle: { color: P.muted, fontSize: 12, lineHeight: 17, marginTop: -2 },
-  driverRefresh: { width: 44, height: 44, borderRadius: 15, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  driverRefreshText: { color: P.pinkDark, fontSize: 26, fontWeight: '900' },
-  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, borderRadius: 17, backgroundColor: '#FFF5F8', borderWidth: 1, borderColor: '#F6D8E3' },
+  offerOverlay: { position:'absolute', top:0, left:0, right:0, bottom:0, zIndex:1000, elevation:40, backgroundColor:'rgba(16,35,25,0.58)', justifyContent:'center', paddingHorizontal:18, paddingVertical:24 },
+  offerCard: { backgroundColor: P.white, borderRadius: 28, padding: 23, gap: 18, borderWidth: 1, borderColor: '#E8DEC9', elevation: 18 },
+  offerTopRow: { flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:12 },
+  offerEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.1, marginBottom:5 },
+  offerTitle: { color:P.ink, fontSize:25, fontWeight:'900' },
+  offerTimer: { width:64, height:64, borderRadius:20, backgroundColor:'#F7EBDD', alignItems:'center', justifyContent:'center' },
+  offerTimerNumber: { color:'#9C4B22', fontSize:24, fontWeight:'900', lineHeight:27 },
+  offerTimerCaption: { color:'#9C4B22', fontSize:9, fontWeight:'800' },
+  offerPriceRow: { backgroundColor:'#EAF4EC', borderRadius:17, padding:13, flexDirection:'row', alignItems:'center', justifyContent:'space-between' },
+  offerPrice: { color:P.green, fontSize:25, fontWeight:'900' },
+  offerPriceCaption: { color:P.muted, fontSize:11, fontWeight:'700' },
+  offerRouteRow: { flexDirection:'row', gap:12, paddingVertical:4 },
+  offerRouteRail: { width:13, alignItems:'center', paddingTop:5 },
+  offerRouteDot: { width:10, height:10, borderRadius:5, backgroundColor:P.green },
+  offerRouteLine: { width:2, height:31, backgroundColor:'#C7DDCE' },
+  offerRouteDotEnd: { width:10, height:10, borderRadius:5, backgroundColor:P.gold },
+  offerRouteLabel: { color:P.muted, fontSize:9, fontWeight:'900', letterSpacing:0.8, marginBottom:3 },
+  offerAddress: { color: P.ink, fontSize: 14, fontWeight: '700', lineHeight: 22 },
+  offerSwipeHint: { color:P.muted, fontSize:11, fontWeight:'700', textAlign:'center' },
+  offerSliderTrack: { height:66, borderRadius:19, backgroundColor:'#EAF4EC', justifyContent:'center', alignItems:'center', overflow:'hidden', paddingHorizontal:6 },
+  offerSliderText: { color:P.green, fontSize:12, fontWeight:'900', letterSpacing:0.7 },
+  offerSliderThumb: { position:'absolute', left:6, top:6, width:54, height:54, borderRadius:16, backgroundColor:P.green, alignItems:'center', justifyContent:'center', elevation:5 },
+  offerSliderArrow: { color:P.white, fontSize:36, fontWeight:'900', lineHeight:39 },
+  offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E8DEC9', backgroundColor:'#FBF8F1', alignItems:'center', justifyContent:'center' },
+  offerDeclineText: { color:P.ink, fontSize:13, fontWeight:'900' },
+  driverNavigationCard: { backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: 22, padding: 17, gap: 14, overflow: 'hidden' },
+  driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  driverEyebrow: { color: P.green, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 5 },
+  driverSubtitle: { color: P.muted, fontSize: 14, lineHeight: 21, marginTop: 1 },
+  driverRefresh: { width: 48, height: 48, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
+  driverRefreshText: { color: P.green, fontSize: 26, fontWeight: '900' },
+  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
   driverModeIcon: { fontSize: 24 },
-  driverModeTitle: { color: P.ink, fontSize: 13, fontWeight: '900' },
-  driverModeSub: { color: P.muted, fontSize: 10, marginTop: 3 },
+  driverModeTitle: { color: P.ink, fontSize: 15, lineHeight: 21, fontWeight: '900' },
+  driverModeSub: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
   driverOnlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  shiftButton: { minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  shiftButtonOff: { backgroundColor: P.pink },
-  shiftButtonText: { color: P.white, fontSize: 15, fontWeight: '900' },
-  driverStatsGrid: { flexDirection: 'row', gap: 8 },
-  driverStatCard: { flex: 1, backgroundColor: '#FAF7F9', borderWidth: 1, borderColor: P.line, borderRadius: 15, padding: 12, gap: 7 },
-  driverStatValue: { color: P.pinkDark, fontSize: 24, fontWeight: '900' },
-  driverStatLabel: { color: P.muted, fontSize: 9, fontWeight: '800', lineHeight: 13 },
-  driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#211B20', borderRadius: 18, padding: 16 },
-  driverEarningsLabel: { color: '#E9DDE3', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
+  shiftButton: { minHeight: 58, borderRadius: 18, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  shiftButtonOff: { backgroundColor: P.green },
+  shiftButtonText: { color: P.white, fontSize: 16, lineHeight: 22, fontWeight: '900', textAlign: 'center' },
+  driverStatsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  driverStatCard: { flex: 1, minWidth: 92, backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: P.line, borderRadius: 18, padding: 15, gap: 9 },
+  driverStatValue: { color: P.green, fontSize: 25, lineHeight: 31, fontWeight: '900', flexShrink: 1 },
+  driverStatLabel: { color: P.muted, fontSize: 11, lineHeight: 16, fontWeight: '800' },
+  driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1F2923', borderRadius: 18, padding: 16 },
+  driverEarningsLabel: { color: '#E8DEC9', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   driverEarningsValue: { color: P.white, fontSize: 25, fontWeight: '900', marginTop: 5 },
-  driverEarningsNote: { color: '#C5B8C0', fontSize: 10, marginTop: 2 },
-  driverEarningsIcon: { color: '#F6A9C5', fontSize: 36, fontWeight: '900', paddingHorizontal: 8 },
-  driverTabs: { gap: 7, paddingVertical: 2 },
-  driverTab: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 13, backgroundColor: '#F6F3F5', borderWidth: 1, borderColor: '#EEE8EC' },
-  driverTabActive: { backgroundColor: P.pink, borderColor: P.pink },
-  driverTabText: { color: P.muted, fontSize: 11, fontWeight: '800' },
+  driverEarningsNote: { color: '#756F63', fontSize: 10, marginTop: 2 },
+  driverEarningsIcon: { color: '#C79A38', fontSize: 36, fontWeight: '900', paddingHorizontal: 8 },
+  driverTabs: { gap: 9, paddingVertical: 5 },
+  driverTab: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#F6F0E4', minHeight: 46, justifyContent: 'center' },
+  driverTabActive: { backgroundColor: P.green, borderColor: P.green },
+  driverTabText: { color: P.muted, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   driverTabTextActive: { color: P.white },
   driverSecondaryBtn: { paddingHorizontal: 17, paddingVertical: 11, borderRadius: 13, backgroundColor: P.pale, marginTop: 5 },
-  driverSecondaryText: { color: P.pinkDark, fontSize: 12, fontWeight: '900' },
-  driverOrderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 15, gap: 13, backgroundColor: P.white },
+  driverSecondaryText: { color: P.green, fontSize: 12, fontWeight: '900' },
+  driverOrderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 22, padding: 18, gap: 16, backgroundColor: P.white },
   driverStatusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  driverStatusNew: { backgroundColor: '#FFF1D9' },
-  driverStatusActive: { backgroundColor: '#FCE5EE' },
+  driverStatusNew: { backgroundColor: '#F6F0E4' },
+  driverStatusActive: { backgroundColor: '#F0E8D8' },
   driverStatusDone: { backgroundColor: '#E6F5EE' },
   driverStatusText: { color: P.ink, fontSize: 10, fontWeight: '900' },
-  driverRouteBlock: { flexDirection: 'row', gap: 12, paddingVertical: 3 },
+  driverRouteBlock: { flexDirection: 'row', gap: 14, paddingVertical: 6 },
   driverRouteRail: { width: 12, alignItems: 'center', paddingVertical: 3 },
   driverRouteDotStart: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  driverRouteLine: { width: 1, height: 24, backgroundColor: '#D8CFD5' },
-  driverRouteDotEnd: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.pink },
+  driverRouteLine: { width: 1, height: 24, backgroundColor: '#D8E6D6' },
+  driverRouteDotEnd: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
   driverRouteCaption: { color: P.muted, fontSize: 9, fontWeight: '900', letterSpacing: 0.8, marginBottom: 3 },
-  driverRouteAddress: { color: P.ink, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  driverOrderMeta: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: '#F1EDF0', paddingTop: 11 },
-  driverOrderPrice: { color: P.pinkDark, fontSize: 17, fontWeight: '900' },
+  driverRouteAddress: { color: P.ink, fontSize: 14, lineHeight: 22, fontWeight: '600', flexShrink: 1 },
+  driverOrderMeta: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: '#F6F0E4', paddingTop: 11 },
+  driverOrderPrice: { color: P.green, fontSize: 17, fontWeight: '900' },
   driverOrderPayment: { color: P.ink, fontSize: 12, fontWeight: '800' },
   driverActions: { gap: 8 },
-  chatCard: { backgroundColor: '#FFFAFC', borderWidth: 1, borderColor: '#F4DCE6', borderRadius: 18, padding: 13, gap: 10 },
+  chatCard: { backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 21, padding: 17, gap: 14 },
   chatHint: { color: P.muted, fontSize: 10, fontWeight: '700' },
-  chatMessages: { maxHeight: 230, minHeight: 90 },
+  chatMessages: { maxHeight: 280, minHeight: 110 },
   chatEmpty: { color: P.muted, fontSize: 13, textAlign: 'center', padding: 18, lineHeight: 19 },
-  chatBubble: { maxWidth: '86%', borderRadius: 15, padding: 10, marginVertical: 4, gap: 3 },
-  chatMine: { alignSelf: 'flex-end', backgroundColor: '#FCE5EE', borderBottomRightRadius: 5 },
-  chatOther: { alignSelf: 'flex-start', backgroundColor: '#F1EEF0', borderBottomLeftRadius: 5 },
-  chatSender: { color: P.pinkDark, fontSize: 10, fontWeight: '900' },
+  chatBubble: { maxWidth: '86%', borderRadius: 17, padding: 13, marginVertical: 5, gap: 5 },
+  chatMine: { alignSelf: 'flex-end', backgroundColor: '#F0E8D8', borderBottomRightRadius: 5 },
+  chatOther: { alignSelf: 'flex-start', backgroundColor: '#F6F0E4', borderBottomLeftRadius: 5 },
+  chatSender: { color: P.green, fontSize: 10, fontWeight: '900' },
   chatMessage: { color: P.ink, fontSize: 14, lineHeight: 19 },
   chatTime: { color: P.muted, fontSize: 9, textAlign: 'right' },
   chatComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  chatInput: { flex: 1, minHeight: 44, maxHeight: 100, borderWidth: 1, borderColor: P.line, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, color: P.ink, backgroundColor: P.white, fontSize: 14 },
-  chatSend: { width: 44, height: 44, borderRadius: 14, backgroundColor: P.pink, alignItems: 'center', justifyContent: 'center' },
+  chatInput: { flex: 1, minHeight: 50, maxHeight: 120, borderWidth: 1, borderColor: P.line, borderRadius: 16, paddingHorizontal: 15, paddingVertical: 12, color: P.ink, backgroundColor: P.white, fontSize: 15 },
+  chatSend: { width: 50, height: 50, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' },
   chatSendText: { color: P.white, fontSize: 19, fontWeight: '900' },
-  avatarText: { color: P.pinkDark, fontWeight: '900', fontSize: 16 },
-  map: { height: 280, backgroundColor: '#E9E7E3' },
-  mapControls: { position: 'absolute', left: 9, bottom: 12, gap: 6, alignItems: 'flex-start' },
-  locateButton: { height: 34, paddingHorizontal: 10, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.97)', justifyContent: 'center', elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
-  locateButtonText: { color: P.pinkDark, fontSize: 11, fontWeight: '800' },
-  mapControlRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  mapControl: { width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.96)', alignItems: 'center', justifyContent: 'center', elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
-  mapControlActive: { backgroundColor: P.pink },
-  mapControlText: { color: P.ink, fontSize: 19, fontWeight: '800', lineHeight: 23 },
+  avatarText: { color: P.green, fontWeight: '900', fontSize: 16 },
+  map: { flexShrink: 0, backgroundColor: '#E7EDE5', zIndex: 0, elevation: 0, overflow: 'hidden' },
+  mapControls: { position: 'absolute', right: 15, bottom: 17, gap: 9, alignItems: 'flex-end' },
+  locateButton: { width: 50, height: 50, borderRadius: 17, backgroundColor: P.white, justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  locateButtonText: { color: P.green, fontSize: 22, fontWeight: '900' },
+  mapControlRow: { flexDirection: 'column', gap: 6, alignItems: 'center' },
+  mapControl: { width: 42, height: 42, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  mapControlActive: { backgroundColor: P.green },
+  mapControlText: { color: P.ink, fontSize: 21, lineHeight: 27, fontWeight: '800' },
   mapControlTextActive: { color: P.white },
-  locateText: { color: P.pink, fontSize: 22, fontWeight: '800' },
+  locateText: { color: P.green, fontSize: 22, fontWeight: '800' },
   mapLabel: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: P.white, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, elevation: 2 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
-  sheet: { flex: 1, backgroundColor: P.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -18 },
-  sheetContent: { padding: 18, paddingBottom: 26, gap: 12 },
-  sheetHandle: { width: 38, height: 4, borderRadius: 3, backgroundColor: '#DDD7DC', alignSelf: 'center', marginBottom: 3 },
+  sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -12, zIndex: 20, elevation: 18, overflow: 'hidden' },
+  sheetContent: { paddingHorizontal: 20, paddingTop: 17, paddingBottom: 32, gap: 16 },
+  sheetHandleWrap: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingBottom: 3, zIndex: 21, elevation: 2 },
+  sheetHandleHint: { display: 'none' },
+  sheetHandle: { width: 46, height: 5, borderRadius: 4, backgroundColor: '#D8D6D1', alignSelf: 'center', marginBottom: 3 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cityPill: { backgroundColor: P.pale, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20 },
-  cityPillText: { color: P.pinkDark, fontSize: 11, fontWeight: '800' },
-  field: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#FAF9FA', borderWidth: 1, borderColor: P.line, borderRadius: 16 },
-  fieldIcon: { color: P.pink, fontSize: 16, fontWeight: '900' },
-  fieldLabel: { color: P.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  fieldInput: { color: P.ink, fontSize: 16, padding: 0, marginTop: 3, minHeight: 25 },
-  connector: { height: 7, width: 1, backgroundColor: '#D7CDD3', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
+  cityPillText: { color: P.green, fontSize: 11, fontWeight: '800' },
+  field: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#FBF8F1', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 24, shadowColor: '#23382B', shadowOpacity: 0.045, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  fieldIconWrap: { width: 34, alignItems: 'center', justifyContent: 'center' },
+  fieldChevron: { color: P.ink, fontSize: 27, fontWeight: '300', paddingLeft: 5 },
+  fieldIcon: { color: P.green, fontSize: 16, fontWeight: '900' },
+  fieldLabel: { color: P.ink, fontSize: 17, lineHeight: 23, fontWeight: '900', letterSpacing: 0 },
+  fieldInput: { color: P.muted, fontSize: 15, lineHeight: 22, padding: 0, marginTop: 5, minHeight: 25 },
+  connector: { height: 7, width: 1, backgroundColor: '#D8E6D6', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
   locateRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
-  locateRowIcon: { color: P.pink, fontSize: 18 },
-  locateRowText: { color: P.pinkDark, fontSize: 13, fontWeight: '700' },
-  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F8F6F7', padding: 11, borderRadius: 12 },
-  routeMetaText: { color: P.muted, fontSize: 12, fontWeight: '700' },
-  sectionTitle: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 6 },
-  tariffs: { flexDirection: 'row', gap: 8 },
-  tariff: { flex: 1, minHeight: 80, borderWidth: 1, borderColor: P.line, borderRadius: 14, alignItems: 'center', justifyContent: 'center', padding: 7, gap: 5, backgroundColor: P.white },
-  tariffSelected: { borderColor: P.pink, backgroundColor: P.pale },
-  tariffIcon: { color: P.pink, fontSize: 20, fontWeight: '900' },
-  tariffName: { color: P.ink, fontSize: 12, fontWeight: '800' },
-  tariffPrice: { color: P.pinkDark, fontSize: 11, fontWeight: '800' },
-  priceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FAF7F8', borderRadius: 15, padding: 14, gap: 10 },
-  priceTitle: { color: P.ink, fontWeight: '800', fontSize: 13 },
-  priceHint: { color: P.muted, fontSize: 11, marginTop: 3 },
-  priceValue: { color: P.pinkDark, fontWeight: '900', fontSize: 19 },
-  payRow: { flexDirection: 'row', gap: 9 },
-  payOption: { flex: 1, borderWidth: 1, borderColor: P.line, borderRadius: 13, padding: 12, alignItems: 'center', gap: 4 },
-  paySelected: { borderColor: P.pink, backgroundColor: P.pale },
-  payIcon: { color: P.pink, fontSize: 18, fontWeight: '900' },
-  payText: { color: P.ink, fontSize: 12, fontWeight: '700' },
-  phoneInput: { borderWidth: 1, borderColor: P.line, borderRadius: 13, padding: 14, fontSize: 14, color: P.ink },
+  locateRowIcon: { color: P.green, fontSize: 18 },
+  locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
+  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F6F0E4', padding: 15, borderRadius: 16, minHeight: 58 },
+  routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
+  sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '800', marginTop: 10, marginBottom: 3 },
+  tariffs: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  tariff: { flex: 1, minHeight: 104, borderWidth: 1, borderColor: P.line, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 11, gap: 7, backgroundColor: '#FBF8F1' },
+  tariffSelected: { borderColor: P.gold, backgroundColor: '#F4EBD5', borderWidth: 2, shadowColor: P.gold, shadowOpacity: 0.16, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
+  tariffName: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
+  tariffSub: { color: P.muted, fontSize: 10, lineHeight: 14, textAlign: 'center', flexShrink: 1 },
+  tariffPrice: { color: P.green, fontSize: 11, fontWeight: '800' },
+  networkHint: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#EDF4EA', borderWidth: 1, borderColor: '#DCEBDD', borderRadius: 19, paddingHorizontal: 17, paddingVertical: 16 },
+  networkHintIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
+  networkHintText: { flex: 1, color: P.ink, fontSize: 13, lineHeight: 20 },
+  priceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F6F0E4', borderRadius: 19, padding: 17, gap: 13 },
+  priceTitle: { color: P.ink, fontWeight: '800', fontSize: 15, lineHeight: 21 },
+  priceHint: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
+  priceValue: { color: P.green, fontWeight: '900', fontSize: 21, lineHeight: 28 },
+  payRow: { flexDirection: 'row', gap: 11 },
+  payOption: { flex: 1, borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 15, alignItems: 'center', gap: 7, minHeight: 74, justifyContent: 'center' },
+  paySelected: { borderColor: P.green, backgroundColor: P.pale },
+  payIcon: { color: P.green, fontSize: 18, fontWeight: '900' },
+  payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
+  phoneInput: { borderWidth: 1, borderColor: P.line, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, color: P.ink, minHeight: 56 },
   disabled: { opacity: 0.45 },
-  bottomNav: { height: 62, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 4 : 0 },
-  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  navIcon: { color: '#A69EA4', fontSize: 21, fontWeight: '800' },
-  navLabel: { color: '#9C949A', fontSize: 10, fontWeight: '700' },
-  navActive: { color: P.pinkDark },
+  bottomNav: { minHeight: Platform.OS === 'android' ? 98 : 88, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 14 : 5, paddingTop: 10, zIndex: 30, elevation: 12 },
+  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 76, paddingHorizontal: 4, paddingVertical: 7 },
+  navIcon: { color: '#87938A', fontSize: 24, fontWeight: '800' },
+  navLabel: { color: '#87938A', fontSize: 12, lineHeight: 17, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
+  navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: P.white },
-  searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, minHeight: 60, borderBottomWidth: 1, borderColor: P.line },
-  back: { color: P.pink, fontSize: 34, lineHeight: 38 },
-  searchInput: { flex: 1, fontSize: 17, color: P.ink, paddingVertical: 12 },
+  searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 13, minHeight: 68, borderBottomWidth: 1, borderColor: P.line },
+  back: { color: P.green, fontSize: 34, lineHeight: 38 },
+  searchInput: { flex: 1, fontSize: 17, color: P.ink, paddingVertical: 15, minHeight: 52 },
   clear: { color: P.muted, fontSize: 26, paddingHorizontal: 5 },
-  suggestion: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 17, paddingVertical: 15, borderBottomWidth: 1, borderColor: '#F3EFF1' },
-  suggestionIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  suggestionTitle: { color: P.ink, fontSize: 15, fontWeight: '700' },
-  suggestionSub: { color: P.muted, fontSize: 12, marginTop: 3 },
+  suggestion: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 1, borderColor: '#F6F0E4', minHeight: 76 },
+  suggestionIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
+  suggestionTitle: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
+  suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
-  pageContent: { padding: 18, gap: 13, paddingBottom: 28 },
-  pageTitle: { color: P.ink, fontSize: 27, fontWeight: '900', marginBottom: 5 },
-  emptyCard: { alignItems: 'center', padding: 28, backgroundColor: '#FAF8F9', borderRadius: 20, gap: 10 },
-  emptyIcon: { color: P.pink, fontSize: 38 },
-  muted: { color: P.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  orderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 17, padding: 15, gap: 10, backgroundColor: P.white },
-  orderStatus: { color: P.pinkDark, fontSize: 13, fontWeight: '900' },
-  orderDate: { color: P.muted, fontSize: 11 },
-  orderAddress: { color: P.ink, fontSize: 13, lineHeight: 19 },
-  orderPrice: { color: P.ink, fontSize: 16, fontWeight: '900' },
-  cancelText: { color: '#C23F5B', fontSize: 12, fontWeight: '800' },
-  profileCard: { alignItems: 'center', backgroundColor: P.pale, borderRadius: 20, padding: 24, gap: 7 },
-  profileAvatar: { width: 68, height: 68, borderRadius: 34, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
-  profileAvatarText: { color: P.pink, fontSize: 28, fontWeight: '900' },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 16, borderBottomWidth: 1, borderColor: P.line },
-  profileRowIcon: { color: P.pink, fontSize: 19, width: 24 },
-  profileRowText: { flex: 1, color: P.ink, fontSize: 14, fontWeight: '700' },
+  pageContent: { paddingHorizontal: 22, paddingTop: 25, gap: 18, paddingBottom: 42 },
+  pageTitle: { color: P.ink, fontSize: 30, lineHeight: 38, fontWeight: '900', marginBottom: 5, letterSpacing: -0.4, flexShrink: 1 },
+  emptyCard: { alignItems: 'center', padding: 32, backgroundColor: '#FFFCF6', borderRadius: 23, gap: 14 },
+  emptyIcon: { color: P.green, fontSize: 38 },
+  muted: { color: P.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' },
+  orderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 21, padding: 19, gap: 14, backgroundColor: P.white },
+  orderStatus: { color: P.green, fontSize: 14, lineHeight: 20, fontWeight: '900' },
+  orderDate: { color: P.muted, fontSize: 12, lineHeight: 17 },
+  orderAddress: { color: P.ink, fontSize: 15, lineHeight: 23, flexShrink: 1 },
+  orderPrice: { color: P.ink, fontSize: 18, lineHeight: 24, fontWeight: '900' },
+  cancelText: { color: P.green, fontSize: 14, lineHeight: 20, fontWeight: '800' },
+  profileCard: { alignItems: 'center', backgroundColor: P.pale, borderRadius: 24, padding: 30, gap: 10 },
+  profileAvatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  profileAvatarText: { color: P.green, fontSize: 28, fontWeight: '900' },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 20, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: P.line, minHeight: 68 },
+  profileRowIcon: { color: P.green, fontSize: 19, width: 24 },
+  profileRowText: { flex: 1, color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   chevron: { color: P.muted, fontSize: 22 },
-  logout: { alignItems: 'center', padding: 16, marginTop: 8 },
-  logoutText: { color: '#C23F5B', fontSize: 14, fontWeight: '800' },
-  refreshText: { color: P.pinkDark, fontSize: 13, fontWeight: '800', marginBottom: 10 },
-  ratingSummary: { color: P.pinkDark, fontSize: 12, fontWeight: '800' },
-  rateBox: { backgroundColor: '#FFF5F8', borderWidth: 1, borderColor: '#F5D6E2', borderRadius: 14, padding: 12, gap: 8 },
+  logout: { alignItems: 'center', padding: 19, marginTop: 12, minHeight: 58, justifyContent: 'center' },
+  logoutText: { color: P.green, fontSize: 14, fontWeight: '800' },
+  refreshText: { color: P.green, fontSize: 13, fontWeight: '800', marginBottom: 10 },
+  ratingSummary: { color: P.green, fontSize: 12, fontWeight: '800' },
+  rateBox: { backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 18, padding: 16, gap: 11 },
   rateTitle: { color: P.ink, fontSize: 13, fontWeight: '800' },
   rateStars: { flexDirection: 'row', gap: 10 },
-  rateStar: { color: '#D8CFD4', fontSize: 30 },
-  rateStarActive: { color: '#F3A72F' },
-  rateSubmit: { backgroundColor: P.pink, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
+  rateStar: { color: '#D8E6D6', fontSize: 30 },
+  rateStarActive: { color: P.gold },
+  rateSubmit: { backgroundColor: P.green, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
   rateSubmitText: { color: P.white, fontSize: 13, fontWeight: '900' },
   ratingThanks: { color: P.green, fontSize: 12, fontWeight: '800' },
-  ratingDriverCard: { backgroundColor: '#FFF5F8', borderColor: '#F5D6E2', borderWidth: 1, borderRadius: 16, padding: 14, gap: 5 },
+  ratingDriverCard: { backgroundColor: '#F6F0E4', borderColor: '#E8DEC9', borderWidth: 1, borderRadius: 16, padding: 14, gap: 5 },
   ratingDriverLabel: { color: P.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  ratingDriverValue: { color: P.pinkDark, fontSize: 24, fontWeight: '900' },
+  ratingDriverValue: { color: P.green, fontSize: 24, fontWeight: '900' },
   ratingDriverCount: { color: P.muted, fontSize: 12, fontWeight: '700' },
-  vehicleEditorCard: { backgroundColor: P.white, borderColor: P.line, borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 },
+  vehicleEditorCard: { backgroundColor: P.white, borderColor: P.line, borderWidth: 1, borderRadius: 22, padding: 18, gap: 15 },
   vehicleEditorHint: { color: P.muted, fontSize: 10, fontWeight: '700' },
-  vehiclePhotoPreview: { width: '100%', height: 170, borderRadius: 14, backgroundColor: P.pale },
+  vehiclePhotoPreview: { width: '100%', height: 190, borderRadius: 17, backgroundColor: P.pale },
   vehiclePhotoPlaceholder: { width: '100%', height: 130, borderRadius: 14, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center', gap: 8 },
   vehiclePhotoIcon: { fontSize: 36 },
   vehiclePhotoPlaceholderText: { color: P.muted, fontSize: 12, fontWeight: '700' },
-  vehiclePhotoButton: { borderWidth: 1, borderColor: P.pink, borderRadius: 12, padding: 12, alignItems: 'center' },
-  vehiclePhotoButtonText: { color: P.pinkDark, fontSize: 13, fontWeight: '800' },
-  vehicleInputRow: { flexDirection: 'row', gap: 8 },
-  vehicleSaveButton: { backgroundColor: P.pink, borderRadius: 13, padding: 14, alignItems: 'center' },
+  vehiclePhotoButton: { borderWidth: 1, borderColor: P.green, borderRadius: 16, padding: 16, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  vehiclePhotoButtonText: { color: P.green, fontSize: 13, fontWeight: '800' },
+  vehicleInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 11 },
+  vehicleSaveButton: { backgroundColor: P.green, borderRadius: 16, padding: 17, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   vehicleSaveText: { color: P.white, fontSize: 13, fontWeight: '900' },
   passengerDriverRow: { flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 12 },
   passengerDriverPhoto: { width: 62, height: 62, borderRadius: 31, backgroundColor: P.pale },
   passengerDriverPlaceholder: { width: 62, height: 62, borderRadius: 31, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
-  passengerDriverInitial: { color: P.pinkDark, fontSize: 25, fontWeight: '900' },
-  passengerDriverRating: { color: '#C17A18', fontSize: 13, fontWeight: '900' },
-  driverPhotoEditorRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  passengerDriverInitial: { color: P.green, fontSize: 25, fontWeight: '900' },
+  passengerDriverRating: { color: P.gold, fontSize: 13, fontWeight: '900' },
+  driverPhotoEditorRow: { flexDirection: 'row', alignItems: 'center', gap: 17, flexWrap: 'wrap' },
   driverPhotoPreview: { width: 92, height: 92, borderRadius: 46, backgroundColor: P.pale },
   driverPhotoPlaceholder: { width: 92, height: 92, borderRadius: 46, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   driverPhotoPlaceholderText: { fontSize: 34 },
