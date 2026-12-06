@@ -1,52 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
 <defs>
-  <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFFFFF"/>
-    <stop offset="1" stop-color="#F3F7F1"/>
-  </linearGradient>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#FFF9F2"/><stop offset="1" stop-color="#F6F0E4"/></linearGradient>
+ <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#F8D77A"/><stop offset=".48" stop-color="#B98119"/><stop offset="1" stop-color="#F7D77B"/></linearGradient>
+ <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#B9D9B3"/><stop offset="1" stop-color="#3C7953"/></linearGradient>
 </defs>
-<circle cx="256" cy="256" r="248" fill="url(#paper)" stroke="#DCE8DC" stroke-width="8"/>
-<circle cx="256" cy="256" r="232" fill="none" stroke="#E8EFE7" stroke-width="2"/>
-<!-- Calm, neutral everyday passenger-car silhouette: no sporty body kit or luxury cues -->
-<g transform="translate(0 6)">
-  <path d="M75 265
-    C83 253 98 246 119 241
-    L151 230
-    C166 197 187 169 214 158
-    C232 151 254 148 280 148
-    L331 148
-    C352 149 369 159 386 179
-    L425 226
-    L448 235
-    C461 240 469 250 470 264
-    L470 282
-    C470 293 462 301 450 301
-    L423 301
-    C420 273 399 255 371 255
-    C343 255 322 274 319 301
-    L192 301
-    C189 273 168 255 140 255
-    C112 255 91 274 88 301
-    L76 301
-    C66 301 60 294 60 284
-    L60 276
-    C60 271 66 267 75 265Z" fill="#176344"/>
-  <path d="M169 226
-    L190 188
-    C197 175 208 169 224 166
-    C243 162 264 162 282 162
-    L324 162
-    C340 163 352 171 365 187
-    L397 226Z" fill="#EAF2E9"/>
-  <path d="M281 164 L281 226" stroke="#176344" stroke-width="6" stroke-linecap="round"/>
-  <path d="M152 236 L407 236" stroke="#0F5036" stroke-width="5" stroke-linecap="round" opacity=".55"/>
-  <path d="M72 266 L106 266 M430 266 L459 266" stroke="#D5E6D6" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="140" cy="300" r="31" fill="#FFFFFF" stroke="#176344" stroke-width="9"/>
-  <circle cx="140" cy="300" r="13" fill="#176344"/>
-  <circle cx="371" cy="300" r="31" fill="#FFFFFF" stroke="#176344" stroke-width="9"/>
-  <circle cx="371" cy="300" r="13" fill="#176344"/>
+<circle cx="256" cy="256" r="248" fill="url(#bg)" stroke="url(#gold)" stroke-width="8"/>
+<circle cx="256" cy="256" r="236" fill="none" stroke="#E4B84D" stroke-width="2"/>
+<g fill="#4F852F" stroke="#2F632D" stroke-width="1.5">
+ <path d="M56 178 Q92 94 180 53 Q143 101 105 145Z"/><path d="M91 141 Q102 82 160 55 Q136 97 113 128Z"/>
+ <path d="M139 93 Q154 44 204 38 Q179 75 153 94Z"/><path d="M197 62 Q223 28 264 35 Q236 58 207 72Z"/>
 </g>
-<text x="256" y="389" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="66" font-weight="700" letter-spacing="-2" fill="#124B35">LadyGo</text>
-<path d="M148 408 H364" stroke="#A8C6AE" stroke-width="3" stroke-linecap="round"/>
-<text x="256" y="443" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="2.1" fill="#54745E">ПОЕЗДКИ С ЗАБОТОЙ</text>
+<path d="M64 219 Q140 126 237 157 Q318 91 442 183 Q355 144 274 184 Q167 145 64 219Z" fill="#073B27"/>
+<text x="256" y="239" text-anchor="middle" font-family="Georgia,serif" font-size="78" font-style="italic" font-weight="bold" fill="#073B27">LadyGo</text>
+<path d="M58 326 Q130 251 202 286 Q279 242 352 285 Q423 244 475 310 L475 421 L38 421Z" fill="url(#hill)"/>
+<path d="M45 342 L135 286 L198 338 L269 270 L358 340 L420 294 L481 346" fill="none" stroke="#E6D7B5" stroke-width="7"/>
+<path d="M39 383 Q123 337 204 373 Q298 333 479 384 L479 432 L39 432Z" fill="#194C35"/>
+<path d="M41 414 Q159 378 256 412 Q362 382 471 410" fill="none" stroke="#E8C35E" stroke-width="5"/>
+<g transform="translate(100 317)">
+ <path d="M36 55 L58 26 Q71 10 101 10 L198 10 Q218 12 237 43 L260 54 L267 81 L22 81 L22 64Z" fill="#FFFDF8" stroke="#284536" stroke-width="5"/>
+ <path d="M69 28 Q80 17 102 17 L143 17 L143 48 L48 48Z" fill="#9CB1AE" stroke="#284536" stroke-width="3"/>
+ <path d="M151 17 L194 17 Q211 20 229 48 L151 48Z" fill="#9CB1AE" stroke="#284536" stroke-width="3"/>
+ <circle cx="77" cy="81" r="19" fill="#26332E" stroke="#E9D7AE" stroke-width="5"/><circle cx="215" cy="81" r="19" fill="#26332E" stroke="#E9D7AE" stroke-width="5"/>
+ <path d="M27 60 L47 60 M239 59 L259 59" stroke="#E3B63E" stroke-width="5"/>
+</g>
+<g fill="#E4B43E"><path d="M410 73 l8 18 18 8 -18 8 -8 18 -8 -18 -18 -8 18 -8Z"/></g>
+<g fill="#C79A38"><circle cx="62" cy="376" r="8"/><circle cx="79" cy="365" r="7"/><circle cx="447" cy="365" r="9"/><circle cx="463" cy="377" r="7"/></g>
 </svg>
