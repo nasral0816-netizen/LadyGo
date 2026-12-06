@@ -1493,7 +1493,7 @@ export default function LadyGoApp() {
     const requestId = ++pickupGeocodeRequest.current;
     const coordinateFallback = point =>
       'Точка на карте (' + point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) + ')';
-    const clean = value => String(value || '').trim().replace(/\\s+/g, ' ');
+    const clean = value => String(value || '').trim().replace(/\s+/g, ' ');
     const uniqueAddress = parts => [...new Set(parts.map(clean).filter(Boolean))].join(', ');
     const isUsefulAddress = value => Boolean(value) && !/^(unknown|неизвестно|мое местоположение|my location)$/i.test(value);
 
