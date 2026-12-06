@@ -5,6 +5,12 @@ on:
     workflows: ["Android APK Build"]
     types: [completed]
     branches: [release/green-design]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Successful Android APK Build run ID"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -12,9 +18,27 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Select source build
+        id: source
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.build_run_id }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID="$EVENT_RUN_ID"
+            test "$EVENT_CONCLUSION" = "success"
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
       - name: Download APK artifact from successful build
         uses: actions/download-artifact@v4
         with:
@@ -22,9 +46,9 @@ jobs:
           path: ./dist
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.source.outputs.run_id }}
 
-      - name: Verify and rename APK
+      - name: Verify APK and source build
         shell: bash
         run: |
           set -euo pipefail
@@ -33,18 +57,25 @@ jobs:
           mkdir -p ./publish
           cp "$APK" ./publish/LadyGo.apk
           test -s ./publish/LadyGo.apk
+          echo "APK size: $(stat -c%s ./publish/LadyGo.apk) bytes"
 
       - name: Create or update stable latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
           if ! gh release view latest >/dev/null 2>&1; then
             gh release create latest ./publish/LadyGo.apk \
+              --target "$BUILD_SHA" \
               --title "LadyGo — последняя версия" \
-              --notes "Автоматически обновляется после каждой успешной Android APK Build."
+              --notes "Постоянная ссылка для скачивания актуального APK LadyGo. Релиз обновляется автоматически после успешной Android-сборки."
           else
             gh release upload latest ./publish/LadyGo.apk --clobber
           fi
+          gh release view latest --json tagName,assets > ./release-check.json
+          grep -q '"name": "LadyGo.apk"' ./release-check.json
+          test -s ./publish/LadyGo.apk
+          echo "Verified stable asset: https://github.com/$GH_REPO/releases/download/latest/LadyGo.apk"
