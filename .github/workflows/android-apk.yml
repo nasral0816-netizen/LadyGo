@@ -102,11 +102,17 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+      - name: Rename APK to LadyGo.apk
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          mv "$APK" "android/app/build/outputs/apk/release/LadyGo.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LadyGo-Android-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/LadyGo.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -116,6 +122,6 @@ jobs:
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
           name: LadyGo ${{ steps.app_version.outputs.version }}
-          files: android/app/build/outputs/apk/release/*.apk
+          files: android/app/build/outputs/apk/release/LadyGo.apk
           generate_release_notes: true
           make_latest: true
