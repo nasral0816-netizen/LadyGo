@@ -14,6 +14,10 @@ assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
+assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
+assert.ok(app.includes('Location.reverseGeocodeAsync(point)'), 'Pickup GPS coordinates are reverse-geocoded natively');
+assert.ok(app.includes('photon.komoot.io/reverse') && app.includes('nominatim.openstreetmap.org/reverse'), 'Pickup address has two independent network geocoding fallbacks');
+assert.ok(app.includes("setPickupText(coordinateFallback(point))"), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
 assert.ok(app.includes("setOfferSecondsLeft(15)") || app.includes("useState(15)"), 'Driver offer timer defaults to 15 seconds');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
