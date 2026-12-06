@@ -137,6 +137,12 @@ const TARIFFS = [
   { id: 'comfort_plus', name: 'Доставка', sub: 'Доставка вещей и заказов', icon: 'parcel' }
 ];
 const STATUS = { draft: 'Маршрут сохранён', saved: 'Тестовая заявка сохранена', new: 'Ищем водителя', accepted: 'Назначен', arrived: 'На месте', in_progress: 'В пути', completed: 'Завершена', cancelled: 'Отменена', declined: 'Отклонена' };
+const TRIP_PROGRESS = [
+  { status: 'new', label: 'Поиск водителя' },
+  { status: 'accepted', label: 'Водитель назначен' },
+  { status: 'arrived', label: 'Водитель на месте' },
+  { status: 'in_progress', label: 'Поездка началась' }
+];
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 
 const translateError = error => {
@@ -153,6 +159,7 @@ const translateError = error => {
   if (/permission denied|not allowed|unauthorized|forbidden|jwt/.test(message)) return 'Недостаточно прав для этого действия. Перезайди в аккаунт и попробуй снова.';
   if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
+  if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
@@ -457,7 +464,8 @@ export default function LadyGoApp() {
       setDriverLocation(locationResult.data ? {
         latitude: Number(locationResult.data.latitude),
         longitude: Number(locationResult.data.longitude),
-        heading: locationResult.data.heading
+        heading: locationResult.data.heading,
+        updated_at: locationResult.data.updated_at
       } : null);
     } else {
       setDriverVehicle(null);
@@ -531,6 +539,12 @@ export default function LadyGoApp() {
   }, [session?.user?.id, profile?.role, loadOrders]);
 
   useEffect(() => {
+    if (activeOrder?.driver_id && ['accepted','arrived','in_progress'].includes(activeOrder.status)) {
+      setTab('orders');
+    }
+  }, [activeOrder?.driver_id, activeOrder?.status]);
+
+  useEffect(() => {
     if (!activeOrder?.id || activeOrder.status !== 'new' || !supabase) return;
     let running = false;
     const dispatch = async () => {
@@ -555,7 +569,8 @@ export default function LadyGoApp() {
         filter: 'driver_id=eq.' + activeOrder.driver_id }, payload => {
         const row = payload.new;
         if (row?.latitude != null && row?.longitude != null) setDriverLocation({
-          latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading
+          latitude: Number(row.latitude), longitude: Number(row.longitude), heading: row.heading,
+          updated_at: row.updated_at
         });
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -1812,6 +1827,17 @@ export default function LadyGoApp() {
         </View>
         <Text style={st.orderAddress}>● {activeOrder.pickup_address}</Text>
         <Text style={st.orderAddress}>● {activeOrder.destination_address}</Text>
+        <View style={{ gap: 9, paddingVertical: 7 }}>
+          {TRIP_PROGRESS.map((step, index) => {
+            const currentIndex = TRIP_PROGRESS.findIndex(item => item.status === activeOrder.status);
+            const done = currentIndex >= index;
+            return <View key={step.status} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              <Text style={{ color: done ? P.green : '#B8B8B8', fontSize: 16, fontWeight: '900' }}>{done ? '●' : '○'}</Text>
+              <Text style={{ color: done ? P.ink : P.muted, fontSize: 12, fontWeight: done ? '800' : '500' }}>{step.label}</Text>
+            </View>;
+          })}
+          <Text style={{ color: P.muted, fontSize: 10 }}>Статус поездки обновляется автоматически.</Text>
+        </View>
         <View style={st.rowBetween}>
           <Text style={st.orderPrice}>{fmt(activeOrder.price_rub||activeOrder.estimated_price_rub||0)}</Text>
           {activeOrder.status==='new' ? <Text style={{color:P.green,fontWeight:'800'}}>Ищем водителя…</Text> : null}
@@ -1834,7 +1860,7 @@ export default function LadyGoApp() {
           {driverVehicle?.vehicle_photo_signed_url && <Image source={{ uri: driverVehicle.vehicle_photo_signed_url }} style={st.passengerVehiclePhoto} resizeMode="cover" />}
           <Text style={st.heading}>{[driverVehicle?.vehicle_color, driverVehicle?.vehicle_make, driverVehicle?.vehicle_model].filter(Boolean).join(' ') || 'Автомобиль водителя'}</Text>
           <Text style={st.orderAddress}>{driverVehicle?.vehicle_plate || 'Номер автомобиля не указан'}{driverVehicle?.vehicle_year ? ' · ' + driverVehicle.vehicle_year : ''}</Text>
-          <Text style={st.muted}>{driverLocation ? 'Геопозиция обновляется в реальном времени' : 'Ожидаем первую геопозицию автомобиля…'}</Text>
+          <Text style={st.muted}>{driverLocation ? (driverLocation.updated_at ? 'Местоположение обновлено в ' + new Date(driverLocation.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Геопозиция получена') : 'Ожидаем первую геопозицию автомобиля…'}</Text>
           {driverVehicle?.phone ? <TouchableOpacity onPress={() => Linking.openURL('tel:' + String(driverVehicle.phone).replace(/[^+0-9]/g,''))} style={st.primaryBtn}><Text style={st.primaryText}>Позвонить водителю</Text></TouchableOpacity> : null}
         </View>
         {renderTripChat()}
