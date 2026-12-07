@@ -4,7 +4,21 @@
 <meta name="theme-color" content="#102f25"><meta name="description" content="LadyGo — поездки с заботой. Женское такси, детские поездки и доставка. Официальное приложение для Android.">
 <meta property="og:title" content="LadyGo — поездки с заботой"><meta property="og:description" content="Ваш маршрут. Ваше спокойствие. Женское такси, детские поездки и доставка."><meta property="og:image" content="https://ladygo-download.onrender.com/og-cover.svg">
 <title>LadyGo — поездки с заботой</title><link rel="canonical" href="https://ladygo-download.onrender.com/"><meta name="robots" content="index,follow"><script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"LadyGo","applicationCategory":"TravelApplication","operatingSystem":"Android","description":"Женское такси, детские поездки и доставка. Поездки с заботой."}</script><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
-</head><body>
+
+<style>
+.download-prep{position:fixed;inset:0;z-index:9999;background:#0b241bd9;display:grid;place-items:center;padding:22px;backdrop-filter:blur(8px)}
+.download-prep[hidden]{display:none}
+.download-prep-card{width:min(390px,100%);background:#fffefa;color:#123b2b;border-radius:20px;padding:27px;box-shadow:0 25px 80px #0005;text-align:center}
+.download-prep-icon{width:54px;height:54px;border-radius:16px;background:#e5efe4;margin:0 auto 17px;display:grid;place-items:center;font-size:26px;color:#31945d}
+.download-prep h3{font:800 20px Manrope;margin:0 0 8px}
+.download-prep p{font-size:11px;line-height:1.6;color:#718077;margin:0}
+.download-prep-track{height:8px;background:#e8eee7;border-radius:20px;overflow:hidden;margin:22px 0 10px}
+.download-prep-bar{height:100%;width:4%;background:#31945d;border-radius:20px;transition:width .35s ease}
+.download-prep-step{font-size:9px;color:#829087;min-height:15px}
+.download-prep-close{margin-top:18px;border:0;background:#eef3ec;color:#315d42;border-radius:10px;padding:10px 18px;font:700 11px 'DM Sans';cursor:pointer}
+.download-prep .spin{display:inline-block;width:19px;height:19px;border:2px solid #c9ddca;border-top-color:#31945d;border-radius:50%;animation:prep-spin .8s linear infinite}
+@keyframes prep-spin{to{transform:rotate(360deg)}}
+</style></head><body>
 <a class="skip" href="#main">Перейти к содержимому</a>
 <header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
 <main id="main">
@@ -54,5 +68,43 @@ async function loadLatestRelease(){
     status.textContent='Не удалось обновить сведения о версии. Кнопка ведёт на страницу последнего релиза.';
   }
 }
-loadLatestRelease();})();
-</script></body></html>
+loadLatestRelease();
+const prep=document.getElementById('download-prep'),prepTitle=document.getElementById('prep-title'),prepDesc=document.getElementById('prep-description'),prepBar=document.getElementById('prep-bar'),prepStep=document.getElementById('prep-step'),prepSpin=document.getElementById('prep-spin'),prepClose=document.getElementById('prep-close');
+prepClose.addEventListener('click',()=>{prep.hidden=true;});
+async function startDownload(event){
+ event.preventDefault();
+ prep.hidden=false;prepTitle.textContent='Подготавливаем файл';prepDesc.textContent='Проверяем последнюю версию LadyGo и готовим APK для скачивания.';prepBar.style.width='12%';prepStep.textContent='Проверяем актуальную версию…';prepSpin.style.display='inline-block';prepClose.hidden=true;
+ try{
+  const response=await fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest',{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
+  if(!response.ok) throw new Error('Не удалось проверить релиз');
+  const release=await response.json();
+  if(release.draft||release.prerelease) throw new Error('Нет стабильного релиза');
+  const asset=(release.assets||[]).find(item=>item.name==='LadyGo.apk'&&item.state==='uploaded'&&item.browser_download_url);
+  if(!asset) throw new Error('APK пока не опубликован');
+  prepBar.style.width='58%';prepStep.textContent='Найдена версия '+(release.tag_name||'LadyGo')+' · проверяем файл…';
+  if(asset.size && asset.size<1024) throw new Error('Файл ещё не готов');
+  setDownload(asset.browser_download_url);
+  version.textContent=release.tag_name||'Последняя версия';
+  date.textContent=release.published_at?new Date(release.published_at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Последний стабильный релиз';
+  size.textContent=asset.size?('APK · '+(asset.size/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ'):'Официальный APK · Android';
+  prepBar.style.width='100%';prepTitle.textContent='Файл готов';prepDesc.textContent='Подготовлена актуальная версия '+(release.tag_name||'LadyGo')+'. Сейчас начнётся скачивание.';prepStep.textContent='Передаём APK браузеру…';status.textContent='Подготовлен файл '+(release.tag_name||'последней версии')+'.';
+  window.location.assign(asset.browser_download_url);
+  setTimeout(()=>{prepSpin.style.display='none';prepTitle.textContent='Скачивание должно начаться';prepDesc.textContent='Если загрузка не появилась, нажмите кнопку ниже ещё раз.';prepStep.textContent='Файл: LadyGo.apk';prepClose.hidden=false;},1400);
+ }catch(error){
+  prepSpin.style.display='none';prepBar.style.width='100%';prepTitle.textContent='Не удалось подготовить файл';prepDesc.textContent='Не получилось проверить последнюю версию. Попробуйте ещё раз через несколько секунд.';prepStep.textContent=error.message||'Ошибка загрузки';prepClose.hidden=false;status.textContent='Не удалось проверить APK. Повторите попытку.';
+ }
+}
+heroButton.addEventListener('click',startDownload);
+downloadButton.addEventListener('click',startDownload);
+})();
+</script>
+<div class="download-prep" id="download-prep" hidden role="dialog" aria-modal="true" aria-labelledby="prep-title">
+ <div class="download-prep-card">
+  <div class="download-prep-icon"><span class="spin" id="prep-spin"></span></div>
+  <h3 id="prep-title">Подготавливаем файл</h3>
+  <p id="prep-description">Проверяем последнюю версию LadyGo и готовим APK для скачивания.</p>
+  <div class="download-prep-track"><div class="download-prep-bar" id="prep-bar"></div></div>
+  <div class="download-prep-step" id="prep-step">Проверяем актуальную версию…</div>
+  <button class="download-prep-close" id="prep-close" type="button" hidden>Закрыть</button>
+ </div>
+</div></body></html>
