@@ -6,18 +6,7 @@
 <title>LadyGo — поездки с заботой</title><link rel="canonical" href="https://ladygo-download.onrender.com/"><meta name="robots" content="index,follow"><script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"LadyGo","applicationCategory":"TravelApplication","operatingSystem":"Android","description":"Женское такси, детские поездки и доставка. Поездки с заботой."}</script><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
 
 <style>
-.download-prep{position:fixed;inset:0;z-index:9999;background:#0b241bd9;display:grid;place-items:center;padding:22px;backdrop-filter:blur(8px)}
-.download-prep[hidden]{display:none}
-.download-prep-card{width:min(390px,100%);background:#fffefa;color:#123b2b;border-radius:20px;padding:27px;box-shadow:0 25px 80px #0005;text-align:center}
-.download-prep-icon{width:54px;height:54px;border-radius:16px;background:#e5efe4;margin:0 auto 17px;display:grid;place-items:center;font-size:26px;color:#31945d}
-.download-prep h3{font:800 20px Manrope;margin:0 0 8px}
-.download-prep p{font-size:11px;line-height:1.6;color:#718077;margin:0}
-.download-prep-track{height:8px;background:#e8eee7;border-radius:20px;overflow:hidden;margin:22px 0 10px}
-.download-prep-bar{height:100%;width:4%;background:#31945d;border-radius:20px;transition:width .35s ease}
-.download-prep-step{font-size:9px;color:#829087;min-height:15px}
-.download-prep-close{margin-top:18px;border:0;background:#eef3ec;color:#315d42;border-radius:10px;padding:10px 18px;font:700 11px 'DM Sans';cursor:pointer}
-.download-prep .spin{display:inline-block;width:19px;height:19px;border:2px solid #c9ddca;border-top-color:#31945d;border-radius:50%;animation:prep-spin .8s linear infinite}
-@keyframes prep-spin{to{transform:rotate(360deg)}}
+
 
 /* Unified download actions and live APK version label */
 .hero .hero-download-button{width:auto;min-width:260px;min-height:64px;background:#31945d;color:#fff;padding:12px 16px;box-shadow:0 9px 24px #31945d30}
@@ -84,7 +73,7 @@
    const release=await response.json();
    if(release.draft||release.prerelease) throw new Error('Последний релиз не является стабильным');
    const tag=String(release.tag_name||'').replace(/^v/i,'');
-   if(!/^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Некорректный номер версии');
+   if(!/^\d+\\.\d+\\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Некорректный номер версии');
    const expected='LadyGo.'+tag+'.apk';
    const asset=(release.assets||[]).find(item=>item.name===expected&&item.state==='uploaded'&&item.browser_download_url);
    if(!asset) throw new Error('В релизе пока нет '+expected);
