@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
+import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
 
@@ -2277,7 +2278,7 @@ export default function LadyGoApp() {
 
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
-      <Text style={st.footnote}>LadyGo · 6.9.6 · Создано независимым автором @acyma</Text>
+      <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
       {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
