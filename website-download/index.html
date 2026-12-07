@@ -73,7 +73,7 @@
    const release=await response.json();
    if(release.draft||release.prerelease) throw new Error('Последний релиз не является стабильным');
    const tag=String(release.tag_name||'').replace(/^v/i,'');
-   if(!/^\d+\\.\d+\\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Некорректный номер версии');
+   if(!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Некорректный номер версии');
    const expected='LadyGo.'+tag+'.apk';
    const asset=(release.assets||[]).find(item=>item.name===expected&&item.state==='uploaded'&&item.browser_download_url);
    if(!asset) throw new Error('В релизе пока нет '+expected);
