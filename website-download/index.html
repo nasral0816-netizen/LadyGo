@@ -25,5 +25,34 @@
 <section class="closing"><div class="wrap closing-inner"><b class="closing-logo">L</b><div><small>LADYGO</small><h2>Поездки с заботой.</h2><p>Пусть дорога будет проще.</p></div><a class="button closing-button" href="#download">Скачать приложение　↓</a></div></section>
 </main><footer><div class="wrap footer-main"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><p>Сервис поездок и доставки.</p><a href="mailto:ladygosupport@gmail.com">ladygosupport@gmail.com</a></div><div class="wrap footer-bottom"><span>© <span id="year"></span> LadyGo. Все права защищены.</span><span>Официальная страница загрузки</span></div></footer>
 <script>
-(()=>{const menu=document.querySelector('.menu'),nav=document.querySelector('.mobile-nav');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));nav.hidden=!open});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.setAttribute('aria-expanded','false');nav.hidden=true}));document.getElementById('year').textContent=new Date().getFullYear();document.getElementById('year').textContent=new Date().getFullYear();const exactApk='https://github.com/nasral0816-netizen/LadyGo/releases/download/v6.9.13/LadyGo.apk';document.getElementById('apk').href=exactApk;document.getElementById('hero-apk').href=exactApk;document.getElementById('version').textContent='6.9.13';document.getElementById('date').textContent='Опубликовано 6 декабря 2026';document.getElementById('size').textContent='APK · 244,6 МБ';document.getElementById('status').textContent='Актуальный APK · официальный релиз LadyGo';})();
+(()=>{const menu=document.querySelector('.menu'),nav=document.querySelector('.mobile-nav');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));nav.hidden=!open});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.setAttribute('aria-expanded','false');nav.hidden=true}));document.getElementById('year').textContent=new Date().getFullYear();document.getElementById('year').textContent=new Date().getFullYear();const heroButton=document.getElementById('hero-apk');
+const downloadButton=document.getElementById('apk');
+const version=document.getElementById('version');
+const date=document.getElementById('date');
+const size=document.getElementById('size');
+const status=document.getElementById('status');
+const latestFallback='https://github.com/nasral0816-netizen/LadyGo/releases/latest/download/LadyGo.apk';
+function setDownload(url){heroButton.href=url;downloadButton.href=url;heroButton.setAttribute('rel','noopener');downloadButton.setAttribute('rel','noopener');}
+setDownload(latestFallback);
+async function loadLatestRelease(){
+  try{
+    const response=await fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest',{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
+    if(!response.ok) throw new Error('GitHub API: '+response.status);
+    const release=await response.json();
+    if(release.draft||release.prerelease) throw new Error('Релиз не стабильный');
+    const asset=(release.assets||[]).find(item=>item.name==='LadyGo.apk'&&item.state==='uploaded'&&item.browser_download_url);
+    if(!asset) throw new Error('В релизе не найден LadyGo.apk');
+    setDownload(asset.browser_download_url);
+    version.textContent=release.tag_name||'Последняя версия';
+    date.textContent=release.published_at?new Date(release.published_at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Последний стабильный релиз';
+    size.textContent=asset.size?('APK · '+(asset.size/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ'):'Официальный APK · Android';
+    status.textContent='Актуальный стабильный релиз · ссылка обновляется автоматически';
+  }catch(error){
+    version.textContent='Последний стабильный релиз';
+    date.textContent='Ссылка ведёт на актуальный релиз GitHub';
+    size.textContent='APK · Android';
+    status.textContent='Не удалось обновить сведения о версии. Кнопка ведёт на страницу последнего релиза.';
+  }
+}
+loadLatestRelease();})();
 </script></body></html>
