@@ -101,17 +101,21 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Rename APK to LadyGo.apk
+      - name: Rename APK to versioned filename
+        id: apk_file
         run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
           APK="android/app/build/outputs/apk/release/app-release.apk"
+          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
           test -f "$APK"
-          mv "$APK" "android/app/build/outputs/apk/release/LadyGo.apk"
+          mv "$APK" "$OUTPUT"
+          echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LadyGo-Android-APK
-          path: android/app/build/outputs/apk/release/LadyGo.apk
+          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
+          path: android/app/build/outputs/apk/release/LadyGo.*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -121,6 +125,6 @@ jobs:
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
           name: LadyGo ${{ steps.app_version.outputs.version }}
-          files: android/app/build/outputs/apk/release/LadyGo.apk
+          files: android/app/build/outputs/apk/release/LadyGo.*.apk
           generate_release_notes: true
           make_latest: true
