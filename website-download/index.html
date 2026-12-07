@@ -31,6 +31,92 @@
 .status{min-height:28px}
 @media(max-width:700px){.hero .hero-download-button{width:min(100%,360px);min-width:0;justify-content:flex-start}.apk-file-line strong{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.hero .hero-download-button{transition:none}}
+</style>
+<style id="ladygo-compact-redesign">
+/* Compact editorial layout: smaller type, calmer rhythm, more breathing room */
+body{font-size:14px}
+.wrap{width:min(1120px,calc(100% - 64px))}
+header{height:72px}
+.brand{font-size:20px}
+.logo{width:37px;height:37px}
+.nav nav{gap:26px}
+.nav nav a,.nav-cta{font-size:10px}
+.hero{padding:48px 0 20px}
+.hero-grid{min-height:430px;gap:32px}
+.hero h1{font-size:clamp(42px,4.7vw,60px);letter-spacing:-3px;margin:18px 0 14px;line-height:1.07}
+.lead{font-size:12px;line-height:1.7;max-width:430px}
+.actions{margin-top:22px;gap:20px}
+.hero .hero-download-button{min-width:250px;min-height:58px;padding:10px 14px}
+.hero .hero-download-button span{font-size:11px}
+.hero .hero-download-button small{font-size:9px}
+.meta{margin-top:20px;font-size:8px}
+.visual{min-height:430px}
+.r1{width:390px;height:390px}.r2{width:470px;height:470px}
+.phone{transform:rotate(2deg) scale(.92)}
+.float{padding:9px 11px}.float span{font-size:8px}.float small{font-size:7px}
+.float-a{left:0;bottom:72px}.float-b{right:0;top:82px}
+.section{padding:76px 0}
+.section-head{margin-bottom:28px}
+.section h2,.faq h2{font-size:clamp(30px,3.4vw,42px);letter-spacing:-1.6px}
+.section-head>p{font-size:10px;line-height:1.7;max-width:330px}
+.cards{gap:14px}
+.service{min-height:300px;padding:20px;border-radius:15px}
+.art{height:96px}
+.car-art svg{width:220px;max-width:100%;filter:drop-shadow(0 8px 7px #0f3f2915)}
+.service h3{font-size:16px;margin-bottom:7px}
+.service p{font-size:9px;line-height:1.65}
+.card-top{font-size:7px}
+.download{padding:64px 0}
+.download-grid{grid-template-columns:1fr 390px;gap:48px}
+.download h2{font-size:clamp(35px,4vw,49px);letter-spacing:-2px;margin:16px 0 13px}
+.download-grid>div:first-child>p{font-size:10px;line-height:1.7}
+.assurance{font-size:8px;margin-top:18px}
+.download-card{padding:22px;border-radius:16px}
+.file-head{padding-bottom:15px}
+.version{padding:15px 0 13px}
+.version small{font-size:7px}
+.apk-file-line strong{font-size:17px}
+.apk-version{font-size:9px;padding:5px 7px}
+.download-card .download-button{min-height:56px}
+.status{font-size:8px}
+.steps article{min-height:190px;padding:19px}
+.step-icon{width:48px;height:48px;margin:10px 0 17px}
+.steps h3{font-size:14px}.steps p{font-size:9px;line-height:1.7}
+.tip{padding:12px 14px}.tip p{font-size:8px}
+.faq{padding:68px 0}.faq-grid{gap:65px}
+.questions details{padding:14px 0}
+.questions summary{font-size:11px}
+.questions details p{font-size:9px}
+.closing{padding:34px 0}
+.closing h2{font-size:21px}
+.footer-main{padding:24px 0 18px}
+@media(max-width:900px){.hero-grid{min-height:390px}.download-grid{grid-template-columns:1fr 360px;gap:28px}}
+@media(max-width:700px){
+ .wrap{width:calc(100% - 36px)}
+ header{height:64px}
+ .hero{padding:34px 0 18px}
+ .hero h1{font-size:clamp(36px,9vw,48px);letter-spacing:-2.2px}
+ .lead{font-size:11px;line-height:1.65}
+ .visual{min-height:370px;margin:0 -10px -34px;transform:scale(.82);transform-origin:top center}
+ .section{padding:58px 0}
+ .section h2,.faq h2{font-size:31px}
+ .section-head>p{font-size:10px}
+ .service{padding:18px;min-height:0}
+ .art{height:82px}
+ .service h3{font-size:15px}
+ .service p{font-size:9px}
+ .download{padding:48px 0}
+ .download-grid{grid-template-columns:1fr;gap:22px}
+ .download h2{font-size:36px}
+ .download-grid>div:first-child>p{font-size:10px}
+ .download-card{padding:18px}
+ .faq{padding:56px 0}
+ .faq-grid{gap:18px}
+ .closing{padding:27px 0}
+ .footer-main{padding:20px 0 15px}
+}
+@media(max-width:380px){.visual{transform:scale(.75);margin-bottom:-70px}}
+@media(prefers-reduced-motion:reduce){.hero .hero-download-button{transition:none}}
 </style></head><body>
 <a class="skip" href="#main">Перейти к содержимому</a>
 <header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
@@ -38,7 +124,7 @@
 <section class="hero"><div class="wrap hero-grid"><div class="hero-copy"><div class="eyebrow"><i></i> СЕРВИС ПОЕЗДОК LADYGO</div><h1>Ваш маршрут.<br><em>Ваше спокойствие.</em></h1><p class="lead">Поездки с заботой — от повседневных маршрутов до важных поручений. Выберите нужный сервис в одном удобном приложении.</p><div class="actions"><a class="button download-button hero-download-button" id="hero-apk" href="https://github.com/nasral0816-netizen/LadyGo/releases/latest/download/LadyGo.apk"><b class="arrow">↓</b><span>Скачать LadyGo<small id="hero-version">Последняя версия · Android</small></span></a><a class="plain-link" href="#services">Посмотреть сервисы <b>→</b></a></div><div class="meta"><span>✓</span> Официальная версия приложения <i></i> Android</div></div>
 <div class="visual"><div class="ring r1"></div><div class="ring r2"></div><div class="float float-a"><b>✳</b><span>Всё в одном месте<small>Понятный заказ поездки</small></span></div><div class="phone"><div class="notch"></div><div class="phone-status">9:41 <span>● ● ▰</span></div><div class="screen"><div class="app-brand"><b>L</b> LadyGo <span>●</span></div><small class="greeting">Добрый день!</small><h3>Куда направимся?</h3><div class="map"><svg viewBox="0 0 260 150" aria-label="Схематичная карта маршрута"><path d="M-5 25 270 120M10 150 220-10M70-5 180 165M-10 85 270 35" stroke="#e0e9df" stroke-width="9" fill="none"/><path d="M-5 25 270 120M10 150 220-10" stroke="white" stroke-width="3" fill="none"/><path d="M42 110 Q90 65 130 78 T220 31" fill="none" stroke="#28734f" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 7"/><circle cx="42" cy="110" r="7" fill="#28734f" stroke="white" stroke-width="3"/><circle cx="220" cy="31" r="7" fill="#c7a46a" stroke="white" stroke-width="3"/></svg><label>Откуда</label></div><div class="field"><i>●</i> Откуда поедем? <b>⌖</b></div><div class="field"><i class="gold">●</i> Куда направляемся? <b>＋</b></div><h4>Выберите сервис</h4><div class="tiles"><span class="selected">↗<small>Женский</small></span><span>⌂<small>Детский</small></span><span>▱<small>Доставка</small></span></div><div class="app-button">Рассчитать поездку <b>→</b></div></div></div><div class="float float-b"><b>✓</b><span>Удобно и просто<small>Пара касаний — и готово</small></span></div><div class="visual-tag">LADYGO · ПОЕЗДКИ С ЗАБОТОЙ</div></div></div><div class="wrap hero-foot"><span>ПРОСТО. ПОНЯТНО. ПО-ДЕЛУ.</span><span>ЛИСТАЙТЕ НИЖЕ　↓</span></div></section>
 <section class="section wrap" id="services"><div class="section-head"><div><div class="eyebrow"><i></i> ВОЗМОЖНОСТИ</div><h2>Один сервис.<br><em>Три полезных направления.</em></h2></div><p>Выберите то, что нужно именно сейчас. LadyGo объединяет поездки и повседневные задачи в одном приложении.</p></div><div class="cards">
-<article class="service featured"><div class="card-top">01 / ПОЕЗДКИ <b>↗</b></div><div class="art car-art"><svg viewBox="0 0 230 100"><path d="M18 65c4-8 12-12 25-15l23-7 17-22c5-7 13-11 23-11h44c11 0 19 5 26 14l17 21 17 6c8 3 12 9 12 18v8H12v-6c0-3 2-5 6-6Z" fill="currentColor"/><path d="m76 40 15-19c4-5 9-7 16-7h42c7 0 12 3 17 9l13 17Z" fill="#edf4ed"/><circle cx="57" cy="77" r="16" fill="#153c2e"/><circle cx="57" cy="77" r="7" fill="#edf4ed"/><circle cx="177" cy="77" r="16" fill="#153c2e"/><circle cx="177" cy="77" r="7" fill="#edf4ed"/></svg></div><h3>Женское такси</h3><p>Сервис поездок, в котором особое внимание уделяется комфорту и спокойствию пассажира.</p><a href="#download">В приложении <b>↗</b></a></article>
+<article class="service featured"><div class="card-top">01 / ПОЕЗДКИ <b>↗</b></div><div class="art car-art"><svg viewBox="0 0 260 112" role="img" aria-label="Современный легковой седан LadyGo"><defs><linearGradient id="sedanPaint" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4b9b70"/><stop offset="1" stop-color="#176344"/></linearGradient></defs><ellipse cx="130" cy="94" rx="105" ry="8" fill="#123b2b" opacity=".12"/><path d="M20 73c2-9 9-15 20-18l30-8 23-25c7-8 17-12 29-12h43c12 0 22 5 30 14l20 24 20 7c9 3 14 9 15 18l1 9H17l3-9Z" fill="url(#sedanPaint)"/><path d="m82 45 18-20c5-6 12-9 21-9h42c9 0 16 4 22 11l15 18-118 0Z" fill="#eaf3eb"/><path d="M127 17v29M184 25l12 20" stroke="#c7d9ca" stroke-width="2" opacity=".8"/><path d="M18 72c7-3 15-4 23-4h18m137 0h44" fill="none" stroke="#d7e8d8" stroke-width="2" opacity=".7"/><path d="M23 75h17m188 0h13" stroke="#f1d59d" stroke-width="4" stroke-linecap="round"/><circle cx="65" cy="82" r="17" fill="#183c2e"/><circle cx="65" cy="82" r="9" fill="#dfe9df"/><circle cx="65" cy="82" r="4" fill="#6d8171"/><circle cx="198" cy="82" r="17" fill="#183c2e"/><circle cx="198" cy="82" r="9" fill="#dfe9df"/><circle cx="198" cy="82" r="4" fill="#6d8171"/></svg></div><h3>Женское такси</h3><p>Сервис поездок, в котором особое внимание уделяется комфорту и спокойствию пассажира.</p><a href="#download">В приложении <b>↗</b></a></article>
 <article class="service"><div class="card-top">02 / ДЛЯ СЕМЬИ <b>⌂</b></div><div class="art"><div class="heart">♡</div></div><h3>Детские поездки</h3><p>Отдельное направление для организации детских поездок. Условия уточняются при заказе.</p><a href="#download">В приложении <b>↗</b></a></article>
 <article class="service"><div class="card-top">03 / ПОРУЧЕНИЯ <b>▱</b></div><div class="art"><div class="parcel">LG</div></div><h3>Доставка</h3><p>Закажите доставку небольших отправлений — удобно, когда не получается передать лично.</p><a href="#download">В приложении <b>↗</b></a></article></div></section>
 <section class="download" id="download"><div class="wrap download-grid"><div><div class="eyebrow light"><i></i> LADYGO ДЛЯ ANDROID</div><h2>Начните с одного<br><em>простого шага.</em></h2><p>Скачайте официальное приложение LadyGo. Установка займёт всего несколько минут.</p><div class="assurance">✓　Файл публикуется из официального репозитория LadyGo</div></div><div class="download-card"><div class="file-head"><b class="file-logo">L</b><span><strong>LadyGo</strong><small>Приложение для Android</small></span><label>OFFICIAL</label></div><div class="version"><small>ПОСЛЕДНЯЯ СТАБИЛЬНАЯ ВЕРСИЯ</small><div class="apk-file-line"><strong id="apk-filename">LadyGo.apk</strong><span class="apk-version" id="version">Проверяем…</span></div><span id="date">Получаем данные релиза</span></div><a class="button download-button" id="apk" href="https://github.com/nasral0816-netizen/LadyGo/releases/latest/download/LadyGo.apk"><b class="arrow">↓</b><span>Скачать APK<small id="size">Официальный файл · Android</small></span></a><p class="status" id="status" aria-live="polite">Проверяем доступность файла…</p><div class="file-foot"><span>APK</span><span>GitHub Release</span><span>Бесплатно</span></div></div></div></section>
