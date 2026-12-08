@@ -17,6 +17,7 @@ on:
       - 'src/**'
       - 'assets/**'
       - 'scripts/**'
+      - '.github/workflows/android-apk.yml'
       - 'babel.config.js'
       - 'metro.config.js'
 
