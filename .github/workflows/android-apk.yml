@@ -65,6 +65,113 @@ jobs:
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
 
+      - name: Configure permanent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name. Configure all four Android signing secrets before publishing APKs."
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ladygo-release.keystore
+          test -s android/app/ladygo-release.keystore
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+
+          def matching_brace(text, opening):
+              depth = 0
+              quote = None
+              escaped = False
+              line_comment = False
+              block_comment = False
+              i = opening
+              while i < len(text):
+                  ch = text[i]
+                  nxt = text[i + 1] if i + 1 < len(text) else ""
+                  if line_comment:
+                      if ch == "\\n":
+                          line_comment = False
+                  elif block_comment:
+                      if ch == "*" and nxt == "/":
+                          block_comment = False
+                          i += 1
+                  elif quote:
+                      if escaped:
+                          escaped = False
+                      elif ch == "\\\\":
+                          escaped = True
+                      elif ch == quote:
+                          quote = None
+                  elif ch == "/" and nxt == "/":
+                      line_comment = True
+                      i += 1
+                  elif ch == "/" and nxt == "*":
+                      block_comment = True
+                      i += 1
+                  elif ch in ("'", '"'):
+                      quote = ch
+                  elif ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return i
+                  i += 1
+              raise SystemExit("Unbalanced Gradle braces while configuring signing")
+
+          sig_start = source.find("signingConfigs {")
+          if sig_start < 0:
+              raise SystemExit("Generated Gradle file has no signingConfigs block")
+          sig_open = source.find("{", sig_start)
+          sig_close = matching_brace(source, sig_open)
+          if "ladygo-release.keystore" not in source:
+              release_config = '''
+                  release {
+                      storeFile file("ladygo-release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              '''
+              source = source[:sig_close] + release_config + source[sig_close:]
+
+          build_start = source.find("buildTypes {")
+          if build_start < 0:
+              raise SystemExit("Generated Gradle file has no buildTypes block")
+          release_start = source.find("release {", build_start)
+          if release_start < 0:
+              raise SystemExit("Generated Gradle file has no release build type")
+          release_open = source.find("{", release_start)
+          release_close = matching_brace(source, release_open)
+          release_block = source[release_start:release_close + 1]
+          if "signingConfig signingConfigs.release" not in release_block:
+              if "signingConfig signingConfigs.debug" in release_block:
+                  release_block = release_block.replace(
+                      "signingConfig signingConfigs.debug",
+                      "signingConfig signingConfigs.release",
+                      1,
+                  )
+              else:
+                  release_block = release_block.replace(
+                      "{",
+                      "{\\n                signingConfig signingConfigs.release",
+                      1,
+                  )
+              source = source[:release_start] + release_block + source[release_close + 1:]
+
+          path.write_text(source)
+          print("Configured persistent release keystore signing")
+          PY
+
       - name: Configure reliable Maven Central mirror for every Gradle repository
         run: |
           python3 - <<'PY'
@@ -100,6 +207,15 @@ jobs:
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature and integrity
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
 
       - name: Rename APK to versioned filename
         id: apk_file
