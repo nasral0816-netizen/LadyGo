@@ -12,6 +12,9 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
+const imagePickerPlugin = config.expo.plugins.find(item => Array.isArray(item) && item[0] === 'expo-image-picker');
+assert.ok(typeof imagePickerPlugin?.[1]?.cameraPermission === 'string', 'Camera permission is enabled for driver and vehicle photos');
+assert.ok(app.includes('ImagePicker.launchCameraAsync'), 'Driver application photos use the native camera picker');
 const phoneFormatterStart = app.indexOf('function formatRussianPhone(value) {');
 const phoneFormatterEnd = app.indexOf('\n}\n\nfunction normalizeRussianPlate', phoneFormatterStart);
 const phoneFormatterSource = phoneFormatterStart >= 0 && phoneFormatterEnd > phoneFormatterStart

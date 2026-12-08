@@ -49,7 +49,7 @@
         "expo-image-picker",
         {
           "photosPermission": "LadyGo использует выбранные фотографии для карточки водителя и автомобиля.",
-          "cameraPermission": false,
+          "cameraPermission": "LadyGo использует камеру для фотографий профиля водителя и автомобиля.",
           "microphonePermission": false
         }
       ],
