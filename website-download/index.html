@@ -150,7 +150,7 @@ header{height:72px}
  const date=document.getElementById('date');
  const size=document.getElementById('size');
  const status=document.getElementById('status');
- const releasePage='https://github.com/nasral0816-netizen/LadyGo/releases/download/v6.9.15/LadyGo.6.9.15.apk';
+ const fallbackApk='https://github.com/nasral0816-netizen/LadyGo/releases/download/v6.9.15/LadyGo.6.9.15.apk';
  buttons.forEach(button=>{button.href=fallbackApk;button.setAttribute('aria-label','Скачать APK LadyGo')});
  async function loadLatestRelease(){
   try{
