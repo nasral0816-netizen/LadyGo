@@ -98,7 +98,7 @@ jobs:
                   ch = text[i]
                   nxt = text[i + 1] if i + 1 < len(text) else ""
                   if line_comment:
-                      if ch == "\\n":
+                      if ch == chr(10):
                           line_comment = False
                   elif block_comment:
                       if ch == "*" and nxt == "/":
@@ -107,7 +107,7 @@ jobs:
                   elif quote:
                       if escaped:
                           escaped = False
-                      elif ch == "\\\\":
+                      elif ch == chr(92):
                           escaped = True
                       elif ch == quote:
                           quote = None
@@ -163,7 +163,7 @@ jobs:
               else:
                   release_block = release_block.replace(
                       "{",
-                      "{\\n                signingConfig signingConfigs.release",
+                      "{\n                signingConfig signingConfigs.release",
                       1,
                   )
               source = source[:release_start] + release_block + source[release_close + 1:]
