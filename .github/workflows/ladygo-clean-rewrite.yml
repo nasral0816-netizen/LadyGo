@@ -9,7 +9,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   android-export:
@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Audit npm dependency tree
         run: |
           npm audit --json > /tmp/ladygo-npm-audit.json || true
@@ -51,17 +51,3 @@ jobs:
         run: npx expo-doctor
       - name: Export Android bundle
         run: npx expo export --platform android
-      - name: Commit deterministic npm lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          test -s package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "package-lock.json is already current"
-          else
-            git commit -m "Add deterministic npm lockfile"
-            git push origin HEAD:main
-          fi
