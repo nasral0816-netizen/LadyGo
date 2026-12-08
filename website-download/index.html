@@ -132,77 +132,80 @@ header{height:72px}
 <section class="closing"><div class="wrap closing-inner"><b class="closing-logo">L</b><div><small>LADYGO</small><h2>Поездки с заботой.</h2><p>Пусть дорога будет проще.</p></div><a class="button closing-button" href="#download">Скачать приложение　↓</a></div></section>
 </main><footer><div class="wrap footer-main"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><p>Сервис поездок и доставки.</p><a href="mailto:ladygosupport@gmail.com">ladygosupport@gmail.com</a></div><div class="wrap footer-bottom"><span>© <span id="year"></span> LadyGo. Все права защищены.</span><span>Официальная страница загрузки</span></div></footer>
 <script>
-(()=> {
+(()=>{
  const menu=document.querySelector('.menu'),nav=document.querySelector('.mobile-nav');
- menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));nav.hidden=!open});
- nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.setAttribute('aria-expanded','false');nav.hidden=true}));
- document.getElementById('year').textContent=new Date().getFullYear();
- const buttons=[document.getElementById('hero-apk'),document.getElementById('apk')];
+ if(menu&&nav){
+  menu.addEventListener('click',()=>{
+   const open=menu.getAttribute('aria-expanded')!=='true';
+   menu.setAttribute('aria-expanded',String(open));nav.hidden=!open;
+  });
+  nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
+   menu.setAttribute('aria-expanded','false');nav.hidden=true;
+  }));
+ }
+ const year=document.getElementById('year');
+ if(year) year.textContent=new Date().getFullYear();
+
+ const button=document.getElementById('apk');
+ const endpoint='https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download';
  const filename=document.getElementById('apk-filename');
  const version=document.getElementById('version');
- const heroVersion=document.getElementById('hero-version');
  const date=document.getElementById('date');
  const size=document.getElementById('size');
  const status=document.getElementById('status');
- // Keep the visitor on LadyGo while the browser handles the APK attachment.
- buttons.forEach(button=>{
-  button.addEventListener('click',()=>{
-   if(button.dataset.loading==='1') return;
-   button.dataset.loading='1';
-   const label=button.querySelector('span');
-   if(label&&label.firstChild) label.firstChild.nodeValue='Загрузка…';
-   button.setAttribute('aria-label','Загрузка APK LadyGo');
-   if(status) status.textContent='Браузер начинает скачивание APK. Вы останетесь на сайте LadyGo.';
-   window.setTimeout(()=>{
-    button.dataset.loading='0';
-    if(label&&label.firstChild) label.firstChild.nodeValue=button.id==='hero-apk'?'Скачать LadyGo':'Скачать APK';
-    button.setAttribute('aria-label','Скачать APK LadyGo');
-   },7000);
-  });
- });
- const downloadEndpoint='https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download';
- const fallbackApk=downloadEndpoint;
- buttons.forEach(button=>{button.href=fallbackApk;button.setAttribute('aria-label','Скачать APK LadyGo')});
- async function loadLatestRelease(){
+
+ function setButtonText(text){
+  if(!button) return;
+  const label=button.querySelector('span');
+  if(label&&label.firstChild) label.firstChild.nodeValue=text;
+ }
+ async function checkFile(){
   try{
-   const response=await fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases?per_page=30',{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
-   if(!response.ok) throw new Error('Не удалось получить данные релизов');
-   const releases=await response.json();
-   if(!Array.isArray(releases)) throw new Error('Некорректный ответ GitHub');
-   const candidates=releases
-    .filter(release=>!release.draft&&!release.prerelease)
-    .map(release=>({release,tag:String(release.tag_name||'').replace(/^v/i,'')}))
-    .filter(item=>/^\d+\.\d+\.\d+$/.test(item.tag))
-    .sort((a,b)=>{
-     const av=a.tag.split('.').map(Number),bv=b.tag.split('.').map(Number);
-     for(let i=0;i<3;i++){if(av[i]!==bv[i]) return bv[i]-av[i]}
-     return 0;
-    });
-   let selected=null,asset=null,expected='';
-   for(const item of candidates){
-    const candidateName='LadyGo.'+item.tag+'.apk';
-    const found=(item.release.assets||[]).find(asset=>asset.name===candidateName&&asset.state==='uploaded'&&asset.browser_download_url);
-    if(found){selected=item;asset=found;expected=candidateName;break}
-   }
-   if(!selected||!asset) throw new Error('В стабильных релизах нет загруженного APK');
-   const release=selected.release,tag=selected.tag;
-   buttons.forEach(button=>{button.href=downloadEndpoint;button.removeAttribute('download');button.setAttribute('aria-label','Скачать '+expected)});
-   filename.textContent=expected;
-   version.textContent='v'+tag;
-   heroVersion.textContent='Версия v'+tag+' · Android';
-   date.textContent=release.published_at?new Date(release.published_at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Последний стабильный релиз';
-   size.textContent=asset.size?'APK · '+(asset.size/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ':'Официальный APK · Android';
-   status.textContent='Последняя стабильная версия · прямая загрузка из официального релиза';
+   const response=await fetch(endpoint,{method:'HEAD',cache:'no-store'});
+   if(!response.ok) throw new Error('Сервер вернул '+response.status);
+   const tag=(response.headers.get('X-LadyGo-Version')||'').replace(/^v/i,'');
+   const bytes=Number(response.headers.get('Content-Length')||0);
+   if(filename) filename.textContent=/^\d+\.\d+\.\d+$/.test(tag)?'LadyGo.'+tag+'.apk':'LadyGo.apk';
+   if(version) version.textContent=tag?'v'+tag:'доступно';
+   if(date) date.textContent='Файл доступен для скачивания';
+   if(size) size.textContent=bytes?'APK · '+(bytes/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ':'Официальный файл · Android';
+   if(status) status.textContent='Сервер загрузки отвечает. Можно скачивать.';
   }catch(error){
-   filename.textContent='APK последнего релиза';
-   version.textContent='версия уточняется';
-   heroVersion.textContent='Последний релиз · Android';
-   date.textContent='Не удалось проверить номер версии';
-   size.textContent='Прямая загрузка APK · Android';
-   status.textContent='Автопроверка версии недоступна. Кнопка скачивает последний подтверждённый APK.';
+   if(filename) filename.textContent='LadyGo.apk';
+   if(version) version.textContent='проверка недоступна';
+   if(date) date.textContent='Проверить файл сейчас не удалось';
+   if(size) size.textContent='Официальный APK · Android';
+   if(status) status.textContent='Не удалось проверить соединение. При нажатии попробуем открыть загрузку ещё раз.';
   }
  }
- loadLatestRelease();
+ if(button){
+  button.href=endpoint;
+  button.addEventListener('click',async event=>{
+   event.preventDefault();
+   if(button.dataset.loading==='1') return;
+   button.dataset.loading='1';
+   button.setAttribute('aria-disabled','true');
+   setButtonText('Подготавливаем…');
+   if(status) status.textContent='Проверяем соединение и готовим APK к скачиванию…';
+   try{
+    const response=await fetch(endpoint,{method:'HEAD',cache:'no-store'});
+    if(!response.ok) throw new Error('Сервер загрузки недоступен');
+    setButtonText('Загрузка…');
+    if(status) status.textContent='Файл готов. Передаём его браузеру — проверьте уведомления о загрузке.';
+    window.location.href=endpoint;
+   }catch(error){
+    setButtonText('Пробуем загрузить…');
+    if(status) status.textContent='Не удалось проверить соединение. Открываем прямую загрузку APK…';
+    window.location.href=endpoint;
+   }
+   window.setTimeout(()=>{
+    button.dataset.loading='0';
+    button.removeAttribute('aria-disabled');
+    setButtonText('Скачать APK');
+   },12000);
+  });
+ }
+ checkFile();
 })();
 </script>
 </body></html>
