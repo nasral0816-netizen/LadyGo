@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
       sound: "default",
       priority: "high",
       channelId: "driver-orders",
-      ttl: 25,
+      ttl: 30,
       data: { orderId: offer.order_id, offerId: offer.id },
     }));
     const delivery = await sendExpoPush(messages);
