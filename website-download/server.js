@@ -5,10 +5,10 @@ const { pipeline } = require("node:stream");
 
 const PORT = Number(process.env.PORT || 10000);
 const REPO = "nasral0816-netizen/LadyGo";
-const RELEASES_URL = "https://api.github.com/repos/" + REPO + "/releases?per_page=50";
+const RELEASE_LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
 const SITE_DIR = __dirname;
 const ALLOWED_ORIGIN = "https://ladygo-download.onrender.com";
-const RELEASE_CACHE_MS = 60 * 1000;
+const RELEASE_CACHE_MS = 5 * 60 * 1000;
 let releaseCache = null;
 let releaseCacheAt = 0;
 let releaseLookup = null;
@@ -34,65 +34,42 @@ function cors(origin) {
   };
 }
 
-function versionParts(value) {
-  const match = String(value || "").replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)$/);
-  return match ? match.slice(1).map(Number) : null;
-}
-
-function compareVersions(a, b) {
-  const av = versionParts(a) || [0, 0, 0];
-  const bv = versionParts(b) || [0, 0, 0];
-  for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return bv[i] - av[i];
-  return 0;
-}
-
 async function latestApk() {
   if (releaseCache && Date.now() - releaseCacheAt < RELEASE_CACHE_MS) return releaseCache;
   if (releaseLookup) return releaseLookup;
 
   releaseLookup = (async () => {
     try {
-      const response = await fetch(RELEASES_URL, {
-        headers: { "Accept": "application/vnd.github+json", "User-Agent": "LadyGo-Download-Gateway" },
-        signal: AbortSignal.timeout(15000)
+      // Avoid GitHub's rate-limited REST API: resolve the public "latest release" page instead.
+      const response = await fetch(RELEASE_LATEST_URL, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; LadyGo-Download/1.0)", "Accept": "text/html" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(20000)
       });
-      if (!response.ok) throw new Error("GitHub releases returned " + response.status);
-      const releases = await response.json();
-      if (!Array.isArray(releases)) throw new Error("Invalid releases response");
-
-      const candidates = releases
-        .filter(r => !r.draft && !r.prerelease && versionParts(r.tag_name))
-        .sort((a, b) => compareVersions(a.tag_name, b.tag_name));
-
-      for (const release of candidates) {
-        const version = String(release.tag_name).replace(/^v/i, "");
-        const assets = (release.assets || []).filter(a => a.state === "uploaded" && typeof a.browser_download_url === "string");
-        const asset = assets.find(a => a.name === "LadyGo." + version + ".apk")
-          || assets.find(a => a.name === "LadyGo.apk")
-          || assets.find(a => a.name === "app-release.apk")
-          || assets.find(a => a.name.toLowerCase().endsWith(".apk"));
-        if (asset) {
-          releaseCache = { asset, version };
-          releaseCacheAt = Date.now();
-          return releaseCache;
-        }
+      if (!response.ok) throw new Error("GitHub latest release page returned " + response.status);
+      const html = await response.text();
+      const finalUrl = response.url || RELEASE_LATEST_URL;
+      const tagMatch = finalUrl.match(/\/releases\/tag\/([^/?#]+)/) || html.match(/\/releases\/tag\/([^"?#]+)/);
+      if (!tagMatch) throw new Error("Could not resolve latest release tag");
+      const tag = decodeURIComponent(tagMatch[1]);
+      const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const assetMatches = [...html.matchAll(new RegExp('href="([^"]*\\/releases\\/download\\/' + escapedTag + '\\/[^"]+\\.apk(?:\\?[^"]*)?)"', "gi"))];
+      let downloadUrl = assetMatches.map(m => m[1].replace(/&amp;/g, "&")).find(u => /LadyGo(?:\\.[^/]+)?\\.apk(?:\\?|$)/i.test(u))
+        || assetMatches.map(m => m[1].replace(/&amp;/g, "&"))[0];
+      if (!downloadUrl) {
+        const version = tag.replace(/^v/i, "");
+        const knownNames = ["LadyGo." + version + ".apk", "LadyGo.apk", "app-release.apk"];
+        downloadUrl = "https://github.com/" + REPO + "/releases/download/" + encodeURIComponent(tag) + "/" + encodeURIComponent(knownNames[0]);
+        // Try exact standard asset name first; the release HTML remains the source of truth when it exposes an asset link.
       }
-
-      // Some automated releases publish a permanent "latest" tag instead of a versioned tag.
-      const alias = releases.find(r => r.tag_name === "latest" && !r.draft && !r.prerelease);
-      const aliasAsset = alias && (alias.assets || []).find(a =>
-        a.state === "uploaded" && (a.name === "LadyGo.apk" || a.name.toLowerCase().endsWith(".apk"))
-      );
-      if (aliasAsset) {
-        const target = String(alias.target_commitish || "");
-        releaseCache = { asset: aliasAsset, version: "latest" };
-        releaseCacheAt = Date.now();
-        return releaseCache;
-      }
-      throw new Error("No uploaded APK asset found in stable releases");
+      if (!/^https:\/\/github\.com\//.test(downloadUrl)) downloadUrl = "https://github.com" + downloadUrl;
+      const filename = decodeURIComponent(new URL(downloadUrl).pathname.split("/").pop());
+      releaseCache = { asset: { name: filename, browser_download_url: downloadUrl, size: null }, version: tag.replace(/^v/i, "") };
+      releaseCacheAt = Date.now();
+      return releaseCache;
     } catch (error) {
       if (releaseCache) {
-        console.error("Release lookup failed; using cached APK metadata:", error.message);
+        console.error("Latest release lookup failed; using cached APK:", error.message);
         return releaseCache;
       }
       throw error;
@@ -134,23 +111,26 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const { asset, version } = await latestApk();
-      const filename = asset.name;
-      const upstreamHeaders = { "User-Agent": "LadyGo-Download-Gateway" };
-      const range = req.headers.range;
-      if (range) upstreamHeaders.Range = range;
-      const file = await fetch(asset.browser_download_url, {
+      const upstreamHeaders = { "User-Agent": "Mozilla/5.0 (compatible; LadyGo-Download/1.0)" };
+      if (req.headers.range) upstreamHeaders.Range = req.headers.range;
+      let file = await fetch(asset.browser_download_url, {
         headers: upstreamHeaders,
         redirect: "follow",
-        signal: AbortSignal.timeout(180000)
+        signal: AbortSignal.timeout(240000)
       });
+      // If the release page did not expose a usable asset URL, try the stable unversioned asset alias.
+      if (file.status === 404 && asset.name.startsWith("LadyGo.")) {
+        const fallback = "https://github.com/" + REPO + "/releases/download/latest/LadyGo.apk";
+        file = await fetch(fallback, { headers: upstreamHeaders, redirect: "follow", signal: AbortSignal.timeout(240000) });
+      }
       if (!file.ok && file.status !== 206) throw new Error("APK upstream returned " + file.status);
 
       const outHeaders = {
         ...headers,
         "Content-Type": "application/vnd.android.package-archive",
-        "Content-Disposition": 'attachment; filename="' + filename + '"',
+        "Content-Disposition": 'attachment; filename="' + asset.name + '"',
         "Accept-Ranges": "bytes",
-        "X-LadyGo-Version": version === "latest" ? "latest" : "v" + version,
+        "X-LadyGo-Version": "v" + version,
         "Cache-Control": "public, max-age=300"
       };
       const actualLength = file.headers.get("content-length");
