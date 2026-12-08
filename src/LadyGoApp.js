@@ -545,23 +545,8 @@ export default function LadyGoApp() {
     }
   }, [activeOrder?.driver_id, activeOrder?.status]);
 
-  useEffect(() => {
-    if (!activeOrder?.id || activeOrder.status !== 'new' || !supabase) return;
-    let running = false;
-    const dispatch = async () => {
-      if (running) return;
-      running = true;
-      try {
-        await supabase.rpc('ladygo_dispatch_next_driver', { p_order_id: activeOrder.id });
-        await loadOrders();
-      } catch (_) {
-        // Server owns matching; next poll retries safely.
-      } finally { running = false; }
-    };
-    dispatch();
-    const timer = setInterval(dispatch, 12000);
-    return () => clearInterval(timer);
-  }, [activeOrder?.id, activeOrder?.status, loadOrders]);
+  // Driver matching is server-owned: order/offer triggers and the expiry cron
+  // advance dispatch. The mobile client must not call the service-only RPC.
 
   useEffect(() => {
     if (!activeOrder?.driver_id || !['accepted','arrived','in_progress'].includes(activeOrder.status) || !supabase) return;

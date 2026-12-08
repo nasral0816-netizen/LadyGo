@@ -28,10 +28,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -216,6 +216,39 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           test -x "$BUILD_TOOLS/apksigner"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+
+      - name: Install and launch APK in Android emulator
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          "$SDKMANAGER" --install "system-images;android-36;google_apis;x86_64"
+          echo no | "$AVDMANAGER" create avd --force --name ladygo-ci --package "system-images;android-36;google_apis;x86_64" --device "pixel_2"
+          nohup "$EMULATOR" -avd ladygo-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > /tmp/ladygo-emulator.log 2>&1 &
+          timeout 300 "$ADB" wait-for-device
+          for i in $(seq 1 120); do
+            BOOTED="$("$ADB" shell getprop sys.boot_completed | tr -d '\r')"
+            [ "$BOOTED" = "1" ] && break
+            sleep 2
+          done
+          test "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          "$ADB" logcat -c
+          "$ADB" install "$APK"
+          "$ADB" shell monkey -p com.ladygo.app 1
+          sleep 20
+          PID="$("$ADB" shell pidof com.ladygo.app | tr -d '\r')"
+          if [ -z "$PID" ]; then
+            "$ADB" logcat -d -t 2000 > /tmp/ladygo-app-logcat.txt
+            tail -n 100 /tmp/ladygo-app-logcat.txt
+            exit 1
+          fi
+          "$ADB" logcat -d --pid="$PID" > /tmp/ladygo-app-logcat.txt
+          if grep -E "FATAL EXCEPTION|Fatal signal" /tmp/ladygo-app-logcat.txt; then
+            exit 1
+          fi
+          echo "APK installed and launch smoke test passed on Android 36 emulator"
 
       - name: Rename APK to versioned filename
         id: apk_file
