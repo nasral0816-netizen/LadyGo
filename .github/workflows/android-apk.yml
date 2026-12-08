@@ -250,16 +250,45 @@ jobs:
           test -x "$BUILD_TOOLS/apksigner"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
 
+      - name: Rename APK to versioned filename
+        id: apk_file
+        run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
+          test -f "$APK"
+          mv "$APK" "$OUTPUT"
+          echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
+          path: android/app/build/outputs/apk/release/LadyGo.*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enable KVM for Android emulator when available
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM hardware acceleration is available"
+          else
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+            echo "::warning::KVM is unavailable; Android emulator will use software acceleration"
+          fi
+
       - name: Install and launch APK in Android emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 1200
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
@@ -280,7 +309,7 @@ jobs:
             if grep -E "FATAL EXCEPTION|Fatal signal" /tmp/ladygo-app-logcat.txt; then
               exit 1
             fi
-            echo "APK installed and launch smoke test passed on Android 36 emulator"
+            echo "APK installed and launch smoke test passed on Android API 34 emulator"
 
       - name: Confirm build commit is still current before release
         id: latest_commit_guard
@@ -295,24 +324,6 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Not publishing stale APK from $GITHUB_SHA; main advanced to $CURRENT_SHA"
           fi
-
-      - name: Rename APK to versioned filename
-        id: apk_file
-        run: |
-          VERSION="${{ steps.app_version.outputs.version }}"
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
-          test -f "$APK"
-          mv "$APK" "$OUTPUT"
-          echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
-          path: android/app/build/outputs/apk/release/LadyGo.*.apk
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Publish public GitHub Release
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_guard.outputs.publish == 'true' && steps.latest_commit_guard.outputs.publish == 'true'
