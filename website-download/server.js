@@ -111,6 +111,17 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const { asset, version } = await latestApk();
+      if (req.method === "HEAD") {
+        res.writeHead(200, {
+          ...headers,
+          "Content-Type": "application/vnd.android.package-archive",
+          "Content-Disposition": 'attachment; filename="' + asset.name + '"',
+          "Accept-Ranges": "bytes",
+          "X-LadyGo-Version": "v" + version,
+          "Cache-Control": "no-store"
+        });
+        return res.end();
+      }
       const upstreamHeaders = { "User-Agent": "Mozilla/5.0 (compatible; LadyGo-Download/1.0)" };
       if (req.headers.range) upstreamHeaders.Range = req.headers.range;
       let file = await fetch(asset.browser_download_url, {
