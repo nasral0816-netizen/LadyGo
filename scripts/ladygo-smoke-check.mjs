@@ -12,7 +12,11 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
-const phoneFormatterSource = app.match(/function formatRussianPhone\\(value\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+const phoneFormatterStart = app.indexOf('function formatRussianPhone(value) {');
+const phoneFormatterEnd = app.indexOf('\n}\n\nfunction Field', phoneFormatterStart);
+const phoneFormatterSource = phoneFormatterStart >= 0 && phoneFormatterEnd > phoneFormatterStart
+  ? app.slice(phoneFormatterStart, phoneFormatterEnd + 2)
+  : '';
 assert.ok(phoneFormatterSource, 'Russian phone formatter exists');
 const formatRussianPhone = runInNewContext('(' + phoneFormatterSource + ')');
 assert.equal(formatRussianPhone('7'), '+7', 'Typing 7 preserves the Russian country prefix');
