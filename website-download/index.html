@@ -154,16 +154,28 @@ header{height:72px}
  buttons.forEach(button=>{button.href=releasePage;button.setAttribute('aria-label','Открыть последний релиз LadyGo')});
  async function loadLatestRelease(){
   try{
-   const response=await fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest',{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
-   if(!response.ok) throw new Error('Не удалось получить данные релиза');
-   const release=await response.json();
-   if(release.draft||release.prerelease) throw new Error('Последний релиз не является стабильным');
-   const tag=String(release.tag_name||'').replace(/^v/i,'');
-   if(!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) throw new Error('Некорректный номер версии');
-   const expected='LadyGo.'+tag+'.apk';
-   const asset=(release.assets||[]).find(item=>item.name===expected&&item.state==='uploaded'&&item.browser_download_url);
-   if(!asset) throw new Error('В релизе пока нет '+expected);
-   buttons.forEach(button=>{button.href=asset.browser_download_url;button.setAttribute('download',expected);button.removeAttribute('aria-label')});
+   const response=await fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases?per_page=30',{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
+   if(!response.ok) throw new Error('Не удалось получить данные релизов');
+   const releases=await response.json();
+   if(!Array.isArray(releases)) throw new Error('Некорректный ответ GitHub');
+   const candidates=releases
+    .filter(release=>!release.draft&&!release.prerelease)
+    .map(release=>({release,tag:String(release.tag_name||'').replace(/^v/i,'')}))
+    .filter(item=>/^\\d+\\.\\d+\\.\\d+$/.test(item.tag))
+    .sort((a,b)=>{
+     const av=a.tag.split('.').map(Number),bv=b.tag.split('.').map(Number);
+     for(let i=0;i<3;i++){if(av[i]!==bv[i]) return bv[i]-av[i]}
+     return 0;
+    });
+   let selected=null,asset=null,expected='';
+   for(const item of candidates){
+    const candidateName='LadyGo.'+item.tag+'.apk';
+    const found=(item.release.assets||[]).find(asset=>asset.name===candidateName&&asset.state==='uploaded'&&asset.browser_download_url);
+    if(found){selected=item;asset=found;expected=candidateName;break}
+   }
+   if(!selected||!asset) throw new Error('В стабильных релизах нет загруженного APK');
+   const release=selected.release,tag=selected.tag;
+   buttons.forEach(button=>{button.href=asset.browser_download_url;button.setAttribute('download',expected);button.setAttribute('aria-label','Скачать '+expected)});
    filename.textContent=expected;
    version.textContent='v'+tag;
    heroVersion.textContent='Версия v'+tag+' · Android';
