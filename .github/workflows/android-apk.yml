@@ -209,7 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin main --depth=1
-          CURRENT_VERSION="$(git show origin/main:app.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).expo.version));")"
+          CURRENT_VERSION="$(git show FETCH_HEAD:app.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).expo.version));")"
           BUILD_VERSION="${{ steps.app_version.outputs.version }}"
           if [ "$CURRENT_VERSION" = "$BUILD_VERSION" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
