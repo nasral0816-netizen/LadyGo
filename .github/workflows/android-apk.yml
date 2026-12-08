@@ -9,11 +9,23 @@ on:
     branches:
       - main
     paths:
-      - '**'
-      - '!README.md'
+      - 'App.js'
+      - 'index.js'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'assets/**'
+      - 'scripts/**'
+      - 'babel.config.js'
+      - 'metro.config.js'
 
 permissions:
   contents: write
+
+concurrency:
+  group: ladygo-android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -211,11 +223,12 @@ jobs:
           git fetch origin main --depth=1
           CURRENT_VERSION="$(git show FETCH_HEAD:app.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).expo.version));")"
           BUILD_VERSION="${{ steps.app_version.outputs.version }}"
-          if [ "$CURRENT_VERSION" = "$BUILD_VERSION" ]; then
+          CURRENT_SHA="$(git rev-parse FETCH_HEAD)"
+          if [ "$CURRENT_VERSION" = "$BUILD_VERSION" ] && [ "$CURRENT_SHA" = "$GITHUB_SHA" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           else
             echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping release for superseded version $BUILD_VERSION; main is $CURRENT_VERSION"
+            echo "Skipping superseded build $GITHUB_SHA ($BUILD_VERSION); main is $CURRENT_SHA ($CURRENT_VERSION)"
           fi
 
 
@@ -270,6 +283,20 @@ jobs:
           fi
           echo "APK installed and launch smoke test passed on Android 36 emulator"
 
+      - name: Confirm build commit is still current before release
+        id: latest_commit_guard
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1
+          CURRENT_SHA="$(git rev-parse FETCH_HEAD)"
+          if [ "$CURRENT_SHA" = "$GITHUB_SHA" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Not publishing stale APK from $GITHUB_SHA; main advanced to $CURRENT_SHA"
+          fi
+
       - name: Rename APK to versioned filename
         id: apk_file
         run: |
@@ -289,7 +316,7 @@ jobs:
           retention-days: 14
 
       - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_guard.outputs.publish == 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_guard.outputs.publish == 'true' && steps.latest_commit_guard.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
