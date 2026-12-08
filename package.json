@@ -1,6 +1,6 @@
 {
   "name": "ladygo",
-  "version": "6.9.17",
+  "version": "6.9.18",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
@@ -11,6 +12,14 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
+const phoneFormatterSource = app.match(/function formatRussianPhone\\(value\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+assert.ok(phoneFormatterSource, 'Russian phone formatter exists');
+const formatRussianPhone = runInNewContext('(' + phoneFormatterSource + ')');
+assert.equal(formatRussianPhone('7'), '+7', 'Typing 7 preserves the Russian country prefix');
+assert.equal(formatRussianPhone('8'), '+7', 'Typing 8 converts the domestic prefix to +7');
+assert.equal(formatRussianPhone('79991112233'), '+7-(999)-111-22-33', 'Full Russian mobile number is formatted correctly');
+assert.equal(formatRussianPhone('9991112233'), '+7-(999)-111-22-33', 'Ten-digit local number receives the +7 prefix');
+
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');

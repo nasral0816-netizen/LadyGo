@@ -275,7 +275,9 @@ function formatRussianPhone(value) {
   const raw = String(value || '');
   if (raw.includes('@')) return raw;
   let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
+  // Keep the country prefix when the user types only 7/8; don't erase the first keystroke.
+  if (digits === '7' || digits === '8') return '+7';
+  if ((digits.startsWith('7') || digits.startsWith('8')) && digits.length > 1) digits = digits.slice(1);
   digits = digits.slice(0, 10);
   if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
   let result = '+7-(' + digits.slice(0, 3);

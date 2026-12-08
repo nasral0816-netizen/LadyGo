@@ -220,6 +220,7 @@ jobs:
       - name: Install and launch APK in Android emulator
         run: |
           set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
           ADB="$ANDROID_HOME/platform-tools/adb"
