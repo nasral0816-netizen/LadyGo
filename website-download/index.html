@@ -161,7 +161,7 @@ header{height:72px}
    const candidates=releases
     .filter(release=>!release.draft&&!release.prerelease)
     .map(release=>({release,tag:String(release.tag_name||'').replace(/^v/i,'')}))
-    .filter(item=>/^\\d+\\.\\d+\\.\\d+$/.test(item.tag))
+    .filter(item=>/^\d+\.\d+\.\d+$/.test(item.tag))
     .sort((a,b)=>{
      const av=a.tag.split('.').map(Number),bv=b.tag.split('.').map(Number);
      for(let i=0;i<3;i++){if(av[i]!==bv[i]) return bv[i]-av[i]}
