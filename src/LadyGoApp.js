@@ -162,7 +162,8 @@ const translateError = error => {
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
   if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
-  return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
+  // Preserve unknown server errors instead of falsely reporting every failure as a network problem.
+  return raw.length > 220 ? raw.slice(0, 217) + '…' : raw;
 };
 
 async function findAddresses(q, userPosition = null) {
@@ -336,6 +337,8 @@ export default function LadyGoApp() {
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const [orders, setOrders] = useState([]);
   const [presentationOrders, setPresentationOrders] = useState([]);
   const [demoOrders, setDemoOrders] = useState([]);
@@ -1640,19 +1643,30 @@ export default function LadyGoApp() {
   useEffect(() => {
     let alive = true;
     const getQuote = async () => {
-      if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
+      if (!pickup || !destination || !routeInfo || !supabase) {
+        setQuote(null);
+        setQuoteError('');
+        return;
+      }
       setQuote(null);
+      setQuoteError('');
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
-        if (alive && data?.price_token) setQuote(data); else if (alive) setQuote(null);
-      } catch (_) { if (alive) setQuote(null); }
+        if (!data?.price_token) throw new Error(data?.error || 'Сервер не вернул подтверждённую стоимость.');
+        if (alive) setQuote(data);
+      } catch (error) {
+        if (alive) {
+          setQuote(null);
+          setQuoteError(translateError(error));
+        }
+      }
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, routeInfo, tariff]);
+  }, [pickup, destination, routeInfo, tariff, quoteRetry]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
@@ -1789,11 +1803,20 @@ export default function LadyGoApp() {
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
+        <TouchableOpacity
+          style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy || (quoteExpanded && !quoteReady && !quoteError)) && st.disabled]}
+          onPress={() => {
+            if (quoteError) { setQuoteRetry(value => value + 1); return; }
+            if (quoteExpanded) createOrder();
+            else setQuoteExpanded(true);
+          }}
+          disabled={!pickup || !destination || !routeInfo || busy || (quoteExpanded && !quoteReady && !quoteError)}
+        >
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteError ? 'Повторить расчёт' : quoteExpanded ? (quoteReady ? 'Заказать поездку' : 'Рассчитываем стоимость…') : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
+        {quoteError ? <Text style={{ color: '#A34B32', fontSize: 12, lineHeight: 18, marginTop: 8 }}>{quoteError}</Text> : null}
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : quoteError ? '—' : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
