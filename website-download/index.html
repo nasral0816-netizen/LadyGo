@@ -150,6 +150,22 @@ header{height:72px}
  const date=document.getElementById('date');
  const size=document.getElementById('size');
  const status=document.getElementById('status');
+ // Keep the visitor on LadyGo while the browser handles the APK attachment.
+ buttons.forEach(button=>{
+  button.addEventListener('click',()=>{
+   if(button.dataset.loading==='1') return;
+   button.dataset.loading='1';
+   const label=button.querySelector('span');
+   if(label&&label.firstChild) label.firstChild.nodeValue='Загрузка…';
+   button.setAttribute('aria-label','Загрузка APK LadyGo');
+   if(status) status.textContent='Браузер начинает скачивание APK. Вы останетесь на сайте LadyGo.';
+   window.setTimeout(()=>{
+    button.dataset.loading='0';
+    if(label&&label.firstChild) label.firstChild.nodeValue=button.id==='hero-apk'?'Скачать LadyGo':'Скачать APK';
+    button.setAttribute('aria-label','Скачать APK LadyGo');
+   },7000);
+  });
+ });
  const downloadEndpoint='https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download';
  const fallbackApk=downloadEndpoint;
  buttons.forEach(button=>{button.href=fallbackApk;button.setAttribute('aria-label','Скачать APK LadyGo')});
