@@ -34,6 +34,7 @@ const normalizeRussianPlate = runInNewContext('(' + plateFormatterSource + ')');
 assert.equal(normalizeRussianPlate('А123ВС 26'), 'A123BC26', 'Cyrillic lookalike plate letters are converted to Latin');
 assert.equal(normalizeRussianPlate('a123bc12'), 'A123BC12', 'Vehicle plate is normalized to the requested Latin format');
 assert.equal(normalizeRussianPlate('A123BC1234'), 'A123BC123', 'Vehicle plate input is capped at nine characters');
+assert.ok(app.includes('vehicle_plate: normalizeRussianPlate(data?.vehicle_plate || \'\')'), 'Existing driver plate data is normalized when loaded');
 
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');

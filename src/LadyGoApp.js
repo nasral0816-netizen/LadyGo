@@ -1130,7 +1130,7 @@ export default function LadyGoApp() {
     (async () => {
       const { data } = await supabase.from('driver_profiles').select('display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year,vehicle_photo_url').eq('driver_id', session.user.id).maybeSingle();
       if (!alive) return;
-      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: data?.vehicle_plate || '', vehicle_year: data?.vehicle_year ? String(data.vehicle_year) : '' });
+      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: normalizeRussianPlate(data?.vehicle_plate || ''), vehicle_year: data?.vehicle_year ? String(data.vehicle_year) : '' });
       setVehiclePhotoPath(data?.vehicle_photo_url || '');
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
