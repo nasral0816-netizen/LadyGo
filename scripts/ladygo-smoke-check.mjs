@@ -13,7 +13,7 @@ assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the th
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
 const phoneFormatterStart = app.indexOf('function formatRussianPhone(value) {');
-const phoneFormatterEnd = app.indexOf('\n}\n\nfunction Field', phoneFormatterStart);
+const phoneFormatterEnd = app.indexOf('\n}\n\nfunction normalizeRussianPlate', phoneFormatterStart);
 const phoneFormatterSource = phoneFormatterStart >= 0 && phoneFormatterEnd > phoneFormatterStart
   ? app.slice(phoneFormatterStart, phoneFormatterEnd + 2)
   : '';
@@ -23,6 +23,17 @@ assert.equal(formatRussianPhone('7'), '+7', 'Typing 7 preserves the Russian coun
 assert.equal(formatRussianPhone('8'), '+7', 'Typing 8 converts the domestic prefix to +7');
 assert.equal(formatRussianPhone('79991112233'), '+7-(999)-111-22-33', 'Full Russian mobile number is formatted correctly');
 assert.equal(formatRussianPhone('9991112233'), '+7-(999)-111-22-33', 'Ten-digit local number receives the +7 prefix');
+
+const plateFormatterStart = app.indexOf('function normalizeRussianPlate(value) {');
+const plateFormatterEnd = app.indexOf('\n}\n\nfunction Field', plateFormatterStart);
+const plateFormatterSource = plateFormatterStart >= 0 && plateFormatterEnd > plateFormatterStart
+  ? app.slice(plateFormatterStart, plateFormatterEnd + 2)
+  : '';
+assert.ok(plateFormatterSource, 'Russian vehicle plate normalizer exists');
+const normalizeRussianPlate = runInNewContext('(' + plateFormatterSource + ')');
+assert.equal(normalizeRussianPlate('А123ВС 26'), 'A123BC26', 'Cyrillic lookalike plate letters are converted to Latin');
+assert.equal(normalizeRussianPlate('a123bc12'), 'A123BC12', 'Vehicle plate is normalized to the requested Latin format');
+assert.equal(normalizeRussianPlate('A123BC1234'), 'A123BC123', 'Vehicle plate input is capped at nine characters');
 
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
@@ -47,7 +58,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, server-owned dispatch, 30-second offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, server-owned dispatch, 30-second offer timer/duplicate guard, Russian plate normalization, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
