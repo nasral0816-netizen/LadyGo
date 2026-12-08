@@ -18,7 +18,7 @@ assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pic
 assert.ok(app.includes('Location.reverseGeocodeAsync(point)'), 'Pickup GPS coordinates are reverse-geocoded natively');
 assert.ok(app.includes('photon.komoot.io/reverse') && app.includes('nominatim.openstreetmap.org/reverse'), 'Pickup address has two independent network geocoding fallbacks');
 assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
-assert.ok(app.includes("setOfferSecondsLeft(15)") || app.includes("useState(15)"), 'Driver offer timer defaults to 15 seconds');
+assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer defaults to 30 seconds');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
@@ -30,7 +30,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, 30-second offer timer/duplicate guard, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
