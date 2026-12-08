@@ -5,6 +5,9 @@ import { runInNewContext } from 'node:vm';
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
+assert.ok(workflow.includes('runs-on: ubuntu-24.04'), 'APK workflow uses the stable Ubuntu 24.04 runner');
+assert.ok(workflow.includes('api-level: 35'), 'APK emulator smoke test uses Android API 35');
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
