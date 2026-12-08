@@ -121,7 +121,7 @@ header{height:72px}
 <a class="skip" href="#main">Перейти к содержимому</a>
 <header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
 <main id="main">
-<section class="download" id="download"><div class="wrap download-grid"><div><div class="eyebrow light"><i></i> LADYGO ДЛЯ ANDROID</div><h2>Начните с 1<br><em>простого шага.</em></h2><p>Скачайте официальное приложение LadyGo. Установка займёт всего несколько минут.</p><div class="assurance">✓　Файл публикуется из официального репозитория LadyGo</div></div><div class="download-card"><div class="file-head"><b class="file-logo">L</b><span><strong>LadyGo</strong><small>Приложение для Android</small></span><label>OFFICIAL</label></div><div class="version"><small>ПОСЛЕДНЯЯ СТАБИЛЬНАЯ ВЕРСИЯ</small><div class="apk-file-line"><strong id="apk-filename">LadyGo.apk</strong><span class="apk-version" id="version">Проверяем…</span></div><span id="date">Получаем данные релиза</span></div><a class="button download-button" id="apk" href="https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download"><b class="arrow">↓</b><span>Скачать APK<small id="size">Официальный файл · Android</small></span></a><p class="status" id="status" aria-live="polite">Проверяем доступность файла…</p><div class="file-foot"><span>APK</span><span>Прямая загрузка</span><span>Бесплатно</span></div></div></div></section>
+<section class="download" id="download"><div class="wrap download-grid"><div><div class="eyebrow light"><i></i> LADYGO ДЛЯ ANDROID</div><h2>Начните с 1<br><em>простого шага.</em></h2><p>Скачайте официальное приложение LadyGo. Установка займёт всего несколько минут.</p><div class="assurance">✓　Файл публикуется из официального репозитория LadyGo</div></div><div class="download-card"><div class="file-head"><b class="file-logo">L</b><span><strong>LadyGo</strong><small>Приложение для Android</small></span><label>OFFICIAL</label></div><div class="version"><small>ПОСЛЕДНЯЯ СТАБИЛЬНАЯ ВЕРСИЯ</small><div class="apk-file-line"><strong id="apk-filename">LadyGo.apk</strong><span class="apk-version" id="version">Проверяем…</span></div><span id="date">Получаем данные релиза</span></div><a class="button download-button" id="apk" href="https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download"><b class="arrow">↓</b><span>Скачать APK<small id="size">Официальный файл · Android</small></span></a><p class="status" id="status" aria-live="polite">Проверяем доступность файла…</p><div class="download-progress" id="download-progress" hidden><div class="download-progress-track"><span id="download-progress-fill"></span></div><small id="download-progress-label">Подготовка файла</small></div><div class="file-foot"><span>APK</span><span>Прямая загрузка</span><span>Бесплатно</span></div></div></div></section>
 <section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow"><i></i> БЕЗ СЛОЖНОСТЕЙ</div><h2>Установка —<br><em>три понятных шага.</em></h2></div><p>Скачайте установочный файл с официальной страницы и откройте его на телефоне.</p></div><div class="steps"><article><b>01</b><div class="step-icon">↓</div><h3>Скачайте файл</h3><p>Нажмите кнопку загрузки и дождитесь, пока APK сохранится на телефон.</p></article><article><b>02</b><div class="step-icon gold">APK</div><h3>Откройте APK</h3><p>Найдите файл в уведомлениях браузера или в папке «Загрузки».</p></article><article><b>03</b><div class="step-icon">✓</div><h3>Установите LadyGo</h3><p>Подтвердите установку Android и откройте приложение.</p></article></div><div class="tip"><b>i</b><p>Если Android попросит разрешение на установку из браузера, проверьте, что файл скачан с официальной страницы LadyGo, и разрешите установку для этого источника.</p></div></section>
 <section class="faq"><div class="wrap faq-grid"><div><div class="eyebrow"><i></i> ЕСТЬ ВОПРОСЫ?</div><h2>Коротко<br><em>и по делу.</em></h2><p>Не нашли ответ? Напишите в поддержку — поможем разобраться.</p><a class="plain-link" href="mailto:ladygosupport@gmail.com">Написать в поддержку <b>↗</b></a></div><div class="questions">
 <details><summary>Для каких телефонов подходит LadyGo?<b>＋</b></summary><p>Сейчас на этой странице доступна версия приложения для Android в формате APK.</p></details>
@@ -147,35 +147,52 @@ header{height:72px}
  if(year) year.textContent=new Date().getFullYear();
 
  const button=document.getElementById('apk');
- const endpoint='https://itlzvcklnxznrtaqjttc.supabase.co/functions/v1/ladygo-apk-download';
+ const endpoint='https://ladygo-apk-gateway.onrender.com/api/apk';
  const filename=document.getElementById('apk-filename');
  const version=document.getElementById('version');
  const date=document.getElementById('date');
  const size=document.getElementById('size');
  const status=document.getElementById('status');
+ const progress=document.getElementById('download-progress');
+ const progressFill=document.getElementById('download-progress-fill');
+ const progressLabel=document.getElementById('download-progress-label');
+ const originalButtonText='Скачать APK';
 
  function setButtonText(text){
   if(!button) return;
   const label=button.querySelector('span');
   if(label&&label.firstChild) label.firstChild.nodeValue=text;
  }
+ function showProgress(percent,label){
+  if(progress) progress.hidden=false;
+  if(progressFill) progressFill.style.width=Math.max(0,Math.min(100,percent))+'%';
+  if(progressLabel) progressLabel.textContent=label;
+ }
+ function hideProgress(){
+  if(progress) progress.hidden=true;
+  if(progressFill) progressFill.style.width='0%';
+ }
+ function parseFilename(header){
+  const match=(header||'').match(/filename="?([^";]+)"?/i);
+  return match?match[1]:'LadyGo.apk';
+ }
  async function checkFile(){
   try{
    const response=await fetch(endpoint,{method:'HEAD',cache:'no-store'});
-   if(!response.ok) throw new Error('Сервер вернул '+response.status);
+   if(!response.ok) throw new Error('Сервер ответил '+response.status);
    const tag=(response.headers.get('X-LadyGo-Version')||'').replace(/^v/i,'');
    const bytes=Number(response.headers.get('Content-Length')||0);
    if(filename) filename.textContent=/^\d+\.\d+\.\d+$/.test(tag)?'LadyGo.'+tag+'.apk':'LadyGo.apk';
    if(version) version.textContent=tag?'v'+tag:'доступно';
-   if(date) date.textContent='Файл доступен для скачивания';
-   if(size) size.textContent=bytes?'APK · '+(bytes/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ':'Официальный файл · Android';
-   if(status) status.textContent='Сервер загрузки отвечает. Можно скачивать.';
+   if(date) date.textContent='Файл проверен и готов к скачиванию';
+   if(size) size.textContent=bytes?'APK · '+(bytes/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ':'Официальный APK · Android';
+   if(status) status.textContent='Файл доступен. Нажмите кнопку — покажем ход загрузки.';
   }catch(error){
    if(filename) filename.textContent='LadyGo.apk';
    if(version) version.textContent='проверка недоступна';
-   if(date) date.textContent='Проверить файл сейчас не удалось';
+   if(date) date.textContent='Сервер пока не ответил';
    if(size) size.textContent='Официальный APK · Android';
-   if(status) status.textContent='Не удалось проверить соединение. При нажатии попробуем открыть загрузку ещё раз.';
+   if(status) status.textContent='Не удалось проверить соединение. Можно попробовать скачать ещё раз.';
   }
  }
  if(button){
@@ -186,23 +203,57 @@ header{height:72px}
    button.dataset.loading='1';
    button.setAttribute('aria-disabled','true');
    setButtonText('Подготавливаем…');
-   if(status) status.textContent='Проверяем соединение и готовим APK к скачиванию…';
+   if(status) status.textContent='Подключаемся к серверу LadyGo…';
+   showProgress(2,'Подключение к серверу');
+
    try{
-    const response=await fetch(endpoint,{method:'HEAD',cache:'no-store'});
-    if(!response.ok) throw new Error('Сервер загрузки недоступен');
-    setButtonText('Загрузка…');
-    if(status) status.textContent='Файл готов. Передаём его браузеру — проверьте уведомления о загрузке.';
-    window.location.href=endpoint;
+    const response=await fetch(endpoint,{method:'GET',cache:'no-store'});
+    if(!response.ok) throw new Error('Сервер загрузки ответил '+response.status);
+    const total=Number(response.headers.get('Content-Length')||0);
+    const actualName=parseFilename(response.headers.get('Content-Disposition'));
+    const chunks=[];
+    let received=0;
+    if(!response.body) throw new Error('Браузер не поддерживает потоковую загрузку');
+    const reader=response.body.getReader();
+    let firstChunk=true;
+    while(true){
+     const result=await reader.read();
+     if(result.done) break;
+     if(result.value){
+      chunks.push(result.value);
+      received+=result.value.byteLength;
+      if(firstChunk){
+       firstChunk=false;
+       setButtonText('Получаем файл…');
+       if(status) status.textContent='Соединение установлено. Файл загружается на устройство…';
+      }
+      const percent=total?Math.min(99,received/total*100):0;
+      showProgress(percent,total?(received/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' из '+(total/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ':'Получено '+(received/1024/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ');
+      if(total&&status) status.textContent='Загружаем APK: '+Math.floor(percent)+'%';
+     }
+    }
+    const blob=new Blob(chunks,{type:'application/vnd.android.package-archive'});
+    const objectUrl=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=objectUrl;link.download=actualName;link.style.display='none';
+    document.body.appendChild(link);link.click();link.remove();
+    showProgress(100,'Файл получен');
+    setButtonText('Скачивание началось');
+    if(status) status.textContent='APK передан браузеру. Проверьте уведомления или папку «Загрузки».';
+    window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+    window.setTimeout(()=>{
+     button.dataset.loading='0';button.removeAttribute('aria-disabled');
+     setButtonText(originalButtonText);hideProgress();
+    },3000);
    }catch(error){
-    setButtonText('Пробуем загрузить…');
-    if(status) status.textContent='Не удалось проверить соединение. Открываем прямую загрузку APK…';
+    if(status) status.textContent='Не удалось получить файл через страницу. Открываем прямую загрузку…';
+    setButtonText('Открываем файл…');
     window.location.href=endpoint;
+    window.setTimeout(()=>{
+     button.dataset.loading='0';button.removeAttribute('aria-disabled');
+     setButtonText(originalButtonText);hideProgress();
+    },10000);
    }
-   window.setTimeout(()=>{
-    button.dataset.loading='0';
-    button.removeAttribute('aria-disabled');
-    setButtonText('Скачать APK');
-   },12000);
   });
  }
  checkFile();
