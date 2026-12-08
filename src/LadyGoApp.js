@@ -173,16 +173,32 @@ async function findAddresses(q, userPosition = null) {
     userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
     resultPageSize: 12
   });
+  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
+  const toRad = value => value * Math.PI / 180;
+  const distanceKm = point => {
+    const lat1 = Number(origin.latitude), lon1 = Number(origin.longitude);
+    const lat2 = Number(point.latitude), lon2 = Number(point.longitude);
+    if (![lat1, lon1, lat2, lon2].every(Number.isFinite)) return Number.POSITIVE_INFINITY;
+    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
   return (results || []).filter(item => item.point &&
     Number.isFinite(Number(item.point.latitude)) &&
     Number.isFinite(Number(item.point.longitude))
-  ).map((item, index) => ({
-    id: String(item.name || clean) + ':' + index + ':' + item.point.latitude + ':' + item.point.longitude,
+  ).map(item => ({
     label: item.formattedAddress || item.name || clean,
     detail: item.description || 'Яндекс Карты',
     latitude: Number(item.point.latitude),
-    longitude: Number(item.point.longitude)
-  }));
+    longitude: Number(item.point.longitude),
+    distanceKm: distanceKm(item.point)
+  })).sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, 12)
+    .map((item, index) => ({
+      ...item,
+      id: String(item.label || clean) + ':' + index + ':' + item.latitude + ':' + item.longitude
+    }));
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
@@ -718,12 +734,10 @@ export default function LadyGoApp() {
           projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
         });
         if (!alive || !tokenResult?.data) return;
-        const { error } = await supabase.from('driver_push_tokens').upsert({
-          driver_id: session.user.id,
-          expo_push_token: tokenResult.data,
-          device_platform: Platform.OS === 'ios' ? 'ios' : 'android',
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'driver_id,expo_push_token' });
+        const { error } = await supabase.rpc('ladygo_register_push_token', {
+          p_expo_push_token: tokenResult.data,
+          p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+        });
         if (error) console.warn('LadyGo push token registration failed:', error.message);
       } catch (error) {
         console.warn('LadyGo push registration unavailable:', error?.message);
@@ -738,6 +752,38 @@ export default function LadyGoApp() {
       responseSubscription?.remove?.();
     };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !['passenger', 'admin'].includes(profile?.role) || !supabase || !Device.isDevice) return;
+    let alive = true;
+    (async () => {
+      try {
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync('trip-updates', {
+            name: 'Поездки и уведомления',
+            description: 'Изменения статуса поездки и сообщения LadyGo',
+            importance: Notifications.AndroidImportance.DEFAULT,
+            sound: 'default'
+          });
+        }
+        let permission = await Notifications.getPermissionsAsync();
+        if (permission.status !== 'granted') permission = await Notifications.requestPermissionsAsync();
+        if (!alive || permission.status !== 'granted') return;
+        const tokenResult = await Notifications.getExpoPushTokenAsync({
+          projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
+        });
+        if (!alive || !tokenResult?.data) return;
+        const { error } = await supabase.rpc('ladygo_register_push_token', {
+          p_expo_push_token: tokenResult.data,
+          p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+        });
+        if (error) console.warn('LadyGo passenger push token registration failed:', error.message);
+      } catch (error) {
+        console.warn('LadyGo passenger push registration unavailable:', error?.message);
+      }
+    })();
+    return () => { alive = false; };
+  }, [profile?.role, session?.user?.id]);
 
   useEffect(() => { if (session?.user) { loadOrders(); loadDemoOrders(); } }, [session, loadOrders, loadDemoOrders]);
 
@@ -1663,7 +1709,7 @@ export default function LadyGoApp() {
       setQuoteError('');
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
+          body: { action: 'quote', city_id: 'russia_default', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
         if (!data?.price_token) throw new Error(data?.error || 'Сервер не вернул подтверждённую стоимость.');
