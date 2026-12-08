@@ -344,7 +344,7 @@ export default function LadyGoApp() {
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [incomingOffer, setIncomingOffer] = useState(null);
-  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(30);
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
@@ -1369,7 +1369,7 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
-      setOfferSecondsLeft(15);
+      setOfferSecondsLeft(30);
       Vibration.cancel();
       return;
     }
@@ -1396,7 +1396,7 @@ export default function LadyGoApp() {
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
 
-  // Loop the bundled offer tone continuously while the 15-second offer is active.
+  // Loop the bundled offer tone continuously while the 30-second offer is active.
   // The player is stopped and rewound immediately when the offer ends or is handled.
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
