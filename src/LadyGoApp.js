@@ -288,6 +288,15 @@ function formatRussianPhone(value) {
   return result;
 }
 
+function normalizeRussianPlate(value) {
+  const latin = { 'А':'A', 'В':'B', 'Е':'E', 'К':'K', 'М':'M', 'Н':'H', 'О':'O', 'Р':'P', 'С':'C', 'Т':'T', 'У':'Y', 'Х':'X' };
+  return String(value || '')
+    .toUpperCase()
+    .replace(/[АВЕКМНОРСТУХ]/g, letter => latin[letter] || letter)
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 9);
+}
+
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
   return <View style={st.field}>
     <View style={st.fieldIconWrap}><LineIcon name={icon === 'pickup' ? 'navigation' : 'pin'} size={23} color={P.green}/></View>
@@ -2221,7 +2230,8 @@ export default function LadyGoApp() {
             <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_color} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_color:v}))} placeholder="Цвет" maxLength={40}/>
             <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_year} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} placeholder="Год выпуска" keyboardType="number-pad" maxLength={4}/>
           </View>
-          <TextInput style={st.phoneInput} value={vehicleForm.vehicle_plate} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_plate:v.toUpperCase()}))} placeholder="Государственный номер" maxLength={24} autoCapitalize="characters"/>
+          <Text style={st.vehicleEditorHint}>Государственный номер</Text>
+          <TextInput style={st.phoneInput} value={vehicleForm.vehicle_plate} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_plate:normalizeRussianPlate(v)}))} placeholder="Например: A123BC12" maxLength={9} autoCapitalize="characters"/>
           <TouchableOpacity style={st.vehicleSaveButton} onPress={saveVehicleProfile} disabled={vehicleSaving || vehicleUploading}>
             {vehicleSaving ? <ActivityIndicator color={P.white}/> : <Text style={st.vehicleSaveText}>Сохранить данные автомобиля</Text>}
           </TouchableOpacity>
@@ -2246,7 +2256,7 @@ export default function LadyGoApp() {
       <Text style={st.formLabel}>Цвет автомобиля</Text>
       <TextInput style={st.authInput} placeholder="Например: белый" placeholderTextColor="#8A8377" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
       <Text style={st.formLabel}>Государственный номер</Text>
-      <TextInput style={st.authInput} placeholder="Например: А123ВС 26" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
+      <TextInput style={st.authInput} placeholder="Например: A123BC12" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:normalizeRussianPlate(v)}))} autoCapitalize="characters" maxLength={9}/>
       <Text style={st.formLabel}>Год выпуска</Text>
       <TextInput style={st.authInput} placeholder="Например: 2020" placeholderTextColor="#8A8377" keyboardType="number-pad" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
       <Text style={st.formLabel}>Водительские документы</Text>
