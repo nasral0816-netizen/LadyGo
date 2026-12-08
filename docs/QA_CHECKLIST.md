@@ -62,3 +62,13 @@ Run `npm run test:smoke`. It verifies core source-level contracts:
 
 ## Not yet verifiable by CI alone
 Physical-device push sound/vibration, background GPS reliability, actual driver dispatch timing, live route quality, and the complete two-account trip cycle require at least one passenger and one approved driver test account on separate devices. Use a staging Supabase project for those tests.
+
+
+## Dependency audit — 2026-12-08
+
+- CI uses Node.js 22 and Expo SDK 55; `expo-doctor` and Android bundle export passed.
+- npm audit reports 21 advisories in the resolved dependency tree: 18 moderate and 3 high, with no critical findings.
+- The high findings include Expo CLI / Zod dependency paths. The current audit's suggested automatic fixes downgrade Expo to 52 or require a React Native major upgrade; these are not safe one-command fixes for the current SDK 55 / React Native 0.83 app and native map libraries.
+- Deprecated transitive packages include `inflight@1.0.6`, `rimraf@3.0.2`, and `glob@7.2.3`.
+- Do not run `npm audit fix --force` against this app without a planned Expo SDK / React Native compatibility upgrade and device QA.
+- CI now generates and commits a lockfile; subsequent builds should use `npm ci` for repeatable dependency resolution.
