@@ -20,6 +20,28 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Audit npm dependency tree
+        run: |
+          npm audit --json > /tmp/ladygo-npm-audit.json || true
+          node - <<'NODE'
+          const audit = require('/tmp/ladygo-npm-audit.json');
+          const meta = audit.metadata?.vulnerabilities || {};
+          console.log('NPM_AUDIT_SUMMARY', JSON.stringify(meta));
+          for (const [name, item] of Object.entries(audit.vulnerabilities || {})) {
+            console.log('NPM_AUDIT_ITEM', JSON.stringify({
+              name,
+              severity: item.severity,
+              isDirect: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              via: (item.via || []).map(v => typeof v === 'string' ? v : {
+                title: v.title,
+                url: v.url,
+                range: v.range
+              })
+            }));
+          }
+          NODE
       - name: Validate Expo config
         run: npx expo config --type public
       - name: Check Expo dependency compatibility
