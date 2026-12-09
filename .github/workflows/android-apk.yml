@@ -352,13 +352,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload compact ARM64 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
-          path: android/app/build/outputs/apk/release/LadyGo.*.apk
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Confirm build commit is still current before release
         id: latest_commit_guard
