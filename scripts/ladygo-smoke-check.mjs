@@ -15,6 +15,11 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
+assert.equal(config.expo.version, '1.6.7', 'Requested app version is set');
+assert.equal(config.expo.android.versionCode, 76, 'Android versionCode increases for a valid update');
+assert.equal(packageJson.version, '1.6.7', 'Package and app versions match');
+assert.ok(workflow.includes('armeabi-v7a,arm64-v8a,x86,x86_64'), 'Universal APK includes 32-bit and 64-bit Android ABIs');
+assert.ok(workflow.includes('Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
 const imagePickerPlugin = config.expo.plugins.find(item => Array.isArray(item) && item[0] === 'expo-image-picker');
 assert.ok(typeof imagePickerPlugin?.[1]?.cameraPermission === 'string', 'Camera permission is enabled for driver and vehicle photos');
 assert.ok(app.includes('ImagePicker.launchCameraAsync'), 'Driver application photos use the native camera picker');
