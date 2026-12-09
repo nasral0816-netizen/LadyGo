@@ -294,14 +294,6 @@ jobs:
           mv "$APK" "$OUTPUT"
           echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
-          path: android/app/build/outputs/apk/release/LadyGo.*.apk
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Enable KVM for Android emulator when available
         run: |
           set -euo pipefail
@@ -326,6 +318,55 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/android-emulator-smoke.sh
+
+      - name: Build compact ARM64 release APK
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          rm -f app/build/outputs/apk/release/LadyGo.*.apk
+          ./gradlew clean assembleRelease --no-daemon --stacktrace
+
+      - name: Verify compact ARM64 APK and update signature
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
+          if unzip -Z1 "$APK" | grep -q '^lib/x86_64/'; then
+            echo "::error::Compact APK unexpectedly contains x86_64 native libraries."
+            exit 1
+          fi
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          if [ "$NEW_CERT" != "$OLD_CERT" ]; then
+            echo "::error::ARM64 APK signing certificate differs from the previous release; Android update would fail."
+            exit 1
+          fi
+          echo "ARM64-only APK size: $(stat -c%s "$APK") bytes"
+          echo "Update signing certificate matches the previous release."
+
+      - name: Rename compact APK to versioned filename
+        run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
+          test -f "$APK"
+          mv "$APK" "$OUTPUT"
+
+      - name: Upload compact ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
+          path: android/app/build/outputs/apk/release/LadyGo.*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Confirm build commit is still current before release
         id: latest_commit_guard
