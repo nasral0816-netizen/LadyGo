@@ -292,8 +292,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -euo pipefail
-            APK="android/app/build/outputs/apk/release/app-release.apk"
+            APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
             test -s "$APK"
             adb logcat -c
             adb install "$APK"
