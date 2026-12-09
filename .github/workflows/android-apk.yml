@@ -360,6 +360,18 @@ jobs:
           test -f "$APK"
           mv "$APK" "$OUTPUT"
 
+      - name: Install and launch the exact final ARM64 APK on Android emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 36
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          emulator-boot-timeout: 1800
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/android-emulator-smoke.sh
+
       - name: Upload compact ARM64 APK
         uses: actions/upload-artifact@v4
         with:
