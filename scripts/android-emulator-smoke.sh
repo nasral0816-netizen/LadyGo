@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APK="android/app/build/outputs/apk/release/LadyGo.${APP_VERSION:-6.9.20}.apk"
-if [ ! -s "$APK" ]; then
-  echo "APK not found or empty: $APK"
+shopt -s nullglob
+APKS=(android/app/build/outputs/apk/release/LadyGo.*.apk)
+if [ "${#APKS[@]}" -ne 1 ]; then
+  echo "Expected exactly one versioned LadyGo APK, found ${#APKS[@]}"
+  printf '%s\n' "${APKS[@]}"
   exit 1
 fi
+APK="${APKS[0]}"
 
 adb wait-for-device
 adb logcat -c
