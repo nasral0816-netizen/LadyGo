@@ -8,7 +8,7 @@ const REPO = "nasral0816-netizen/LadyGo";
 const RELEASE_LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
 const SITE_DIR = __dirname;
 const ALLOWED_ORIGIN = "https://ladygo-download.onrender.com";
-const RELEASE_CACHE_MS = 5 * 60 * 1000;
+const RELEASE_CACHE_MS = 60 * 1000;
 let releaseCache = null;
 let releaseCacheAt = 0;
 let releaseLookup = null;
@@ -54,7 +54,7 @@ async function latestApk() {
       const tag = decodeURIComponent(tagMatch[1]);
       const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const assetMatches = [...html.matchAll(new RegExp('href="([^"]*\\/releases\\/download\\/' + escapedTag + '\\/[^"]+\\.apk(?:\\?[^"]*)?)"', "gi"))];
-      let downloadUrl = assetMatches.map(m => m[1].replace(/&amp;/g, "&")).find(u => /LadyGo(?:\\.[^/]+)?\\.apk(?:\\?|$)/i.test(u))
+      let downloadUrl = assetMatches.map(m => m[1].replace(/&amp;/g, "&")).find(u => /(?:^|\\/)LadyGo(?:\\.[^/]+)?\\.apk(?:\\?|$)/i.test(u))
         || assetMatches.map(m => m[1].replace(/&amp;/g, "&"))[0];
       if (!downloadUrl) {
         const version = tag.replace(/^v/i, "");
@@ -131,7 +131,7 @@ const server = http.createServer(async (req, res) => {
       });
       // If the release page did not expose a usable asset URL, try the stable unversioned asset alias.
       if (file.status === 404 && asset.name.startsWith("LadyGo.")) {
-        const fallback = "https://github.com/" + REPO + "/releases/download/latest/LadyGo.apk";
+        const fallback = RELEASE_LATEST_URL + "/download/" + encodeURIComponent(asset.name);
         file = await fetch(fallback, { headers: upstreamHeaders, redirect: "follow", signal: AbortSignal.timeout(240000) });
       }
       if (!file.ok && file.status !== 206) throw new Error("APK upstream returned " + file.status);
@@ -142,7 +142,7 @@ const server = http.createServer(async (req, res) => {
         "Content-Disposition": 'attachment; filename="' + asset.name + '"',
         "Accept-Ranges": "bytes",
         "X-LadyGo-Version": "v" + version,
-        "Cache-Control": "public, max-age=300"
+        "Cache-Control": "no-store"
       };
       const actualLength = file.headers.get("content-length");
       const contentRange = file.headers.get("content-range");
