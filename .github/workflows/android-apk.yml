@@ -342,7 +342,7 @@ jobs:
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*armeabi-v7a" /tmp/ladygo-release-badging.txt
-          grep -q "native-code:.*\x27x86\x27" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*'x86'" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           echo "The exact universal APK already installed and launched by the emulator smoke test will be published."
