@@ -250,6 +250,31 @@ jobs:
           test -x "$BUILD_TOOLS/apksigner"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
 
+      - name: Check update-signature compatibility with previous release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')"
+          OLD_APK_URL="$(curl -fsSL --retry 2 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))' || true)"
+          if [ -z "$OLD_APK_URL" ]; then
+            echo "::warning::Could not retrieve previous APK to compare update signing certificate."
+            exit 0
+          fi
+          if ! curl -fL --retry 2 "$OLD_APK_URL" -o /tmp/ladygo-previous-release.apk; then
+            echo "::warning::Could not download previous APK to compare update signing certificate."
+            exit 0
+          fi
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')"
+          echo "Previous release certificate: $OLD_CERT"
+          echo "Current release certificate:  $NEW_CERT"
+          if [ -n "$OLD_CERT" ] && [ "$OLD_CERT" = "$NEW_CERT" ]; then
+            echo "Existing installs can be upgraded without uninstalling."
+          else
+            echo "::warning::Signing certificate changed. Android will reject an in-place update from the previous release; users must uninstall the old build once before installing this release. Future releases will use the persistent signing key."
+          fi
+
       - name: Rename APK to versioned filename
         id: apk_file
         run: |
@@ -291,24 +316,7 @@ jobs:
           emulator-boot-timeout: 1200
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
-            test -s "$APK"
-            adb logcat -c
-            adb install "$APK"
-            adb shell monkey -p com.ladygo.app 1
-            sleep 20
-            PID="$(adb shell pidof com.ladygo.app | tr -d '\r')"
-            if [ -z "$PID" ]; then
-              adb logcat -d -t 2000 > /tmp/ladygo-app-logcat.txt
-              tail -n 120 /tmp/ladygo-app-logcat.txt
-              exit 1
-            fi
-            adb logcat -d --pid="$PID" > /tmp/ladygo-app-logcat.txt
-            if grep -E "FATAL EXCEPTION|Fatal signal" /tmp/ladygo-app-logcat.txt; then
-              exit 1
-            fi
-            echo "APK installed and launch smoke test passed on Android API 34 emulator"
+          script: bash scripts/android-emulator-smoke.sh
 
       - name: Confirm build commit is still current before release
         id: latest_commit_guard
