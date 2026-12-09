@@ -256,7 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')"
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           OLD_APK_URL="$(curl -fsSL --retry 2 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))' || true)"
           if [ -z "$OLD_APK_URL" ]; then
             echo "::warning::Could not retrieve previous APK to compare update signing certificate."
@@ -266,10 +266,18 @@ jobs:
             echo "::warning::Could not download previous APK to compare update signing certificate."
             exit 0
           fi
-          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')"
-          echo "Previous release certificate: $OLD_CERT"
-          echo "Current release certificate:  $NEW_CERT"
-          if [ -n "$OLD_CERT" ] && [ "$OLD_CERT" = "$NEW_CERT" ]; then
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          if ! [[ "$NEW_CERT" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not extract the current APK signing certificate SHA-256 fingerprint."
+            exit 1
+          fi
+          if ! [[ "$OLD_CERT" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not extract the previous APK signing certificate SHA-256 fingerprint."
+            exit 1
+          fi
+          echo "Previous release certificate SHA-256: $OLD_CERT"
+          echo "Current release certificate SHA-256:  $NEW_CERT"
+          if [ "$OLD_CERT" = "$NEW_CERT" ]; then
             echo "Existing installs can be upgraded without uninstalling."
           else
             echo "::warning::Signing certificate changed. Android will reject an in-place update from the previous release; users must uninstall the old build once before installing this release. Future releases will use the persistent signing key."
