@@ -81,8 +81,12 @@ jobs:
       - name: Limit APK native architectures to modern 64-bit devices
         run: |
           set -euo pipefail
-          printf '\\nreactNativeArchitectures=arm64-v8a,x86_64\\n' >> android/gradle.properties
-          grep -q '^reactNativeArchitectures=arm64-v8a,x86_64        env:
+          echo 'reactNativeArchitectures=arm64-v8a,x86_64' >> android/gradle.properties
+          grep -q '^reactNativeArchitectures=arm64-v8a,x86_64$' android/gradle.properties
+          echo 'Release APK includes ARM64 for Android phones and x86_64 for emulator validation.'
+
+      - name: Configure permanent Android release signing
+        env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
