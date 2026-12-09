@@ -12,7 +12,13 @@ APK="${APKS[0]}"
 
 adb wait-for-device
 adb logcat -c
-adb install -r "$APK"
+if [ -s /tmp/ladygo-previous-release.apk ]; then
+  echo "Testing upgrade from the previous stable APK before installing the new build"
+  adb install /tmp/ladygo-previous-release.apk
+  adb install -r "$APK"
+else
+  adb install "$APK"
+fi
 adb shell monkey -p com.ladygo.app 1
 sleep 20
 
