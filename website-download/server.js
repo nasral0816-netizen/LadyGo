@@ -128,12 +128,12 @@ const server = http.createServer(async (req, res) => {
       let file = await fetch(asset.browser_download_url, {
         headers: upstreamHeaders,
         redirect: "follow",
-        signal: AbortSignal.timeout(240000)
+        signal: AbortSignal.timeout(1800000)
       });
       // If the release page did not expose a usable asset URL, try the stable unversioned asset alias.
       if (file.status === 404 && asset.name.startsWith("LadyGo.")) {
         const fallback = RELEASE_LATEST_URL + "/download/" + encodeURIComponent(asset.name);
-        file = await fetch(fallback, { headers: upstreamHeaders, redirect: "follow", signal: AbortSignal.timeout(240000) });
+        file = await fetch(fallback, { headers: upstreamHeaders, redirect: "follow", signal: AbortSignal.timeout(1800000) });
       }
       if (!file.ok && file.status !== 206) throw new Error("APK upstream returned " + file.status);
 
@@ -151,10 +151,15 @@ const server = http.createServer(async (req, res) => {
       if (contentRange) outHeaders["Content-Range"] = contentRange;
       res.writeHead(file.status, outHeaders);
       if (!file.body) return res.end();
-      pipeline(require("node:stream").Readable.fromWeb(file.body), res, err => {
-        if (err && !res.destroyed) {
+      const upstream = require("node:stream").Readable.fromWeb(file.body);
+      // Consume upstream errors explicitly so an aborted large download cannot crash the gateway.
+      upstream.on("error", err => {
+        console.error("APK upstream stream failed:", err.message);
+      });
+      pipeline(upstream, res, err => {
+        if (err) {
           console.error("APK stream failed:", err.message);
-          res.destroy(err);
+          if (!res.destroyed) res.destroy();
         }
       });
     } catch (error) {
