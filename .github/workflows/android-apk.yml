@@ -331,68 +331,26 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/android-emulator-smoke.sh
 
-      - name: Build compact ARM64 release APK
-        working-directory: android
-        env:
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          rm -f app/build/outputs/apk/release/LadyGo.*.apk
-          for attempt in 1 2 3 4; do
-            echo "Gradle ARM64 build attempt $attempt/4"
-            if ./gradlew clean assembleRelease --no-daemon --stacktrace; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 4 ]; then
-              echo "::error::Gradle ARM64 build failed after four attempts."
-              exit 1
-            fi
-            sleep $((attempt * 20))
-          done
-
-      - name: Verify compact ARM64 APK and update signature
-        run: |
-          set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
-          unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
-          if unzip -Z1 "$APK" | grep -q '^lib/x86_64/'; then
-            echo "::error::Compact APK unexpectedly contains x86_64 native libraries."
-            exit 1
-          fi
-          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          if [ "$NEW_CERT" != "$OLD_CERT" ]; then
-            echo "::error::ARM64 APK signing certificate differs from the previous release; Android update would fail."
-            exit 1
-          fi
-          echo "ARM64-only APK size: $(stat -c%s "$APK") bytes"
-          echo "Update signing certificate matches the previous release."
-
-      - name: Rename compact APK to versioned filename
-        run: |
-          VERSION="${{ steps.app_version.outputs.version }}"
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
-          test -f "$APK"
-          mv "$APK" "$OUTPUT"
-
-      - name: Validate final ARM64 APK metadata and native libraries
+      - name: Confirm tested universal APK is the release artifact
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
+          test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-arm64-badging.txt
-          grep -q "package: name='com.ladygo.app'" /tmp/ladygo-arm64-badging.txt
-          grep -q "native-code: 'arm64-v8a'" /tmp/ladygo-arm64-badging.txt
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-release-badging.txt
+          grep -q "package: name='com.ladygo.app'" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*arm64-v8a" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          echo "Final ARM64 APK metadata, package ID, ABI and signature verified."
-          echo "Runtime launch was tested on the universal build from the same source commit; ARM64-specific emulator boot is skipped because software ARM emulation on this x86 runner can stall for 30 minutes."
+          echo "The exact universal APK already installed and launched by the emulator smoke test will be published."
+
+      - name: Upload verified universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
+          path: android/app/build/outputs/apk/release/LadyGo.*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload compact ARM64 APK
         uses: actions/upload-artifact@v4
