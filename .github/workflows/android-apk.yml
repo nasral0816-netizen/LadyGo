@@ -240,7 +240,19 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "Gradle release build attempt $attempt/4"
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Gradle release build failed after four attempts."
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
 
       - name: Verify APK signature and integrity
         run: |
@@ -329,7 +341,17 @@ jobs:
         run: |
           set -euo pipefail
           rm -f app/build/outputs/apk/release/LadyGo.*.apk
-          ./gradlew clean assembleRelease --no-daemon --stacktrace
+          for attempt in 1 2 3 4; do
+            echo "Gradle ARM64 build attempt $attempt/4"
+            if ./gradlew clean assembleRelease --no-daemon --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Gradle ARM64 build failed after four attempts."
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
 
       - name: Verify compact ARM64 APK and update signature
         run: |
