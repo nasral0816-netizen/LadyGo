@@ -344,7 +344,7 @@ jobs:
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*armeabi-v7a" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-release-badging.txt
-          grep -q "native-code:.*x86" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*'x86'" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf "%s\n" "$VERIFY_OUTPUT"
