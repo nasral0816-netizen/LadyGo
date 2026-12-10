@@ -7,7 +7,7 @@ const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 assert.ok(workflow.includes('runs-on: ubuntu-24.04'), 'APK workflow uses the stable Ubuntu 24.04 runner');
-assert.ok(workflow.includes('api-level: 34'), 'APK emulator smoke test uses the stable Android API 34 image');
+assert.ok(!workflow.includes('android-emulator-runner'), 'APK release build does not depend on an emulator');
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
@@ -18,7 +18,10 @@ assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application
 assert.equal(config.expo.version, '1.6.7', 'Requested app version is set');
 assert.equal(config.expo.android.versionCode, 76, 'Android versionCode increases for a valid update');
 assert.equal(packageJson.version, '1.6.7', 'Package and app versions match');
-assert.ok(workflow.includes('arm64-v8a,x86_64'), 'Universal APK includes 32-bit and 64-bit Android ABIs');
+assert.ok(workflow.includes('armeabi-v7a,arm64-v8a,x86,x86_64'), 'Universal APK includes all four Android ABIs');
+assert.ok(['v1SigningEnabled','v2SigningEnabled','v3SigningEnabled','v4SigningEnabled'].every(flag => workflow.includes(flag)), 'Release APK explicitly enables legacy and modern signing schemes');
+assert.ok(workflow.includes('Verified using v1 scheme (JAR signing): true') && workflow.includes('Verified using v2 scheme (APK Signature Scheme v2): true') && workflow.includes('Verified using v3 scheme (APK Signature Scheme v3): true'), 'Release APK signature schemes are checked before publication');
+assert.ok(workflow.includes('Configure Supabase public build variables'), 'Build loads Supabase public URL/key from secrets or .env');
 assert.ok(workflow.includes('Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
 const imagePickerPlugin = config.expo.plugins.find(item => Array.isArray(item) && item[0] === 'expo-image-picker');
 assert.ok(typeof imagePickerPlugin?.[1]?.cameraPermission === 'string', 'Camera permission is enabled for driver and vehicle photos');
