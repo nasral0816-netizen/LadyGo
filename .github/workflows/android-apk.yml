@@ -213,33 +213,24 @@ jobs:
           print("Configured persistent release keystore signing")
           PY
 
-      - name: Configure reliable Maven Central mirror for every Gradle repository
+      - name: Configure Maven Central mirror for root and included Gradle builds
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          android = Path("android")
-          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
-          changed = []
-          for path in android.rglob("*"):
-              if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
-                  continue
-              content = path.read_text()
-              lines = [line for line in content.splitlines() if mirror not in line]
-              content = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
-              content, count = re.subn(
-                  r"(?m)^(\s*)mavenCentral\(\s*\)",
-                  lambda match: match.group(1) + mirror + "\n" + match.group(0),
-                  content,
-              )
-              if count:
-                  path.write_text(content)
-                  changed.append(f"{path} ({count})")
-          if not changed:
-              raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
-          print("Maven Central mirror added to: " + ", ".join(changed))
-          PY
+          cat > /tmp/ladygo-maven-mirror.init.gradle <<'GRADLE'
+          def ladyGoMavenMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven {
+                  name = 'LadyGoGoogleMavenCentralMirror'
+                  url = uri(ladyGoMavenMirror)
+              }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven {
+                  name = 'LadyGoGoogleMavenCentralMirror'
+                  url = uri(ladyGoMavenMirror)
+              }
+          }
+          GRADLE
+          echo "Configured Google-hosted Maven Central mirror before Maven Central in root and included builds"
 
       - name: Read app version
         id: app_version
@@ -272,7 +263,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3 4; do
             echo "Gradle release build attempt $attempt/4"
-            if ./gradlew assembleRelease --no-daemon --stacktrace; then
+            if ./gradlew --init-script /tmp/ladygo-maven-mirror.init.gradle assembleRelease --no-daemon --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -eq 4 ]; then
