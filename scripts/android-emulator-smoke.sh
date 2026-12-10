@@ -34,4 +34,4 @@ if grep -E "FATAL EXCEPTION|Fatal signal" /tmp/ladygo-app-logcat.txt; then
   exit 1
 fi
 
-echo "APK installed and launch smoke test passed on Android API 34 emulator"
+echo "APK installed and launch smoke test passed on Android API 37 emulator"
