@@ -181,9 +181,16 @@ jobs:
           signing_release_open = source.find("{", signing_release_start)
           signing_release_close = matching_brace(source, signing_release_open)
           signing_release_block = source[signing_release_start:signing_release_close + 1]
-          for scheme in ("v1SigningEnabled", "v2SigningEnabled", "v3SigningEnabled", "v4SigningEnabled"):
-              if scheme not in signing_release_block:
-                  signing_release_block = signing_release_block[:-1] + "\n                      " + scheme + " true\n                  }"
+          # Android Gradle Plugin exposes these as enable*Signing properties.
+          # The old v3SigningEnabled/v4SigningEnabled DSL methods do not exist.
+          import re
+          signing_release_block = re.sub(
+              r"(?m)^\\s*(?:v[1-4]SigningEnabled|enableV[1-4]Signing)\\s*(?:=)?\\s*(?:true|false)\\s*$",
+              "",
+              signing_release_block,
+          )
+          for scheme in ("enableV1Signing", "enableV2Signing", "enableV3Signing", "enableV4Signing"):
+              signing_release_block = signing_release_block[:-1] + "\\n                      " + scheme + " = true\\n                  }"
           source = source[:signing_release_start] + signing_release_block + source[signing_release_close + 1:]
           build_start = source.find("buildTypes {")
           if build_start < 0:
