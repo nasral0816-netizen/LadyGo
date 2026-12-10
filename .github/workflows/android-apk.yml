@@ -264,7 +264,7 @@ jobs:
       - name: Build release APK
         working-directory: android
         env:
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a,x86,x86_64
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,x86_64
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -335,7 +335,7 @@ jobs:
           mv "$APK" "$OUTPUT"
           echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Confirm universal APK package, ABI and signature
+      - name: Confirm 64-bit APK package, ABI and signature
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
@@ -343,18 +343,16 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-release-badging.txt
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-release-badging.txt
-          grep -q "native-code:.*armeabi-v7a" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-release-badging.txt
-          grep -q "native-code:.*'x86'" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf "%s\n" "$VERIFY_OUTPUT"
           grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
-          echo "The exact universal APK passed package, ABI and signature checks and will be published."
+          echo "The exact 64-bit APK passed package, ABI and signature checks and will be published."
 
-      - name: Upload verified universal APK
+      - name: Upload verified 64-bit APK
         uses: actions/upload-artifact@v4
         with:
           name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
