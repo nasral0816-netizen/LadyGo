@@ -36,13 +36,26 @@ jobs:
     env:
       EXPO_PUBLIC_GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
       EXPO_PUBLIC_PROTOMAPS_STYLE_URL: ${{ secrets.PROTOMAPS_STYLE_URL }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Configure Supabase public build variables
+        env:
+          SUPABASE_URL_SECRET: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_SECRET: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          URL="$SUPABASE_URL_SECRET"
+          KEY="$SUPABASE_ANON_SECRET"
+          if [ -z "$URL" ]; then URL="$(grep '^EXPO_PUBLIC_SUPABASE_URL=' .env | head -n 1 | cut -d= -f2-)"; fi
+          if [ -z "$KEY" ]; then KEY="$(grep '^EXPO_PUBLIC_SUPABASE_ANON_KEY=' .env | head -n 1 | cut -d= -f2-)"; fi
+          test -n "$URL"
+          test -n "$KEY"
+          echo "::add-mask::$KEY"
+          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$URL" "$KEY" >> "$GITHUB_ENV"
+          echo "Supabase public build configuration loaded"
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -157,6 +170,21 @@ jobs:
               '''
               source = source[:sig_close] + release_config + source[sig_close:]
 
+          signing_start = source.find("signingConfigs {")
+          if signing_start < 0:
+              raise SystemExit("Generated Gradle file has no signingConfigs block")
+          signing_open = source.find("{", signing_start)
+          signing_close = matching_brace(source, signing_open)
+          signing_release_start = source.find("release {", signing_open)
+          if signing_release_start < 0 or signing_release_start > signing_close:
+              raise SystemExit("Generated Gradle file has no release signing config")
+          signing_release_open = source.find("{", signing_release_start)
+          signing_release_close = matching_brace(source, signing_release_open)
+          signing_release_block = source[signing_release_start:signing_release_close + 1]
+          for scheme in ("v1SigningEnabled", "v2SigningEnabled", "v3SigningEnabled", "v4SigningEnabled"):
+              if scheme not in signing_release_block:
+                  signing_release_block = signing_release_block[:-1] + "\n                      " + scheme + " true\n                  }"
+          source = source[:signing_release_start] + signing_release_block + source[signing_release_close + 1:]
           build_start = source.find("buildTypes {")
           if build_start < 0:
               raise SystemExit("Generated Gradle file has no buildTypes block")
@@ -236,7 +264,7 @@ jobs:
       - name: Build release APK
         working-directory: android
         env:
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,x86_64
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a,x86,x86_64
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -339,9 +367,15 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-release-badging.txt
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*armeabi-v7a" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-release-badging.txt
+          grep -q "native-code:.*x86" /tmp/ladygo-release-badging.txt
           grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
+          printf "%s\n" "$VERIFY_OUTPUT"
+          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           echo "The exact universal APK already installed and launched by the emulator smoke test will be published."
 
       - name: Upload verified universal APK
