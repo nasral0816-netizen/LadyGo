@@ -18,7 +18,8 @@ assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application
 assert.equal(config.expo.version, '1.6.7', 'Requested app version is set');
 assert.equal(config.expo.android.versionCode, 76, 'Android versionCode increases for a valid update');
 assert.equal(packageJson.version, '1.6.7', 'Package and app versions match');
-assert.ok(workflow.includes('armeabi-v7a,arm64-v8a,x86,x86_64'), 'Universal APK includes all four Android ABIs');
+assert.ok(workflow.includes('arm64-v8a,x86_64'), 'APK includes both supported 64-bit Android ABIs');
+assert.ok(!workflow.includes('armeabi-v7a') && !workflow.includes("native-code:.*'x86'"), 'APK does not bundle unneeded 32-bit Android ABIs');
 assert.ok(['v1SigningEnabled','v2SigningEnabled','v3SigningEnabled','v4SigningEnabled'].every(flag => workflow.includes(flag)), 'Release APK explicitly enables legacy and modern signing schemes');
 assert.ok(workflow.includes('Verified using v1 scheme (JAR signing): true') && workflow.includes('Verified using v2 scheme (APK Signature Scheme v2): true') && workflow.includes('Verified using v3 scheme (APK Signature Scheme v3): true'), 'Release APK signature schemes are checked before publication');
 assert.ok(workflow.includes('Configure Supabase public build variables'), 'Build loads Supabase public URL/key from secrets or .env');
@@ -73,7 +74,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, quote/order flow, notification inbox, live address bias, server-owned dispatch, 30-second offer timer/duplicate guard, Russian plate normalization, driver fare privacy.');
+console.log('Checked: 64-bit-only APK targets, tariff catalogue, package id, quote/order flow, notification inbox, live address bias, server-owned dispatch, 30-second offer timer/duplicate guard, Russian plate normalization, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
