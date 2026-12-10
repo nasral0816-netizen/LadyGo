@@ -15,9 +15,9 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
-assert.equal(config.expo.version, '1.6.7', 'Requested app version is set');
-assert.equal(config.expo.android.versionCode, 76, 'Android versionCode increases for a valid update');
-assert.equal(packageJson.version, '1.6.7', 'Package and app versions match');
+assert.equal(config.expo.version, '1.6.9', 'Requested app version is set');
+assert.equal(config.expo.android.versionCode, 77, 'Android versionCode increases for a valid update');
+assert.equal(packageJson.version, '1.6.9', 'Package and app versions match');
 assert.ok(workflow.includes('arm64-v8a,x86_64'), 'APK includes both supported 64-bit Android ABIs');
 assert.ok(!workflow.includes('armeabi-v7a') && !workflow.includes("native-code:.*'x86'"), 'APK does not bundle unneeded 32-bit Android ABIs');
 assert.ok(['v1SigningEnabled','v2SigningEnabled','v3SigningEnabled','v4SigningEnabled'].every(flag => workflow.includes(flag)), 'Release APK explicitly enables legacy and modern signing schemes');
