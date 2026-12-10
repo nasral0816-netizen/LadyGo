@@ -20,7 +20,8 @@ assert.equal(config.expo.android.versionCode, 77, 'Android versionCode increases
 assert.equal(packageJson.version, '1.6.9', 'Package and app versions match');
 assert.ok(workflow.includes('arm64-v8a,x86_64'), 'APK includes both supported 64-bit Android ABIs');
 assert.ok(!workflow.includes('armeabi-v7a') && !workflow.includes("native-code:.*'x86'"), 'APK does not bundle unneeded 32-bit Android ABIs');
-assert.ok(['v1SigningEnabled','v2SigningEnabled','v3SigningEnabled','v4SigningEnabled'].every(flag => workflow.includes(flag)), 'Release APK explicitly enables legacy and modern signing schemes');
+assert.ok(['enableV1Signing = true','enableV2Signing = true','enableV3Signing = true','enableV4Signing = true'].every(flag => workflow.includes(flag)), 'Release APK uses valid Android Gradle Plugin signing properties for v1-v4');
+assert.ok(!workflow.includes('v3SigningEnabled true') && !workflow.includes('v4SigningEnabled true'), 'Release Gradle script avoids unsupported v3/v4 signing DSL methods');
 assert.ok(workflow.includes('Verified using v1 scheme (JAR signing): true') && workflow.includes('Verified using v2 scheme (APK Signature Scheme v2): true') && workflow.includes('Verified using v3 scheme (APK Signature Scheme v3): true'), 'Release APK signature schemes are checked before publication');
 assert.ok(workflow.includes('Configure Supabase public build variables'), 'Build loads Supabase public URL/key from secrets or .env');
 assert.ok(workflow.includes('echo "::error::Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
