@@ -153,6 +153,11 @@ jobs:
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                       keyAlias System.getenv("ANDROID_KEY_ALIAS")
                       keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                      // Include legacy and modern APK signing schemes for broad device compatibility.
+                      v1SigningEnabled true
+                      v2SigningEnabled true
+                      v3SigningEnabled true
+                      v4SigningEnabled true
                   }
               '''
               source = source[:sig_close] + release_config + source[sig_close:]
@@ -323,7 +328,7 @@ jobs:
       - name: Install and launch APK in Android emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 34
+          api-level: 37
           target: google_apis
           arch: x86_64
           profile: pixel_2
