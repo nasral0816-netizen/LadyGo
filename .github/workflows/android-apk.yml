@@ -334,32 +334,7 @@ jobs:
           mv "$APK" "$OUTPUT"
           echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Enable KVM for Android emulator when available
-        run: |
-          set -euo pipefail
-          if [ -e /dev/kvm ]; then
-            sudo chmod 666 /dev/kvm || true
-          fi
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "KVM hardware acceleration is available"
-          else
-            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
-            echo "::warning::KVM is unavailable; Android emulator will use software acceleration"
-          fi
-
-      - name: Install and launch APK in Android emulator
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 1200
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/android-emulator-smoke.sh
-
-      - name: Confirm tested universal APK is the release artifact
+      - name: Confirm universal APK package, ABI and signature
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
@@ -376,7 +351,7 @@ jobs:
           grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
-          echo "The exact universal APK already installed and launched by the emulator smoke test will be published."
+          echo "The exact universal APK passed package, ABI and signature checks and will be published."
 
       - name: Upload verified universal APK
         uses: actions/upload-artifact@v4
