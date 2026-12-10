@@ -321,7 +321,8 @@ jobs:
           if [ "$OLD_CERT" = "$NEW_CERT" ]; then
             echo "Existing installs can be upgraded without uninstalling."
           else
-            echo "::warning::Signing certificate changed. Android will reject an in-place update from the previous release; users must uninstall the old build once before installing this release. Future releases will use the persistent signing key."
+            echo "::error::Signing certificate changed. Android will reject an in-place update from the previous release; refusing to publish this APK."
+            exit 1
           fi
 
       - name: Rename APK to versioned filename
