@@ -22,7 +22,7 @@ assert.ok(workflow.includes('armeabi-v7a,arm64-v8a,x86,x86_64'), 'Universal APK 
 assert.ok(['v1SigningEnabled','v2SigningEnabled','v3SigningEnabled','v4SigningEnabled'].every(flag => workflow.includes(flag)), 'Release APK explicitly enables legacy and modern signing schemes');
 assert.ok(workflow.includes('Verified using v1 scheme (JAR signing): true') && workflow.includes('Verified using v2 scheme (APK Signature Scheme v2): true') && workflow.includes('Verified using v3 scheme (APK Signature Scheme v3): true'), 'Release APK signature schemes are checked before publication');
 assert.ok(workflow.includes('Configure Supabase public build variables'), 'Build loads Supabase public URL/key from secrets or .env');
-assert.ok(workflow.includes('Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
+assert.ok(workflow.includes('echo "::error::Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
 const imagePickerPlugin = config.expo.plugins.find(item => Array.isArray(item) && item[0] === 'expo-image-picker');
 assert.ok(typeof imagePickerPlugin?.[1]?.cameraPermission === 'string', 'Camera permission is enabled for driver and vehicle photos');
 assert.ok(app.includes('ImagePicker.launchCameraAsync'), 'Driver application photos use the native camera picker');
