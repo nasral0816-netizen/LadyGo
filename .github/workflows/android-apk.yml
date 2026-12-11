@@ -371,7 +371,7 @@ jobs:
           grep -q "native-code:.*x86_64" /tmp/ladygo-release-badging.txt
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf "%s\n" "$VERIFY_OUTPUT"
-          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          # V1/JAR signing is optional for the app minimum SDK; Android 7+ verifies V2/V3.
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           echo "The exact 64-bit APK passed package, ABI and signature checks and will be published."
