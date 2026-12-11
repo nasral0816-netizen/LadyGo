@@ -288,7 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
-          SIGNED_APK="/tmp/LadyGo.1.6.9.signed.apk"
+          SIGNED_APK="/tmp/LadyGo.signed.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           test -s "$APK"
           test -s "android/app/ladygo-release.keystore"
@@ -324,12 +324,12 @@ jobs:
           NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           OLD_APK_URL="$(curl -fsSL --retry 2 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))' || true)"
           if [ -z "$OLD_APK_URL" ]; then
-            echo "::warning::Could not retrieve previous APK to compare update signing certificate."
-            exit 0
+            echo "::error::Previous release APK is required to verify signing and update compatibility."
+            exit 1
           fi
           if ! curl -fL --retry 2 "$OLD_APK_URL" -o /tmp/ladygo-previous-release.apk; then
-            echo "::warning::Could not download previous APK to compare update signing certificate."
-            exit 0
+            echo "::error::Could not download previous release APK; refusing to publish without update validation."
+            exit 1
           fi
           OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
           if ! [[ "$NEW_CERT" =~ ^[0-9a-f]{64}$ ]]; then
@@ -374,7 +374,55 @@ jobs:
           # V1/JAR signing is optional for the app minimum SDK; Android 7+ verifies V2/V3.
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
-          echo "The exact 64-bit APK passed package, ABI and signature checks and will be published."
+          grep -q "versionCode='78' versionName='1.6.7.1'" /tmp/ladygo-release-badging.txt
+          test -x "$BUILD_TOOLS/zipalign"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          unzip -t "$APK" >/dev/null
+          sha256sum "$APK" | tee /tmp/ladygo-apk-sha256.txt
+          cat /tmp/ladygo-apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
+          echo "The exact 64-bit APK passed package, ABI, alignment, signature and ZIP integrity checks."
+
+      - name: Verify clean install and in-place update on Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            APK="android/app/build/outputs/apk/release/LadyGo.1.6.7.1.apk"
+            test -s "$APK"
+            test -s /tmp/ladygo-previous-release.apk
+
+            echo "Testing clean install of the new release"
+            adb install "$APK"
+            adb shell pm path com.ladygo.app
+            adb logcat -c
+            adb shell monkey -p com.ladygo.app 1
+            sleep 5
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              echo "::error::LadyGo crashed after clean installation."
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+
+            echo "Testing update over the previous published release"
+            adb uninstall com.ladygo.app
+            adb install /tmp/ladygo-previous-release.apk
+            adb install -r "$APK"
+            adb shell pm path com.ladygo.app
+            adb logcat -c
+            adb shell monkey -p com.ladygo.app 1
+            sleep 5
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              echo "::error::LadyGo crashed after in-place update."
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+            echo "Clean install and in-place update both passed on Android 15 emulator."
 
       - name: Upload verified 64-bit APK
         uses: actions/upload-artifact@v4
