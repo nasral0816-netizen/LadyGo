@@ -280,6 +280,32 @@ jobs:
             sleep $((attempt * 20))
           done
 
+      - name: Apply explicit Android APK v1-v4 signing
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          SIGNED_APK="/tmp/LadyGo.1.6.9.signed.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -s "$APK"
+          test -s "android/app/ladygo-release.keystore"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks android/app/ladygo-release.keystore \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$APK"
+          mv "$SIGNED_APK" "$APK"
+          echo "Applied explicit v1/v2/v3/v4 APK signing with the persistent LadyGo release key"
+
       - name: Verify APK signature and integrity
         run: |
           set -euo pipefail
