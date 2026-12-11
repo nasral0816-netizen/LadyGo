@@ -55,7 +55,7 @@ async function latestApk() {
       const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const assetMatches = [...html.matchAll(new RegExp('href="([^"]*\\/releases\\/download\\/' + escapedTag + '\\/[^"]+\\.apk(?:\\?[^"]*)?)"', "gi"))];
       const candidates = assetMatches.map(m => ({ url: m[1].replace(/&amp;/g, "&"), filename: decodeURIComponent(m[1].split("/").pop().split("?")[0]) }));
-      let downloadUrl = candidates.find(item => /^LadyGo(?:\\.\\d+\\.\\d+\\.\\d+)?\\.apk$/i.test(item.filename))?.url
+      let downloadUrl = candidates.find(item => /^LadyGo(?:\.\d+\.\d+\.\d+(?:\.\d+)?)?\.apk$/i.test(item.filename))?.url
         || candidates[0]?.url;
       if (!downloadUrl) {
         const version = tag.replace(/^v/i, "");
