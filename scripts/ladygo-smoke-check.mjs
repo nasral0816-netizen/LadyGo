@@ -7,7 +7,7 @@ const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 assert.ok(workflow.includes('runs-on: ubuntu-24.04'), 'APK workflow uses the stable Ubuntu 24.04 runner');
-assert.ok(!workflow.includes('android-emulator-runner'), 'APK release build does not depend on an emulator');
+assert.ok(workflow.includes('reactivecircus/android-emulator-runner@v2'), 'APK release build tests installation on an Android emulator');
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
@@ -15,9 +15,9 @@ const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
-assert.equal(config.expo.version, '1.6.9', 'Requested app version is set');
-assert.equal(config.expo.android.versionCode, 77, 'Android versionCode increases for a valid update');
-assert.equal(packageJson.version, '1.6.9', 'Package and app versions match');
+assert.equal(config.expo.version, '1.6.7.1', 'Requested app version is set');
+assert.equal(config.expo.android.versionCode, 78, 'Android versionCode increases for a valid update');
+assert.equal(packageJson.version, '1.6.7.1', 'Package and app versions match');
 assert.ok(workflow.includes('arm64-v8a,x86_64'), 'APK includes both supported 64-bit Android ABIs');
 assert.ok(!workflow.includes('armeabi-v7a') && !workflow.includes("native-code:.*'x86'"), 'APK does not bundle unneeded 32-bit Android ABIs');
 assert.ok(['enableV1Signing','enableV2Signing','enableV3Signing','enableV4Signing'].every(flag => workflow.includes(flag)) && workflow.includes('scheme + " = true'), 'Release APK uses valid Android Gradle Plugin signing properties for v1-v4');
