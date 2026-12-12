@@ -62,6 +62,7 @@ assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function Scre
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('title="Мои поездки"') && app.includes('title="Уведомления"') && app.includes('title="Панель водителя"') && app.includes('title="Анкета водителя"') && app.includes('title="Поддержка"') && app.includes('title="Профиль"'), 'Passenger, driver and account screens use the shared screen-header system');
 assert.ok(app.includes('Linking.openSettings()') && app.includes('Избранные адреса'), 'Profile exposes real system settings and saved-place shortcuts');
+assert.ok(app.includes("tab === 'settings'") && app.includes('Notifications.getPermissionsAsync()') && app.includes('Location.getForegroundPermissionsAsync()') && app.includes('ImagePicker.getCameraPermissionsAsync()'), 'Settings screen reads actual notification, location and camera permission states');
 const androidBuildProperties = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')?.[1]?.android;
 assert.deepEqual(androidBuildProperties?.buildArchs, ['arm64-v8a'], 'Release APK contains only the supported 64-bit ARM architecture');
 assert.equal(androidBuildProperties?.enableMinifyInReleaseBuilds, true, 'R8 minification is enabled for release');
