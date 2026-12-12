@@ -2501,6 +2501,7 @@ export default function LadyGoApp() {
     })()}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Подключение к LadyGo" title="Анкета водителя" subtitle="Заполни данные — администратор проверит заявку"/>
+      <SurfaceCard style={st.formSurface}>
       <Text style={st.formIntro}>Заполни поля по порядку. Звёздочкой отмечены обязательные данные. После отправки заявку проверит администратор.</Text>
       <Text style={st.formLabel}>ФИО полностью *</Text>
       <TextInput style={st.authInput} placeholder="Например: Иванов Иван Иванович" placeholderTextColor="#8A8377" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))} autoCapitalize="words" returnKeyType="next"/>
@@ -2530,16 +2531,20 @@ export default function LadyGoApp() {
       <TouchableOpacity style={[st.primaryBtn,(!applicationAdult||applicationSaving)&&st.disabled]} onPress={submitDriverApplication} disabled={!applicationAdult||applicationSaving}>
         {applicationSaving?<ActivityIndicator color={P.white}/>:<Text style={st.primaryText}>Отправить анкету</Text>}
       </TouchableOpacity>
+      </SurfaceCard>
       <Text style={st.footnote}>К работе допускаются только совершеннолетние кандидаты после проверки документов администратором.</Text>
     </ScrollView>}
     {tab === 'support' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Мы на связи" title="Поддержка" subtitle="Опиши вопрос — обращение попадёт в систему"/>
+      <SurfaceCard style={st.formSurface}>
       <Text style={st.formIntro}>Сначала укажи тему, затем подробно опиши вопрос. Обращение сохранится в системе и будет доступно администратору.</Text>
       <Text style={st.formLabel}>Тема обращения</Text>
       <TextInput style={st.authInput} value={supportSubject} onChangeText={setSupportSubject} placeholder="Например: Не могу войти в аккаунт" placeholderTextColor="#8A8377" maxLength={120} returnKeyType="next"/>
       <Text style={st.formLabel}>Описание проблемы</Text>
       <TextInput style={[st.authInput,st.formMultiline]} value={supportMessage} onChangeText={setSupportMessage} placeholder="Что произошло? На каком экране? Что показывает приложение? Укажи шаги, после которых возникла ошибка." placeholderTextColor="#8A8377" multiline maxLength={4000}/>
       <TouchableOpacity style={[st.primaryBtn, supportSending&&st.disabled]} onPress={submitSupportTicket} disabled={supportSending}>{supportSending?<ActivityIndicator color={P.white}/>:<Text style={st.primaryText}>Отправить обращение</Text>}</TouchableOpacity>
+      </SurfaceCard>
+      <SectionHeader title="Мои обращения" subtitle="История запросов и ответов команды" action={<TouchableOpacity onPress={loadMyTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>}/>
       <View style={st.rowBetween}><Text style={st.heading}>Мои обращения</Text><TouchableOpacity onPress={loadMyTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
       {myTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
         <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
@@ -2550,7 +2555,9 @@ export default function LadyGoApp() {
     </ScrollView>}
     {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><ScreenHeader eyebrow="Личный кабинет" title="Профиль" subtitle="Данные аккаунта и настройки сервиса"/>
       <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
-      <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><Text style={st.profileRowIcon}>◷</Text><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><View style={st.profileRowIcon}><LineIcon name="clock" size={22}/></View><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => { setSearchField('pickup'); setQuery(''); }}><View style={st.profileRowIcon}><LineIcon name="pin" size={22}/></View><Text style={st.profileRowText}>Избранные адреса</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => Linking.openSettings()}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>Настройки приложения</Text><Text style={st.muted}>Разрешения, уведомления и доступ к геолокации</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>
       {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
       {profile?.role === 'passenger' && (myApplication?.status === 'pending'
         ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Повторно отправлять анкету не нужно. Администратор рассмотрит её и обновит статус здесь.</Text></View>
@@ -2608,6 +2615,7 @@ const st = StyleSheet.create({
   heading: { color: P.ink, fontSize: 22, lineHeight: 29, fontWeight: '900', letterSpacing: -0.45, flexShrink: 1 },
   authInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, minHeight: 58, fontSize: 16, color: P.ink, backgroundColor: '#FFFFFF' },
   formIntro: { color: P.muted, fontSize: 14, lineHeight: 22, marginBottom: 6 },
+  formSurface: { padding: 18, gap: 12, borderRadius: 23, borderColor: '#E1EAE4' },
   formLabel: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 8, marginBottom: 0 },
   formMultiline: { minHeight: 148, textAlignVertical: 'top', paddingTop: 16 },
   markAllRead: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 4 },
