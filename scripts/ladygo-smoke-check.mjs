@@ -22,7 +22,9 @@ assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the th
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
-assert.ok(!app.includes('findDrivingRoutes([pickup, destination]'), 'Passenger route calculation no longer depends on Yandex client routing');
+assert.ok(!app.includes('findDrivingRoutes'), 'Passenger and driver route calculation no longer depends on Yandex client routing');
+assert.ok(app.includes("action: 'route'") && app.includes('driverRouteError'), 'Driver navigation uses server routing and surfaces a real route failure');
+assert.ok(pricingService.includes('if(action==="route")') && pricingService.includes('distance_km'), 'Pricing service exposes authenticated server route calculation for driver navigation');
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
 assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
