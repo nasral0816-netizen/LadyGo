@@ -17,6 +17,8 @@ assert.equal(yandexPlugin?.[1]?.apiKey, 'ladygo-smoke-test-key', 'Yandex MapKit 
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
+assert.ok(app.includes('const P = {') && app.includes('const STATUS = {') && app.includes('const TRIP_PROGRESS = ['), 'Shared palette and trip status constants are defined before component use');
+assert.ok(app.includes('const fmt =') && app.includes('const translateError =') && app.includes('async function findAddresses('), 'Shared formatting, error translation and address search helpers are defined');
 const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]);
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
