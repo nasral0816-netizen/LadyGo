@@ -10,7 +10,7 @@
 ## Server routing
 - The pricing-service source now uses only the official Yandex Router API endpoint `https://api.routing.yandex.net/v2/route` for server-authoritative route distance, duration and geometry.
 - The service reads the secret `YANDEX_ROUTER_API_KEY`; it does not fall back to OSRM, OpenStreetMap or straight-line estimates. If the key is absent or the service is unavailable, quote calculation returns a clear service error instead of fabricating a route.
-- The deployed Supabase Edge Function must be redeployed after `YANDEX_ROUTER_API_KEY` is added to Supabase Edge Function Secrets. The same key must be added to GitHub Actions Secrets for the release gate.
+- The deployed Supabase Edge Function must be redeployed after `YANDEX_ROUTER_API_KEY` is added to Supabase Edge Function Secrets. Add the same key to GitHub Actions Secrets and set `SUPABASE_YANDEX_ROUTER_READY=true` only after the Edge Function has been redeployed and verified; the release gate requires both confirmations.
 - Yandex Router API key setup and request format: https://yandex.ru/maps-api/docs/router-api/quickstart.html and https://yandex.ru/maps-api/docs/router-api/request.html. The route details product has its own tariff: https://yandex.ru/maps-api/products/router-api.
 - The Android release workflow deliberately withholds public release publication until the Router API key and Yandex-only server route implementation are both present.
 - The client cannot be the authority for fare calculation: price quotes continue to be calculated by the server, with existing quote ownership, expiry, route matching and atomic order creation preserved.
