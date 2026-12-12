@@ -2571,7 +2571,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>К работе допускаются только совершеннолетние кандидаты после проверки документов администратором.</Text>
     </ScrollView>}
     {tab === 'settings' && <ScrollView contentContainerStyle={st.pageContent}>
-      <ScreenHeader eyebrow="Настройки LadyGo" title="Настройки" subtitle="Разрешения и работа приложения на этом устройстве" action={<TouchableOpacity style={st.adminRefresh} onPress={() => setSettingsRefresh(value => value + 1)} disabled={settingsLoading}>{settingsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
+      <ScreenHeader eyebrow="Настройки LadyGo" title="Настройки" subtitle="Разрешения и работа приложения на этом устройстве" action={<View style={{flexDirection:'row',gap:7}}><TouchableOpacity style={st.adminRefresh} onPress={() => setTab('profile')}><Text style={st.adminRefreshText}>‹</Text></TouchableOpacity><TouchableOpacity style={st.adminRefresh} onPress={() => setSettingsRefresh(value => value + 1)} disabled={settingsLoading}>{settingsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity></View>}/>
       {settingsLoading && <ActivityIndicator color={P.green}/>}
       <SurfaceCard style={st.settingsCard}>
         <View style={st.settingsRow}>
