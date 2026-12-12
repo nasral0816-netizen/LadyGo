@@ -471,17 +471,56 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      if (!supabase) { setBoot(false); return; }
-      const { data } = await supabase.auth.getSession();
-      if (alive && data.session) { setSession(data.session); await loadProfile(data.session.user); }
-      if (alive) setBoot(false);
-    })();
-    const { data: listener } = supabase?.auth.onAuthStateChange(async (_event, next) => {
+    let bootTimeout;
+    if (supabase) {
+      const sessionRequest = supabase.auth.getSession();
+      const sessionDeadline = new Promise((_, reject) => {
+        bootTimeout = setTimeout(() => reject(new Error('Auth bootstrap exceeded 7 seconds')), 7000);
+      });
+      Promise.race([sessionRequest, sessionDeadline])
+        .then(({ data, error }) => {
+          if (error) throw error;
+          if (!alive) return;
+          const initialSession = data?.session || null;
+          setSession(initialSession);
+          if (initialSession?.user) {
+            void loadProfile(initialSession.user).catch(error => {
+              console.warn('LadyGo initial profile load failed:', error?.message || error);
+            });
+          }
+        })
+        .catch(error => {
+          if (alive) console.warn('LadyGo auth bootstrap failed:', error?.message || error);
+        })
+        .finally(() => {
+          clearTimeout(bootTimeout);
+          if (alive) setBoot(false);
+        });
+    } else {
+      setBoot(false);
+    }
+
+    // Keep the auth callback synchronous: Supabase holds its auth lock while
+    // notifying listeners. Profile/database work is scheduled outside that lock.
+    const { data: listener } = supabase?.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      if (next?.user) await loadProfile(next.user); else { setProfile(null); setOrders([]); setActiveOrder(null); }
+      if (next?.user) {
+        setTimeout(() => {
+          if (alive) void loadProfile(next.user).catch(error => {
+            console.warn('LadyGo auth profile refresh failed:', error?.message || error);
+          });
+        }, 0);
+      } else {
+        setProfile(null);
+        setOrders([]);
+        setActiveOrder(null);
+      }
     }) || { data: { subscription: null } };
-    return () => { alive = false; listener?.subscription?.unsubscribe?.(); };
+    return () => {
+      alive = false;
+      clearTimeout(bootTimeout);
+      listener?.subscription?.unsubscribe?.();
+    };
   }, [loadProfile]);
 
   useEffect(() => {

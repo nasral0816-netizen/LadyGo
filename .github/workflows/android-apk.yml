@@ -125,6 +125,10 @@ jobs:
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" /tmp/ladygo-badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -ge 28
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-badging.txt
+          if grep -q "native-code:.*armeabi-v7a\|native-code:.*x86" /tmp/ladygo-badging.txt; then
+            echo "::error::Release APK unexpectedly contains a non-arm64 ABI."
+            exit 1
+          fi
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           unzip -t "$APK" >/dev/null
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
@@ -150,6 +154,25 @@ jobs:
           test -f "$APK"
           mv "$APK" "$OUTPUT"
           echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Report APK size and measured reduction
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
+          BASELINE_BYTES=229816053
+          CURRENT_BYTES="$(stat -c%s "$APK")"
+          SAVED_BYTES=$((BASELINE_BYTES-CURRENT_BYTES))
+          SAVED_MB="$(awk -v n="$SAVED_BYTES" 'BEGIN { printf "%.1f", n/1048576 }')"
+          SAVED_PERCENT="$(awk -v n="$SAVED_BYTES" -v b="$BASELINE_BYTES" 'BEGIN { printf "%.1f", n*100/b }')"
+          CURRENT_MB="$(awk -v n="$CURRENT_BYTES" 'BEGIN { printf "%.1f", n/1048576 }')"
+          {
+            echo "### LadyGo APK size"
+            echo "- 1.6.8 baseline: 229816053 bytes (219.2 MiB)"
+            echo "- 1.7.0: ${CURRENT_BYTES} bytes (${CURRENT_MB} MiB)"
+            echo "- Measured change: ${SAVED_MB} MiB (${SAVED_PERCENT}%)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "APK size: ${CURRENT_BYTES} bytes; measured reduction: ${SAVED_MB} MiB (${SAVED_PERCENT}%)."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

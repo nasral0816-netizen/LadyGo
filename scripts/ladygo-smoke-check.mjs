@@ -50,8 +50,13 @@ assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
-assert.equal(config.expo.version, '1.6.8', 'Target version is 1.6.8');
-assert.equal(config.expo.android.versionCode, 86, 'Android versionCode increases');
+assert.equal(config.expo.version, '1.7.0', 'Target version is 1.7.0');
+assert.equal(config.expo.android.versionCode, 87, 'Android versionCode increases');
+const androidBuildProperties = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')?.[1]?.android;
+assert.deepEqual(androidBuildProperties?.buildArchs, ['arm64-v8a'], 'Release APK contains only the supported 64-bit ARM architecture');
+assert.equal(androidBuildProperties?.enableMinifyInReleaseBuilds, true, 'R8 minification is enabled for release');
+assert.equal(androidBuildProperties?.enableShrinkResourcesInReleaseBuilds, true, 'Unused Android resources are removed from release');
+assert.ok(app.includes("Auth bootstrap exceeded 7 seconds") && app.includes('Keep the auth callback synchronous'), 'Auth bootstrap is bounded and database work runs outside the Supabase auth callback lock');
 assert.ok(!packageJson.dependencies['@maplibre/maplibre-react-native'], 'MapLibre native dependency is removed');
 assert.ok(!packageJson.dependencies['react-native-maps'], 'Unused alternate native map package is removed');
 assert.ok(config.expo.android.permissions.includes('CAMERA'), 'Android CAMERA permission is declared');
