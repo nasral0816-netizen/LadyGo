@@ -2650,7 +2650,7 @@ export default function LadyGoApp() {
         : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>)}
 
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
-      <TouchableOpacity style={st.profileRow} onPress={() => setTab('about')}><View style={st.profileRowIcon}><LineIcon name="info" size={22}/></View><Text style={st.profileRowText}>О приложении</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => setTab('about')}><Text style={st.profileRowIcon}>ⓘ</Text><Text style={st.profileRowText}>О приложении</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
@@ -2675,7 +2675,7 @@ export default function LadyGoApp() {
         <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://yandex.ru/legal/maps_api/ru/').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
           <Text style={st.profileRowText}>Условия использования Яндекс Карт</Text><Text style={st.chevron}>↗</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://openfreemap.org/').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
+        <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://openfreemap.org/tos/').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
           <Text style={st.profileRowText}>OpenFreeMap — условия сервиса</Text><Text style={st.chevron}>↗</Text>
         </TouchableOpacity>
         <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
