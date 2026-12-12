@@ -1,7 +1,7 @@
 name: Android APK Build
 # Build green-design APK with current driver admin controls
 # Successful release/green-design builds are published by the main-branch latest-release workflow.
-# Native map renderer: MapLibre
+# Native map renderer: Yandex MapKit
 
 on:
   workflow_dispatch:
@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
       EXPO_PUBLIC_GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
       EXPO_PUBLIC_PROTOMAPS_STYLE_URL: ${{ secrets.PROTOMAPS_STYLE_URL }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
@@ -61,6 +62,9 @@ jobs:
           foreground.save('adaptive-icon.png')
           print('LadyGo launcher/adaptive icons rendered')
           PY
+
+      - name: Verify Yandex MapKit build key
+        run: test -n "$YANDEX_MAPKIT_API_KEY" || { echo "::error::YANDEX_MAPKIT_API_KEY secret is required for map rendering"; exit 1; }
 
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
@@ -110,7 +114,9 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-badging.txt
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-badging.txt
-          grep -q "versionCode='80' versionName='1.6.7.3'" /tmp/ladygo-badging.txt
+          EXPECTED_VERSION=$(node -p "require('./app.json').expo.version")
+          EXPECTED_CODE=$(node -p "require('./app.json').expo.android.versionCode")
+          grep -q "versionCode='${EXPECTED_CODE}' versionName='${EXPECTED_VERSION}'" /tmp/ladygo-badging.txt
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" /tmp/ladygo-badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -le 28
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-badging.txt
