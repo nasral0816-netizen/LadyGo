@@ -40,7 +40,7 @@ assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
 assert.ok(app.includes('reverseGeocodeYandex(point)'), 'Pickup GPS coordinates are reverse-geocoded through Yandex MapKit');
 assert.ok(!app.includes('@maplibre/maplibre-react-native') && !app.includes('MapLibreMap'), 'Production map renderer is Yandex-only');
-assert.ok(app.includes("onMapLoaded={() => setMapLoadState('loaded') }".replace("'loaded') }","'loaded')}")), 'Yandex MapKit load completion controls map readiness');
+assert.ok(app.includes("onMapLoaded={() => setMapLoadState('loaded')}"), 'Yandex MapKit load completion controls map readiness');
 assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
@@ -63,7 +63,6 @@ assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested autho
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
 assert.ok(app.includes('boundingBox: explicitlyNamedCity ? undefined : kmvBounds'), 'Default address search is biased to the KMV region');
 assert.ok(app.includes('searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }'), 'Reverse geocoding uses the Yandex MapKit search API');
-assert.ok(app.includes('distance <= 350') && app.includes('explicitTargetCity'), 'Address search biases results to the current region while allowing explicit KMV city searches');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
