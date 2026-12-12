@@ -2311,9 +2311,9 @@ export default function LadyGoApp() {
     {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
       <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
       <View style={st.adminStats}>
-        <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon="▤"/>
-        <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon="●"/>
-        <MetricCard value={adminDrivers.filter(x=>x.freeze).length} label="Заморожено" icon="Ⅱ"/>
+        <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon={<LineIcon name="user" size={16}/>}/>
+        <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon={<LineIcon name="car" size={16}/>}/>
+        <MetricCard value={adminDrivers.filter(x=>x.freeze).length} label="Заморожено" icon={<LineIcon name="gear" size={16}/>}/>
       </View>
       <View style={st.adminTabs}>
         {[
@@ -2481,9 +2481,9 @@ export default function LadyGoApp() {
           </TouchableOpacity>
         </View>
         <View style={st.adminStats}>
-          <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon="↗"/>
+          <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon={<LineIcon name="navigation" size={16}/>}/>
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
-          <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon="₽"/>
+          <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon={<LineIcon name="cash" size={16}/>}/>
         </View>
         <View style={st.adminTabs}>
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
