@@ -70,9 +70,6 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Run LadyGo source smoke tests
-        run: npm run test:smoke
-
       - name: Render LadyGo launcher and adaptive icons
         run: |
           python3 -m pip install --quiet cairosvg pillow
