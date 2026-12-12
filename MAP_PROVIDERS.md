@@ -1,20 +1,21 @@
-# LadyGo map providers (6.7.8.4)
+# LadyGo map providers (1.6.7.6)
 
-- OpenFreeMap: default MapLibre basemap.
-- Geoapify: primary address autocomplete and driving routing when GEOAPIFY_API_KEY is configured.
-- Photon: fallback address search.
-- Nominatim and Android Geocoder: additional address fallbacks.
-- OSRM public routers: fallback driving routes.
-- Protomaps: optional self-hosted MapLibre style/PMTiles. Set PROTOMAPS_STYLE_URL to a reachable MapLibre style JSON that references a hosted PMTiles archive. Protomaps is not a geocoder or routing API.
+## Native map rendering
+- Primary renderer: Yandex MapKit (`expo-yandex-mapkit`) with the build-time `YANDEX_MAPKIT_API_KEY`.
+- Fallback renderer: MapLibre Native (`@maplibre/maplibre-react-native`) using the configured OpenFreeMap Liberty style at `https://tiles.openfreemap.org/styles/liberty`.
+- The app waits for Yandex map-load statistics and switches to MapLibre if Yandex reports an empty map or does not finish loading. If both renderers fail, the screen shows a retry action and leaves manual address entry available.
+- The MapLibre map keeps route geometry and pickup, destination, and driver markers. Attribution is enabled.
 
-## GitHub Actions secrets
-Repository Settings -> Secrets and variables -> Actions:
-- GEOAPIFY_API_KEY: Geoapify project API key. If absent, Photon and existing fallbacks remain active.
-- PROTOMAPS_STYLE_URL: optional URL to a hosted MapLibre style JSON backed by PMTiles. If absent, OpenFreeMap remains the basemap.
+## Address search and routing
+- Primary address lookup and driving route calculation use Yandex MapKit.
+- Reverse geocoding uses the Android/iOS native geocoder first, then Photon, then Nominatim as a fallback.
+- Server-side quote distance/time calculation uses OSRM-compatible routing providers and explicitly marks its straight-line fallback as approximate.
+- All public OpenStreetMap-derived services have usage policies, rate limits, and no uptime guarantee. Production traffic should use a contracted provider or self-hosted infrastructure.
 
-Keys are injected at build time and must not be committed to source code.
+## Build configuration
+- `YANDEX_MAPKIT_API_KEY` is required at build time and injected through `app.config.js`; it is not stored in the repository.
+- `GEOAPIFY_API_KEY` and `PROTOMAPS_STYLE_URL` are optional legacy build inputs and are not required for the native Yandex/MapLibre fallback path.
+- The MapLibre native package v11 requires React Native's New Architecture and React Native >= 0.80. LadyGo uses Expo SDK 55 / React Native 0.83.
 
-Public Photon, Nominatim, and OSRM endpoints have usage policies, rate limits, and no uptime guarantee. For production traffic, use an appropriate provider plan or self-hosted infrastructure.
-
-
-Build note: Geoapify is enabled when the repository secret is present. Protomaps remains optional and is not enabled until a hosted style URL is supplied.
+## Verification boundary
+A successful build and non-empty Yandex key do not prove that tiles are reachable from Russian mobile networks. The primary/fallback sequence must still be verified on physical Android devices using Russian mobile data and home Wi-Fi without VPN. The public OpenFreeMap endpoint is a fallback, not an SLA-backed production guarantee.
