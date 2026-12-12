@@ -4,6 +4,7 @@ import {
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
 import { YandexMapView, Marker, Polyline, geocodeAddress, findDrivingRoutes } from 'expo-yandex-mapkit';
+import { Map as MapLibreMap, Camera as MapLibreCamera, Marker as MapLibreMarker, GeoJSONSource as MapLibreGeoJSONSource, Layer as MapLibreLayer } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -186,12 +187,15 @@ async function findAddresses(q, userPosition = null) {
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
   const cameraRef = useRef(null);
+  const fallbackCameraRef = useRef(null);
   const [zoom, setZoom] = useState(16);
-  // Start with a readable straight-down street map; 3D is an explicit user choice.
   const [is3D, setIs3D] = useState(false);
   const [cameraPosition, setCameraPosition] = useState({
     latitude: 43.9052, longitude: 42.7168, zoom: 16, tilt: 0
   });
+  const [mapProvider, setMapProvider] = useState('yandex');
+  const [mapLoadState, setMapLoadState] = useState('loading');
+  const [mapAttempt, setMapAttempt] = useState(0);
 
   useEffect(() => {
     const target = driverLocation || pickup || destination;
@@ -207,6 +211,38 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   }, [pickup?.latitude, pickup?.longitude, destination?.latitude, destination?.longitude,
       driverLocation?.latitude, driverLocation?.longitude, is3D]);
 
+  useEffect(() => {
+    if (mapProvider !== 'maplibre') return;
+    fallbackCameraRef.current?.easeTo({
+      center: [cameraPosition.longitude, cameraPosition.latitude],
+      zoom: cameraPosition.zoom,
+      pitch: cameraPosition.tilt,
+      duration: 350
+    });
+  }, [mapProvider, cameraPosition.latitude, cameraPosition.longitude, cameraPosition.zoom, cameraPosition.tilt]);
+
+  useEffect(() => {
+    if (mapLoadState === 'loaded' || mapLoadState === 'failed') return;
+    const timeoutMs = mapProvider === 'yandex' ? 14000 : 18000;
+    const timeout = setTimeout(() => {
+      if (mapProvider === 'yandex') {
+        console.warn('LadyGo Yandex MapKit did not finish loading; switching to MapLibre fallback.');
+        setMapProvider('maplibre');
+        setMapLoadState('loading');
+      } else {
+        console.warn('LadyGo MapLibre fallback did not finish rendering.');
+        setMapLoadState('failed');
+      }
+    }, timeoutMs);
+    return () => clearTimeout(timeout);
+  }, [mapProvider, mapLoadState, mapAttempt]);
+
+  const retryMap = () => {
+    setMapLoadState('loading');
+    setMapProvider('yandex');
+    setMapAttempt(value => value + 1);
+  };
+
   const handleLocate = async () => {
     const point = await onLocate?.();
     if (point?.latitude != null && point?.longitude != null) {
@@ -217,43 +253,140 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     }
   };
 
+  const handleFallbackMapPress = event => {
+    if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
+    const nativeEvent = event?.nativeEvent || {};
+    const coordinate = nativeEvent.lngLat || nativeEvent.coordinates || nativeEvent.coordinate;
+    const longitude = Array.isArray(coordinate) ? Number(coordinate[0]) : Number(coordinate?.longitude ?? coordinate?.lng);
+    const latitude = Array.isArray(coordinate) ? Number(coordinate[1]) : Number(coordinate?.latitude ?? coordinate?.lat);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) onPickDestination({ latitude, longitude });
+  };
+
   return <Animated.View collapsable={false} style={[st.map, { height: mapHeight }]}>
-    <YandexMapView
-      ref={cameraRef}
-      style={{ flex: 1 }}
-      mapType="map"
-      cameraPosition={cameraPosition}
-      showUserPosition={false}
-      onMapPress={({ nativeEvent }) => {
-        if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
-        const point = nativeEvent?.point;
-        if (point?.latitude != null && point?.longitude != null) onPickDestination(point);
-      }}
-    >
-      {pickup && <Marker point={{ latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) }}>
-        <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>А</Text>
-        </View>
-      </Marker>}
-      {destination && <Marker point={{ latitude: Number(destination.latitude), longitude: Number(destination.longitude) }}>
-        <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Б</Text>
-        </View>
-      </Marker>}
-      {route?.length > 1 && <Polyline points={route} strokeColor={P.green} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2} />}
-      {driverLocation && <Marker point={{ latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }}>
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 2, borderColor: P.green, padding: 5 }}>
-          <LineIcon name="car" size={22} />
-        </View>
-      </Marker>}
-    </YandexMapView>
+    {mapProvider === 'yandex' ? (
+      <YandexMapView
+        key={'yandex-' + mapAttempt}
+        ref={cameraRef}
+        style={{ flex: 1 }}
+        mapType="map"
+        cameraPosition={cameraPosition}
+        showUserPosition={false}
+        onMapReady={() => setMapLoadState('ready')}
+        onMapLoaded={({ nativeEvent }) => {
+          const stats = nativeEvent || {};
+          if (Number(stats.renderObjectCount) > 0 || Number(stats.tileMemoryUsage) > 0) {
+            setMapLoadState('loaded');
+          } else {
+            console.warn('LadyGo Yandex MapKit reported an empty map; switching to MapLibre fallback.', stats);
+            setMapProvider('maplibre');
+            setMapLoadState('loading');
+          }
+        }}
+        onMapPress={({ nativeEvent }) => {
+          if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
+          const point = nativeEvent?.point;
+          if (point?.latitude != null && point?.longitude != null) onPickDestination(point);
+        }}
+      >
+        {pickup && <Marker point={{ latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) }}>
+          <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>А</Text>
+          </View>
+        </Marker>}
+        {destination && <Marker point={{ latitude: Number(destination.latitude), longitude: Number(destination.longitude) }}>
+          <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Б</Text>
+          </View>
+        </Marker>}
+        {route?.length > 1 && <Polyline points={route} strokeColor={P.green} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2} />}
+        {driverLocation && <Marker point={{ latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }}>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 2, borderColor: P.green, padding: 5 }}>
+            <LineIcon name="car" size={22} />
+          </View>
+        </Marker>}
+      </YandexMapView>
+    ) : (
+      <MapLibreMap
+        key={'maplibre-' + mapAttempt}
+        style={{ flex: 1 }}
+        mapStyle={P.map}
+        androidView="texture"
+        attribution
+        onPress={handleFallbackMapPress}
+        onDidFinishLoadingMap={() => setMapLoadState('ready')}
+        onDidFinishRenderingMapFully={() => setMapLoadState('loaded')}
+        onDidFailLoadingMap={() => setMapLoadState('failed')}
+      >
+        <MapLibreCamera
+          ref={fallbackCameraRef}
+          initialViewState={{
+            center: [cameraPosition.longitude, cameraPosition.latitude],
+            zoom: cameraPosition.zoom,
+            pitch: cameraPosition.tilt
+          }}
+        />
+        {route?.length > 1 && <MapLibreGeoJSONSource
+          id="ladygo-fallback-route"
+          data={{
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: route.map(point => [Number(point.longitude), Number(point.latitude)])
+            }
+          }}
+        >
+          <MapLibreLayer
+            id="ladygo-fallback-route-line"
+            type="line"
+            paint={{ 'line-color': P.green, 'line-width': 5, 'line-opacity': 0.92 }}
+          />
+        </MapLibreGeoJSONSource>}
+        {pickup && <MapLibreMarker lngLat={[Number(pickup.longitude), Number(pickup.latitude)]}>
+          <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>А</Text>
+          </View>
+        </MapLibreMarker>}
+        {destination && <MapLibreMarker lngLat={[Number(destination.longitude), Number(destination.latitude)]}>
+          <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 2, borderRadius: 16, minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Б</Text>
+          </View>
+        </MapLibreMarker>}
+        {driverLocation && <MapLibreMarker lngLat={[Number(driverLocation.longitude), Number(driverLocation.latitude)]}>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 2, borderColor: P.green, padding: 5 }}>
+            <LineIcon name="car" size={22} />
+          </View>
+        </MapLibreMarker>}
+      </MapLibreMap>
+    )}
+    {mapLoadState !== 'loaded' && <View style={{
+      position: 'absolute', top: '38%', left: 22, right: 22, alignItems: 'center',
+      padding: 16, borderRadius: 18, backgroundColor: 'rgba(255,252,246,0.96)',
+      borderWidth: 1, borderColor: P.line, gap: 9
+    }}>
+      {mapLoadState !== 'failed' && <ActivityIndicator color={P.green} />}
+      <Text style={{ color: P.ink, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
+        {mapLoadState === 'failed'
+          ? 'Не удалось загрузить карту. Можно указать адрес вручную.'
+          : mapProvider === 'yandex'
+            ? 'Подключаем Яндекс Карты…'
+            : 'Подключаем резервную карту…'}
+      </Text>
+      {mapLoadState === 'failed' && <TouchableOpacity
+        onPress={retryMap}
+        accessibilityRole="button"
+        style={{ minHeight: 44, minWidth: 140, paddingHorizontal: 18, borderRadius: 13, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Повторить</Text>
+      </TouchableOpacity>}
+    </View>}
     <View style={st.mapControls}>
       <TouchableOpacity style={st.locateButton} onPress={handleLocate} accessibilityRole="button" accessibilityLabel="Определить местоположение">
         <Text style={st.locateButtonText}>➤</Text>
       </TouchableOpacity>
       <View style={st.mapControlRow}>
         <TouchableOpacity style={[st.mapControl, is3D && st.mapControlActive]} onPress={() => {
-          setIs3D(v => !v);
+          setIs3D(value => !value);
           setCameraPosition(current => ({ ...current, tilt: is3D ? 0 : 45 }));
         }}><Text style={[st.mapControlText, is3D && st.mapControlTextActive]}>3D</Text></TouchableOpacity>
         <TouchableOpacity style={st.mapControl} onPress={() => {
@@ -266,7 +399,10 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         }}><Text style={st.mapControlText}>−</Text></TouchableOpacity>
       </View>
     </View>
-    <View style={st.mapLabel}><View style={st.liveDot}/><Text style={st.mapLabelText}>{pickingDestination ? 'Нажми на карту, чтобы выбрать точку' : 'Яндекс Карты'}</Text></View>
+    <View style={st.mapLabel}><View style={st.liveDot}/><Text style={st.mapLabelText}>
+      {mapProvider === 'yandex' ? 'Яндекс Карты' : 'Резервная карта · OpenFreeMap'}
+      {mapLoadState === 'loaded' ? '' : ' · загрузка'}
+    </Text></View>
   </Animated.View>;
 }
 
