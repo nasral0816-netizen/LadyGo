@@ -7,7 +7,7 @@
 - The MapLibre map keeps route geometry and pickup, destination, and driver markers. Attribution is enabled.
 
 ## Address search and routing
-- Primary address lookup and driving route calculation use Yandex MapKit.
+- Primary address lookup and driving route calculation use Yandex MapKit. Address search has a 6.5-second timeout and falls back to Photon with a 350 km proximity bias; explicit KMV city searches are allowed outside that radius.
 - Reverse geocoding uses the Android/iOS native geocoder first, then Photon, then Nominatim as a fallback.
 - Server-side quote distance/time calculation uses OSRM-compatible routing providers and explicitly marks its straight-line fallback as approximate.
 - All public OpenStreetMap-derived services have usage policies, rate limits, and no uptime guarantee. Production traffic should use a contracted provider or self-hosted infrastructure.
