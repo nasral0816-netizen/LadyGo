@@ -47,6 +47,115 @@ function LineIcon({ name, size = 24, color = '#176344' }) {
   return <View style={box}><View style={dot(15)}/></View>;
 }
 
+const P = {
+  green: '#176344', gold: '#C79A38', pale: '#F6F0E4', ink: '#1F2923',
+  muted: '#756F63', line: '#E8DEC9', white: '#FFFCF6',
+  map: 'https://tiles.openfreemap.org/styles/liberty'
+};
+const TARIFFS = [
+  // Сохраняем тарифные ID для совместимости с действующим сервисом расчёта цены.
+  { id: 'economy', name: 'Женский', sub: 'Поездки для женщин', icon: 'female' },
+  { id: 'comfort', name: 'Детский', sub: 'Поездки с детьми', icon: 'child' },
+  { id: 'comfort_plus', name: 'Доставка', sub: 'Доставка вещей и заказов', icon: 'parcel' }
+];
+const STATUS = { draft: 'Маршрут сохранён', saved: 'Тестовая заявка сохранена', new: 'Ищем водителя', accepted: 'Назначен', arrived: 'На месте', in_progress: 'В пути', completed: 'Завершена', cancelled: 'Отменена', declined: 'Отклонена' };
+const TRIP_PROGRESS = [
+  { status: 'new', label: 'Поиск водителя' },
+  { status: 'accepted', label: 'Водитель назначен' },
+  { status: 'arrived', label: 'Водитель на месте' },
+  { status: 'in_progress', label: 'Поездка началась' }
+];
+const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
+
+const translateError = error => {
+  const raw = String(error?.message || error || '').trim();
+  const message = raw.toLowerCase();
+  if (!raw) return 'Произошла ошибка. Попробуй ещё раз.';
+  if (/invalid login credentials|invalid email or password/.test(message)) return 'Неверный номер телефона/email или пароль.';
+  if (/email not confirmed/.test(message)) return 'Подтверди адрес электронной почты по ссылке в письме.';
+  if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
+  if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
+  if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
+  if (/network request failed|failed to fetch|fetch failed|networkerror|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
+  if (/duplicate key|unique constraint|orders_one_active_per_passenger_idx/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
+  if (/permission denied|not allowed|unauthorized|forbidden|jwt/.test(message)) return 'Недостаточно прав для этого действия. Перезайди в аккаунт и попробуй снова.';
+  if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
+  if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
+  if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
+  if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
+  return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
+};
+
+
+
+async function findAddresses(query, userPosition = null) {
+  const clean = String(query || '').replace(/\s+/g, ' ').trim();
+  if (clean.length < 2) return [];
+  const explicitTargetCity = /кисловодск|пятигорск|ессентуки|железноводск|минеральные воды|ставрополь/i.test(clean);
+  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
+  const distanceKm = (a, b) => {
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(Number(a.latitude) - Number(b.latitude));
+    const dLon = rad(Number(a.longitude) - Number(b.longitude));
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(Number(b.latitude))) *
+      Math.cos(rad(Number(a.latitude))) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  const providers = [];
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    try {
+      const results = await Promise.race([
+        geocodeAddress(clean, { userPosition: origin, resultPageSize: 12 }),
+        new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Yandex geocoder timeout')), { once: true }))
+      ]);
+      for (const [index, item] of (results || []).entries()) {
+        const point = item.point || item;
+        if (!Number.isFinite(Number(point.latitude)) || !Number.isFinite(Number(point.longitude))) continue;
+        providers.push({
+          id: String(item.name || clean) + ':y:' + index,
+          label: item.formattedAddress || item.name || clean,
+          detail: item.description || 'Яндекс Карты',
+          latitude: Number(point.latitude), longitude: Number(point.longitude)
+        });
+      }
+    } finally { clearTimeout(timeout); }
+  } catch (error) { console.warn('LadyGo Yandex geocoder failed:', error?.message || error); }
+  if (providers.length < 4) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(clean) +
+        '&lat=' + Number(origin.latitude) + '&lon=' + Number(origin.longitude) + '&limit=12&lang=ru';
+      const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        const features = (await response.json())?.features || [];
+        for (const [index, feature] of features.entries()) {
+          const coordinates = feature?.geometry?.coordinates || [];
+          const longitude = Number(coordinates[0]), latitude = Number(coordinates[1]);
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+          const properties = feature.properties || {};
+          const label = [properties.name, properties.street, properties.housenumber,
+            properties.city || properties.town || properties.village].filter(Boolean).join(', ');
+          if (!label) continue;
+          providers.push({ id: String(label) + ':p:' + index, label, detail: 'OpenStreetMap', latitude, longitude });
+        }
+      }
+    } catch (error) { console.warn('LadyGo Photon geocoder failed:', error?.message || error); }
+    finally { clearTimeout(timeout); }
+  }
+  const unique = [...new Map(providers.map(item => [
+    item.label.toLowerCase() + ':' + item.latitude.toFixed(5) + ':' + item.longitude.toFixed(5), item
+  ])).values()];
+  return unique
+    .map(item => ({ ...item, distance: distanceKm(item, origin) }))
+    .filter(item => explicitTargetCity || item.distance <= 350)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 12)
+    .map(({ distance, ...item }) => item);
+}
+
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
   const cameraRef = useRef(null);
   const fallbackCameraRef = useRef(null);
