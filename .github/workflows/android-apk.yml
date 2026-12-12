@@ -167,7 +167,7 @@ jobs:
           {
             echo "### LadyGo APK size"
             echo "- 1.6.8 baseline: 229816053 bytes (219.2 MiB)"
-            echo "- 1.7.1: ${CURRENT_BYTES} bytes (${CURRENT_MB} MiB)"
+            echo "- 2.0.0: ${CURRENT_BYTES} bytes (${CURRENT_MB} MiB)"
             echo "- Measured change: ${SAVED_MB} MiB (${SAVED_PERCENT}%)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "APK size: ${CURRENT_BYTES} bytes; measured reduction: ${SAVED_MB} MiB (${SAVED_PERCENT}%)."
