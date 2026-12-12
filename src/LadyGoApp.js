@@ -432,6 +432,51 @@ export default function LadyGoApp() {
   const [driverRatingStats, setDriverRatingStats] = useState({});
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [appSettings, setAppSettings] = useState({ notifications: null, location: null, camera: null });
+  const [settingsLoading, setSettingsLoading] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'settings') return;
+    let alive = true;
+    setSettingsLoading(true);
+    Promise.all([
+      Notifications.getPermissionsAsync(),
+      Location.getForegroundPermissionsAsync(),
+      ImagePicker.getCameraPermissionsAsync()
+    ]).then(([notificationPermission, locationPermission, cameraPermission]) => {
+      if (!alive) return;
+      setAppSettings({
+        notifications: notificationPermission.status,
+        location: locationPermission.status,
+        camera: cameraPermission.status
+      });
+    }).catch(error => {
+      console.warn('LadyGo settings permission status failed:', error?.message || error);
+    }).finally(() => {
+      if (alive) setSettingsLoading(false);
+    });
+    return () => { alive = false; };
+  }, [tab]);
+
+  const requestNotificationPermission = async () => {
+    try {
+      const result = await Notifications.requestPermissionsAsync();
+      setAppSettings(current => ({ ...current, notifications: result.status }));
+      if (result.status !== 'granted') Alert.alert('Уведомления отключены', 'Разреши уведомления в системных настройках Android, чтобы получать обновления по поездкам.');
+    } catch (error) {
+      Alert.alert('Не удалось запросить разрешение', translateError(error));
+    }
+  };
+
+  const requestLocationPermission = async () => {
+    try {
+      const result = await Location.requestForegroundPermissionsAsync();
+      setAppSettings(current => ({ ...current, location: result.status }));
+      if (result.status !== 'granted') Alert.alert('Геолокация отключена', 'Разреши доступ к местоположению в настройках Android, чтобы использовать карту и определить место подачи.');
+    } catch (error) {
+      Alert.alert('Не удалось запросить геолокацию', translateError(error));
+    }
+  };
 
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
@@ -2523,6 +2568,50 @@ export default function LadyGoApp() {
       </SurfaceCard>
       <Text style={st.footnote}>К работе допускаются только совершеннолетние кандидаты после проверки документов администратором.</Text>
     </ScrollView>}
+    {tab === 'settings' && <ScrollView contentContainerStyle={st.pageContent}>
+      <ScreenHeader eyebrow="Настройки LadyGo" title="Настройки" subtitle="Разрешения и работа приложения на этом устройстве" action={<TouchableOpacity style={st.adminRefresh} onPress={() => setTab('profile')}><Text style={st.adminRefreshText}>‹</Text></TouchableOpacity>}/>
+      {settingsLoading && <ActivityIndicator color={P.green}/>}
+      <SurfaceCard style={st.settingsCard}>
+        <View style={st.settingsRow}>
+          <IconTile><LineIcon name="bell" size={22}/></IconTile>
+          <View style={{flex:1,minWidth:0,gap:3}}>
+            <Text style={st.settingsTitle}>Уведомления</Text>
+            <Text style={st.settingsDescription}>Новые заказы, назначение водителя и ответы поддержки</Text>
+          </View>
+          <StatusPill label={appSettings.notifications === 'granted' ? 'Включены' : appSettings.notifications === 'denied' ? 'Запрещены' : 'Не настроены'} tone={appSettings.notifications === 'granted' ? 'success' : appSettings.notifications === 'denied' ? 'warning' : 'neutral'}/>
+        </View>
+        <TouchableOpacity style={st.settingsAction} onPress={requestNotificationPermission}><Text style={st.settingsActionText}>{appSettings.notifications === 'granted' ? 'Проверить разрешение' : 'Разрешить уведомления'}</Text></TouchableOpacity>
+      </SurfaceCard>
+      <SurfaceCard style={st.settingsCard}>
+        <View style={st.settingsRow}>
+          <IconTile><LineIcon name="navigation" size={22}/></IconTile>
+          <View style={{flex:1,minWidth:0,gap:3}}>
+            <Text style={st.settingsTitle}>Местоположение</Text>
+            <Text style={st.settingsDescription}>Подача автомобиля, карта и сопровождение поездки</Text>
+          </View>
+          <StatusPill label={appSettings.location === 'granted' ? 'Разрешено' : appSettings.location === 'denied' ? 'Запрещено' : 'Не настроено'} tone={appSettings.location === 'granted' ? 'success' : appSettings.location === 'denied' ? 'warning' : 'neutral'}/>
+        </View>
+        <TouchableOpacity style={st.settingsAction} onPress={requestLocationPermission}><Text style={st.settingsActionText}>{appSettings.location === 'granted' ? 'Проверить разрешение' : 'Разрешить геолокацию'}</Text></TouchableOpacity>
+      </SurfaceCard>
+      <SurfaceCard style={st.settingsCard}>
+        <View style={st.settingsRow}>
+          <IconTile><LineIcon name="user" size={22}/></IconTile>
+          <View style={{flex:1,minWidth:0,gap:3}}>
+            <Text style={st.settingsTitle}>Камера</Text>
+            <Text style={st.settingsDescription}>Используется только по нажатию «Сделать фото» в анкете водителя</Text>
+          </View>
+          <StatusPill label={appSettings.camera === 'granted' ? 'Разрешено' : appSettings.camera === 'denied' ? 'Запрещено' : 'По запросу'} tone={appSettings.camera === 'granted' ? 'success' : appSettings.camera === 'denied' ? 'warning' : 'neutral'}/>
+        </View>
+        <Text style={st.settingsDescription}>Камера не запрашивается автоматически. Разрешение появится при первом создании фото.</Text>
+      </SurfaceCard>
+      <SurfaceCard style={st.settingsCard}>
+        <Text style={st.settingsTitle}>Сведения о приложении</Text>
+        <View style={st.rowBetween}><Text style={st.settingsDescription}>Версия</Text><Text style={st.settingsValue}>{Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text></View>
+        <View style={st.rowBetween}><Text style={st.settingsDescription}>Картографический сервис</Text><Text style={st.settingsValue}>Яндекс Карты</Text></View>
+        <View style={st.rowBetween}><Text style={st.settingsDescription}>Регион сервиса</Text><Text style={st.settingsValue}>КМВ</Text></View>
+        <TouchableOpacity style={st.settingsAction} onPress={() => Linking.openSettings()}><Text style={st.settingsActionText}>Открыть системные настройки LadyGo</Text></TouchableOpacity>
+      </SurfaceCard>
+    </ScrollView>}
     {tab === 'support' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Мы на связи" title="Поддержка" subtitle="Опиши вопрос — обращение попадёт в систему"/>
       <SurfaceCard style={st.formSurface}>
@@ -2545,7 +2634,7 @@ export default function LadyGoApp() {
       <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><View style={st.profileRowIcon}><LineIcon name="clock" size={22}/></View><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.profileRow} onPress={() => { setSearchField('pickup'); setQuery(''); }}><View style={st.profileRowIcon}><LineIcon name="pin" size={22}/></View><Text style={st.profileRowText}>Избранные адреса</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
-      <TouchableOpacity style={st.profileRow} onPress={() => Linking.openSettings()}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>Настройки приложения</Text><Text style={st.muted}>Разрешения, уведомления и доступ к геолокации</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => setTab('settings')}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>Настройки приложения</Text><Text style={st.muted}>Разрешения, уведомления и доступ к геолокации</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>
       {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
       {profile?.role === 'passenger' && (myApplication?.status === 'pending'
         ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Повторно отправлять анкету не нужно. Администратор рассмотрит её и обновит статус здесь.</Text></View>
@@ -2608,6 +2697,13 @@ const st = StyleSheet.create({
   authInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, minHeight: 58, fontSize: 16, color: P.ink, backgroundColor: '#FFFFFF' },
   formIntro: { color: P.muted, fontSize: 14, lineHeight: 22, marginBottom: 6 },
   formSurface: { padding: 18, gap: 12, borderRadius: 23, borderColor: '#E1EAE4' },
+  settingsCard: { padding: 18, gap: 14, borderRadius: 22 },
+  settingsRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  settingsTitle: { color: P.ink, fontSize: 15, lineHeight: 20, fontWeight: '900' },
+  settingsDescription: { color: P.muted, fontSize: 11, lineHeight: 16, flexShrink: 1 },
+  settingsValue: { color: P.ink, fontSize: 12, lineHeight: 17, fontWeight: '800' },
+  settingsAction: { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: '#DCE8E0', backgroundColor: '#F3F8F4', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  settingsActionText: { color: P.green, fontSize: 12, fontWeight: '900' },
   formLabel: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 8, marginBottom: 0 },
   formMultiline: { minHeight: 148, textAlignVertical: 'top', paddingTop: 16 },
   markAllRead: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 4 },
