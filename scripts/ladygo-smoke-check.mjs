@@ -29,15 +29,15 @@ const androidWorkflow = readFileSync(new URL('../.github/workflows/android-apk.y
 assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow rejects APKs below Android 9');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
-assert.ok(app.includes('findDrivingRoutes') && app.includes('buildNativeDrivingRoute'), 'Passenger and driver routes use native Yandex MapKit Full routing');
+assert.ok(!app.includes('findDrivingRoutes') && app.includes("action: 'quote'") && app.includes("action: 'route'"), 'Passenger and driver route calculations stay server-side');
 assert.ok(app.includes("action: 'route'") && app.includes('driverRouteError'), 'Driver navigation uses server routing and surfaces a real route failure');
 assert.ok(pricingService.includes('if(action==="route")') && pricingService.includes('distance_km'), 'Pricing service exposes authenticated server route calculation for driver navigation');
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
-assert.ok(pricingService.includes('getDrivingRoute(routeCoords, body.route_result)') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service validates native Yandex MapKit route geometry before pricing');
+assert.ok(pricingService.includes('await getDrivingRoute(routeCoords)') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service calculates and returns the road route server-side');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
-assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('routeResult.distance_m'), 'Routing no longer requires the separately billed Yandex Router API key');
+assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('GEOAPIFY_API_KEY') && pricingService.includes('api.geoapify.com/v1/routing'), 'Server routing uses the free Geoapify plan and no Yandex Router key');
 assert.ok(!pricingService.includes('router.project-osrm.org') && !pricingService.includes('routing.openstreetmap.de') && !pricingService.includes('estimatedRoadKm'), 'No alternative or straight-line route provider remains in pricing');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
