@@ -88,19 +88,38 @@ const translateError = error => {
 
 
 
+async function withYandexReadRetry(request, timeoutMessage) {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let timeoutId;
+    try {
+      return await Promise.race([
+        request(),
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error(timeoutMessage)), 6500);
+        })
+      ]);
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+  throw lastError || new Error(timeoutMessage);
+}
+
 async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
   const explicitlyNamedCity = /кисловодск|пятигорск|ессентуки|железноводск|минеральные воды|ставрополь|москва|краснодар|ростов-на-дону/i.test(clean);
   const kmvBounds = { southWest: { latitude: 43.55, longitude: 42.05 }, northEast: { latitude: 44.35, longitude: 43.55 } };
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6500);
   try {
-    const results = await Promise.race([
-      geocodeAddress(clean, { userPosition: origin, boundingBox: explicitlyNamedCity ? undefined : kmvBounds, resultPageSize: 12, disableSpellingCorrection: false }),
-      new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Yandex geocoder timeout')), { once: true }))
-    ]);
+    const results = await withYandexReadRetry(
+      () => geocodeAddress(clean, { userPosition: origin, boundingBox: explicitlyNamedCity ? undefined : kmvBounds, resultPageSize: 12, disableSpellingCorrection: false }),
+      'Yandex geocoder timeout'
+    );
     const unique = [...new Map((results || []).map((item, index) => {
       const point = item.point || item;
       if (!Number.isFinite(Number(point.latitude)) || !Number.isFinite(Number(point.longitude))) return null;
@@ -112,20 +131,16 @@ async function findAddresses(query, userPosition = null) {
   } catch (error) {
     console.warn('LadyGo Yandex address search failed:', error?.message || error);
     return [];
-  } finally { clearTimeout(timeout); }
+  }
 }
 
 async function reverseGeocodeYandex(point) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6500);
-  try {
-    const results = await Promise.race([
-      searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }, { zoom: 17 }),
-      new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Yandex reverse geocoder timeout')), { once: true }))
-    ]);
-    const best = (results || []).find(item => item.formattedAddress || item.name);
-    return String(best?.formattedAddress || best?.name || '').trim();
-  } finally { clearTimeout(timeout); }
+  const results = await withYandexReadRetry(
+    () => searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }, { zoom: 17 }),
+    'Yandex reverse geocoder timeout'
+  );
+  const best = (results || []).find(item => item.formattedAddress || item.name);
+  return String(best?.formattedAddress || best?.name || '').trim();
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
