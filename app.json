@@ -2,20 +2,20 @@
   "expo": {
     "name": "LadyGo",
     "slug": "guga",
-    "version": "1.7.2",
+    "version": "2.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "ladygo",
     "description": "LadyGo — заказ поездок, поиск ближайших водителей, GPS-сопровождение и поддержка.",
-    "primaryColor": "#16834B",
-    "backgroundColor": "#F5F8F6",
+    "primaryColor": "#13834B",
+    "backgroundColor": "#F3F7F4",
     "icon": "./icon.png",
     "android": {
       "package": "com.ladygo.app",
-      "versionCode": 89,
+      "versionCode": 90,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
-        "backgroundColor": "#F5F8F6"
+        "backgroundColor": "#F3F7F4"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -85,7 +85,7 @@
       "image": "./icon.png",
       "imageWidth": 200,
       "resizeMode": "contain",
-      "backgroundColor": "#F5F8F6"
+      "backgroundColor": "#F3F7F4"
     }
   }
 }
