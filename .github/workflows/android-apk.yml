@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           npx eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          APK="$(find . -maxdepth 3 -type f -name '*.apk' -not -path './node_modules/*' -print -quit)"
+          APK="$(find . /tmp/runner/eas-cli-nodejs/eas-build-run-cache -type f -name '*.apk' -not -path './node_modules/*' -print -quit 2>/dev/null || true)"
           test -n "$APK"
           mkdir -p dist
           cp "$APK" "dist/LadyGo.${{ steps.app.outputs.version }}.apk"
