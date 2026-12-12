@@ -191,7 +191,7 @@ jobs:
               "",
               signing_release_block,
           )
-          for scheme in ("enableV1Signing", "enableV2Signing", "enableV3Signing", "enableV4Signing"):
+          for scheme in ("enableV2Signing", "enableV3Signing"):
               signing_release_block = signing_release_block[:-1] + "\n                      " + scheme + " = true\n                  }"
           source = source[:signing_release_start] + signing_release_block + source[signing_release_close + 1:]
           build_start = source.find("buildTypes {")

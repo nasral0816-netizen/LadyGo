@@ -20,10 +20,10 @@ assert.equal(config.expo.android.versionCode, 78, 'Android versionCode increases
 assert.equal(packageJson.version, '1.6.7.1', 'Package and app versions match');
 assert.ok(workflow.includes('arm64-v8a,x86_64'), 'APK includes both supported 64-bit Android ABIs');
 assert.ok(!workflow.includes('armeabi-v7a') && !workflow.includes("native-code:.*'x86'"), 'APK does not bundle unneeded 32-bit Android ABIs');
-assert.ok(['enableV1Signing','enableV2Signing','enableV3Signing','enableV4Signing'].every(flag => workflow.includes(flag)) && workflow.includes('scheme + " = true'), 'Release APK uses valid Android Gradle Plugin signing properties for v1-v4');
+assert.ok(['enableV2Signing','enableV3Signing'].every(flag => workflow.includes(flag)) && workflow.includes('scheme + " = true'), 'Release APK uses valid Android Gradle Plugin signing properties for v2/v3');
 assert.ok(!workflow.includes('v3SigningEnabled true') && !workflow.includes('v4SigningEnabled true'), 'Release Gradle script avoids unsupported v3/v4 signing DSL methods');
 assert.ok(workflow.includes('Verified using v2 scheme (APK Signature Scheme v2): true') && workflow.includes('Verified using v3 scheme (APK Signature Scheme v3): true'), 'Release APK signature schemes required by supported Android versions are checked before publication');
-assert.ok(workflow.includes('Apply explicit Android APK v1-v4 signing') && workflow.includes('--v1-signing-enabled true') && workflow.includes('--v2-signing-enabled true') && workflow.includes('--v3-signing-enabled true') && workflow.includes('--v4-signing-enabled true'), 'Built APK is explicitly re-signed with all four Android signing schemes before verification');
+assert.ok(workflow.includes('Apply explicit Android APK v2/v3 signing') && workflow.includes('--v1-signing-enabled false') && workflow.includes('--v2-signing-enabled true') && workflow.includes('--v3-signing-enabled true') && workflow.includes('--v4-signing-enabled false'), 'Standalone APK is explicitly re-signed and verified with Android v2/v3 schemes');
 assert.ok(workflow.includes('Configure Supabase public build variables'), 'Build loads Supabase public URL/key from secrets or .env');
 assert.ok(workflow.includes('echo "::error::Signing certificate changed') && workflow.includes('exit 1'), 'A changed signing key blocks publishing an incompatible update');
 const imagePickerPlugin = config.expo.plugins.find(item => Array.isArray(item) && item[0] === 'expo-image-picker');
