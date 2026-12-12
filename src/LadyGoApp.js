@@ -408,6 +408,7 @@ export default function LadyGoApp() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('ride');
+  const aboutSecretTaps = useRef(0);
   const [pickupText, setPickupText] = useState('');
   const pickupGeocodeRequest = useRef(0);
   const [destinationText, setDestinationText] = useState('');
@@ -2649,8 +2650,39 @@ export default function LadyGoApp() {
         : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>)}
 
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab('support'); loadMyTickets(); }}><View style={st.profileRowIcon}><LineIcon name="support" size={22}/></View><Text style={st.profileRowText}>Поддержка и обращения</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <TouchableOpacity style={st.profileRow} onPress={() => setTab('about')}><Text style={st.profileRowIcon}>ⓘ</Text><Text style={st.profileRowText}>О приложении</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.logout} onPress={signOut}><Text style={st.logoutText}>Выйти из аккаунта</Text></TouchableOpacity>
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
+    </ScrollView>}
+    {tab === 'about' && <ScrollView contentContainerStyle={st.pageContent}>
+      <TouchableOpacity style={st.profileRow} onPress={() => setTab('profile')}><Text style={st.profileRowIcon}>‹</Text><Text style={st.profileRowText}>Назад в профиль</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
+      <View style={st.profileCard}>
+        <TouchableOpacity activeOpacity={1} onPress={() => { aboutSecretTaps.current += 1; if (aboutSecretTaps.current >= 7) { aboutSecretTaps.current = 0; Alert.alert('Маленький секрет LadyGo', 'Пусть каждая поездка будет с заботой.'); } }}>
+          <Text style={st.logo}>LadyGo</Text>
+        </TouchableOpacity>
+        <Text style={st.heading}>Поездки с заботой</Text>
+        <Text style={st.muted}>Женское такси для поездок по КМВ и другим городам обслуживания.</Text>
+        <Text style={st.footnote}>Версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'} · Android</Text>
+      </View>
+      <View style={st.profileCard}>
+        <Text style={st.heading}>Авторство</Text>
+        <Text style={st.formIntro}>Создано независимым автором</Text>
+        <Text style={st.profileRowText}>tg: @acyma</Text>
+      </View>
+      <View style={st.profileCard}>
+        <Text style={st.heading}>Картографические данные</Text>
+        <Text style={st.muted}>В приложении могут использоваться Яндекс Карты, OpenFreeMap и данные OpenStreetMap в зависимости от доступного источника карты.</Text>
+        <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://yandex.ru/legal/maps_api/ru/').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
+          <Text style={st.profileRowText}>Условия использования Яндекс Карт</Text><Text style={st.chevron}>↗</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://openfreemap.org/tos/').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
+          <Text style={st.profileRowText}>OpenFreeMap — условия сервиса</Text><Text style={st.chevron}>↗</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={st.profileRow} onPress={() => { Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => Alert.alert('Не удалось открыть ссылку', 'Проверь подключение к интернету.')); }}>
+          <Text style={st.profileRowText}>OpenStreetMap — лицензия и атрибуция</Text><Text style={st.chevron}>↗</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={st.footnote}>Небольшой секрет: нажми на название LadyGo семь раз.</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
       {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}

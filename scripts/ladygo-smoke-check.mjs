@@ -51,6 +51,9 @@ assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
 assert.ok(app.includes('Доступность карты зависит от сети.'), 'Passenger UI explains map connectivity accurately');
+assert.ok(app.includes("tab === 'about'") && app.includes('https://yandex.ru/legal/maps_api/ru/'), 'About screen contains Yandex Maps legal terms link');
+assert.ok(app.includes('tg: @acyma'), 'Author attribution is visible on the About screen');
+assert.ok(app.includes('aboutSecretTaps.current >= 7'), 'A subtle seven-tap easter egg is implemented');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
