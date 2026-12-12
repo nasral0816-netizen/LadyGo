@@ -1,5 +1,5 @@
 name: Android APK Build
-# Build green-design APK with current driver admin controls
+# Build and verify the current LadyGo APK; emulator checks run as one POSIX shell command.
 # Successful release/green-design builds are published by the main-branch latest-release workflow.
 # Native map renderer: MapLibre
 
