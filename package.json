@@ -35,5 +35,14 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2"
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          ".*"
+        ]
+      }
+    }
   }
 }
