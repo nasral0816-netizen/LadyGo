@@ -39,8 +39,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: LadyGo-1.6.7.1-Android-APK
-          run-id: \${{ github.event.workflow_run.id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Verify native libraries support 16 KB pages
@@ -87,8 +87,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: LadyGo-1.6.7.1-Android-APK
-          run-id: \${{ github.event.workflow_run.id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Download previous published release
@@ -105,12 +105,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           if [ -e /dev/kvm ]; then sudo chmod 0666 /dev/kvm; fi
 
-      - name: Test clean install and update on API \${{ matrix.api-level }}
+      - name: Test clean install and update on API ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
         with:
-          api-level: \${{ matrix.api-level }}
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -119,51 +119,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            set -eu
-            APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"
-
-            verify_launch() {
-              LABEL="$1"
-              adb shell pm path com.ladygo.app
-              INFO="$(adb shell dumpsys package com.ladygo.app)"
-              printf '%s\n' "$INFO" | grep -q 'versionCode=78'
-              printf '%s\n' "$INFO" | grep -q 'versionName=1.6.7.1'
-              adb logcat -c
-              adb shell monkey -p com.ladygo.app 1
-              sleep 10
-              PID="$(adb shell pidof com.ladygo.app | tr -d '\r')"
-              if [ -z "$PID" ]; then
-                echo "::error::LadyGo did not remain running after $LABEL."
-                adb logcat -d -b all | tail -n 300
-                exit 1
-              fi
-              if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-                echo "::error::LadyGo crashed after $LABEL."
-                adb logcat -d -s AndroidRuntime:E
-                exit 1
-              fi
-            }
-
-            if ! adb install "$APK"; then
-              echo "::error::Clean install failed on API \${{ matrix.api-level }}."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "clean install"
-
-            adb uninstall com.ladygo.app
-            if ! adb install /tmp/LadyGo.1.6.9.apk; then
-              echo "::error::Previous release install failed on API \${{ matrix.api-level }}."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            if ! adb install -r "$APK"; then
-              echo "::error::Update install failed on API \${{ matrix.api-level }}."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "in-place update"
-
+            sh -c 'set -eu; APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"; test -s "$APK"; verify_launch() { LABEL="$1"; adb shell pm path com.ladygo.app; INFO="$(adb shell dumpsys package com.ladygo.app)"; printf "%s\\n" "$INFO" | grep -q "versionCode=78"; printf "%s\\n" "$INFO" | grep -q "versionName=1.6.7.1"; adb logcat -c; adb shell monkey -p com.ladygo.app 1; sleep 10; PID="$(adb shell pidof com.ladygo.app | tr -d "\\r")"; test -n "$PID" || { echo "::error::LadyGo did not remain running after $LABEL"; adb logcat -d -b all | tail -n 300; exit 1; }; if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then echo "::error::LadyGo crashed after $LABEL"; adb logcat -d -s AndroidRuntime:E; exit 1; fi; }; adb install "$APK" || { echo "::error::Clean install failed on API ${{ matrix.api-level }}"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "clean install"; adb uninstall com.ladygo.app; adb install /tmp/LadyGo.1.6.9.apk || { echo "::error::Previous release install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; adb install -r "$APK" || { echo "::error::Update install failed on API ${{ matrix.api-level }}"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "in-place update"'
   api37:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
@@ -174,8 +130,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: LadyGo-1.6.7.1-Android-APK
-          run-id: \${{ github.event.workflow_run.id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Download previous published release
@@ -207,55 +163,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            set -eu
-            APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"
-
-            verify_launch() {
-              LABEL="$1"
-              adb shell pm path com.ladygo.app
-              INFO="$(adb shell dumpsys package com.ladygo.app)"
-              printf '%s\n' "$INFO" | grep -q 'versionCode=78'
-              printf '%s\n' "$INFO" | grep -q 'versionName=1.6.7.1'
-              adb logcat -c
-              adb shell monkey -p com.ladygo.app 1
-              sleep 10
-              PID="$(adb shell pidof com.ladygo.app | tr -d '\r')"
-              if [ -z "$PID" ]; then
-                echo "::error::LadyGo did not remain running after $LABEL."
-                adb logcat -d -b all | tail -n 300
-                exit 1
-              fi
-              if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-                echo "::error::LadyGo crashed after $LABEL."
-                adb logcat -d -s AndroidRuntime:E
-                exit 1
-              fi
-            }
-
-            if ! adb install "$APK"; then
-              echo "::error::Clean install failed on API 37."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "clean install"
-
-            adb uninstall com.ladygo.app
-            if ! adb install /tmp/LadyGo.1.6.9.apk; then
-              echo "::error::Previous release install failed on API 37."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            if ! adb install -r "$APK"; then
-              echo "::error::Update install failed on API 37."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "in-place update"
-
+            sh -c 'set -eu; APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"; test -s "$APK"; verify_launch() { LABEL="$1"; adb shell pm path com.ladygo.app; INFO="$(adb shell dumpsys package com.ladygo.app)"; printf "%s\\n" "$INFO" | grep -q "versionCode=78"; printf "%s\\n" "$INFO" | grep -q "versionName=1.6.7.1"; adb logcat -c; adb shell monkey -p com.ladygo.app 1; sleep 10; PID="$(adb shell pidof com.ladygo.app | tr -d "\\r")"; test -n "$PID" || { echo "::error::LadyGo did not remain running after $LABEL"; adb logcat -d -b all | tail -n 300; exit 1; }; if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then echo "::error::LadyGo crashed after $LABEL"; adb logcat -d -s AndroidRuntime:E; exit 1; fi; }; adb install "$APK" || { echo "::error::Clean install failed on API 37"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "clean install"; adb uninstall com.ladygo.app; adb install /tmp/LadyGo.1.6.9.apk || { echo "::error::Previous release install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; adb install -r "$APK" || { echo "::error::Update install failed on API 37"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "in-place update"'
       - name: Report Android 17 test outcome
         if: always()
         run: |
-          echo "Android 17 API 37 test outcome: \${{ steps.api37_test.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Android 17 API 37 test outcome: ${{ steps.api37_test.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: [current-build, apk-integrity, api28-36, api37]
@@ -266,19 +178,19 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: LadyGo-1.6.7.1-Android-APK
-          run-id: \${{ github.event.workflow_run.id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Publish verified LadyGo release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.6.7.1
-          target_commitish: \${{ github.event.workflow_run.head_sha }}
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
           name: LadyGo 1.6.7.1
           generate_release_notes: true
           make_latest: true
           fail_on_unmatched_files: true
           files: dist/LadyGo.1.6.7.1.apk
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
