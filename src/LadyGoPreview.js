@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Camera, GeoJSONSource, Layer, Map as MapLibreView } from '@maplibre/maplibre-react-native';
+import { YandexMapView, Marker, Polyline } from 'expo-yandex-mapkit';
 
-const pink = '#E84F87';
-const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+const green = '#16834B';
 
 // Изолированный демонстрационный экран: все записи и координаты вымышлены.
 // Здесь нет GPS, Supabase-запросов, заказов или управления водителями.
@@ -29,8 +28,8 @@ export default function LadyGoPreview({ onBack }) {
     order.id === id ? { ...order, status: 'Отменена в демо', amount: '—' } : order
   ));
   const points = [
-    { type: 'Feature', geometry: { type: 'Point', coordinates: [42.7148, 43.9052] }, properties: { color: '#16845B' } },
-    { type: 'Feature', geometry: { type: 'Point', coordinates: [42.7212, 43.9111] }, properties: { color: pink } },
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [42.7148, 43.9052] }, properties: { color: '#16834B' } },
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [42.7212, 43.9111] }, properties: { color: green } },
   ];
   const route = {
     type: 'Feature',
@@ -47,16 +46,32 @@ export default function LadyGoPreview({ onBack }) {
       <View style={s.notice}><Text style={s.noticeTitle}>Демонстрационные данные</Text><Text style={s.noticeText}>Карта, маршруты, история и анкеты ниже — примеры интерфейса. Они не связаны с реальными поездками или людьми.</Text></View>
       <Text style={s.section}>Карта LadyGo</Text>
       <View style={s.map}>
-        <MapLibreView style={{ flex: 1 }} mapStyle={styleUrl} androidView="texture" attribution logo={false}>
-          <Camera center={[42.718,43.908]} zoom={14.8} pitch={55} />
-          <GeoJSONSource id="preview-route" data={route}>
-            <Layer id="preview-route-outline" type="line" paint={{ 'line-color': '#FFFFFF', 'line-width': 9, 'line-cap': 'round', 'line-join': 'round' }} />
-            <Layer id="preview-route-line" type="line" paint={{ 'line-color': pink, 'line-width': 5, 'line-cap': 'round', 'line-join': 'round' }} />
-          </GeoJSONSource>
-          <GeoJSONSource id="preview-points" data={{ type: 'FeatureCollection', features: points }}>
-            <Layer id="preview-point-circles" type="circle" paint={{ 'circle-radius': 9, 'circle-color': ['get','color'], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 }} />
-          </GeoJSONSource>
-        </MapLibreView>
+        <YandexMapView
+          style={{ flex: 1 }}
+          mapType="map"
+          cameraPosition={{ latitude: 43.908, longitude: 42.718, zoom: 14.8, tilt: 35 }}
+          showUserPosition={false}
+        >
+          <Polyline
+            points={[
+              { latitude: 43.9052, longitude: 42.7148 },
+              { latitude: 43.9064, longitude: 42.7160 },
+              { latitude: 43.9070, longitude: 42.7178 },
+              { latitude: 43.9090, longitude: 42.7191 },
+              { latitude: 43.9111, longitude: 42.7212 }
+            ]}
+            strokeColor={green}
+            strokeWidth={5}
+            outlineColor="#FFFFFF"
+            outlineWidth={3}
+          />
+          <Marker point={{ latitude: 43.9052, longitude: 42.7148 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: green, borderColor: '#FFFFFF', borderWidth: 3 }} />
+          </Marker>
+          <Marker point={{ latitude: 43.9111, longitude: 42.7212 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#26382D', borderColor: '#FFFFFF', borderWidth: 3 }} />
+          </Marker>
+        </YandexMapView>breView>
         <View style={s.mapTag}><Text style={s.mapTagText}>Маршрут-пример · Кисловодск</Text></View>
       </View>
       <View style={s.stats}>
@@ -98,16 +113,16 @@ export default function LadyGoPreview({ onBack }) {
 }
 
 const s = StyleSheet.create({
-  screen:{flex:1,backgroundColor:'#FFF'}, header:{height:66,paddingHorizontal:16,flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderColor:'#F1EAF0'},
-  back:{width:38,height:38,borderRadius:13,backgroundColor:'#FFF0F5',alignItems:'center',justifyContent:'center'},backText:{fontSize:30,color:pink,marginTop:-4},
-  brand:{fontSize:22,fontWeight:'900',color:pink},sub:{fontSize:10,color:'#817A80',marginTop:1},demoPill:{backgroundColor:'#FFF0F5',paddingHorizontal:10,paddingVertical:6,borderRadius:9},demoText:{fontSize:10,fontWeight:'900',color:pink},
-  content:{padding:16,paddingBottom:32},notice:{backgroundColor:'#FFF6FA',borderColor:'#F7D4E2',borderWidth:1,borderRadius:15,padding:13,marginBottom:18},noticeTitle:{fontWeight:'900',color:'#C93670',fontSize:13},noticeText:{color:'#746A71',fontSize:12,lineHeight:18,marginTop:4},
-  section:{fontSize:18,fontWeight:'900',color:'#19171B',marginBottom:10,marginTop:8},map:{height:245,borderRadius:20,overflow:'hidden',backgroundColor:'#F4EFF2',marginBottom:14},mapTag:{position:'absolute',left:10,bottom:10,backgroundColor:'#FFFFFFE8',paddingHorizontal:11,paddingVertical:8,borderRadius:11},mapTagText:{fontSize:11,fontWeight:'800',color:'#393239'},
-  stats:{flexDirection:'row',gap:8,marginBottom:18},stat:{flex:1,backgroundColor:'#FFF6FA',borderRadius:14,padding:12},statValue:{fontSize:21,fontWeight:'900',color:pink},statLabel:{fontSize:10,color:'#817A80',marginTop:2},
-  card:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#F0E9ED',borderRadius:16,padding:14,marginBottom:9},cardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},cardId:{fontSize:10,fontWeight:'800',color:'#817A80'},status:{fontSize:10,fontWeight:'800',paddingHorizontal:8,paddingVertical:5,borderRadius:8},done:{backgroundColor:'#EAF7F0',color:'#16845B'},cancelled:{backgroundColor:'#F4F0F2',color:'#817A80'},
-  routeText:{fontSize:14,fontWeight:'800',color:'#19171B',marginTop:9},cardBottom:{flexDirection:'row',justifyContent:'space-between',marginTop:10},muted:{fontSize:11,color:'#817A80'},amount:{fontSize:13,fontWeight:'900',color:'#19171B'},
-  appRow:{flexDirection:'row',alignItems:'center',gap:10},avatar:{width:38,height:38,borderRadius:19,backgroundColor:'#FFF0F5',alignItems:'center',justifyContent:'center'},avatarText:{fontWeight:'900',fontSize:15,color:pink},name:{fontWeight:'900',fontSize:14,color:'#19171B'},review:{alignSelf:'flex-start',marginTop:11,backgroundColor:'#FFF6E8',color:'#98621D',paddingHorizontal:9,paddingVertical:6,borderRadius:8,fontSize:11,fontWeight:'800'},mutedSmall:{fontSize:10,color:'#A69DA3',marginTop:8},
-  demoButton:{marginTop:12,backgroundColor:pink,borderRadius:12,paddingVertical:13,alignItems:'center'},demoButtonText:{color:'#FFFFFF',fontSize:13,fontWeight:'900'},
-  cancelButton:{marginTop:12,borderWidth:1,borderColor:'#F1C9D8',borderRadius:10,paddingVertical:10,alignItems:'center'},cancelButtonText:{color:'#C93670',fontSize:12,fontWeight:'800'},
+  screen:{flex:1,backgroundColor:'#FFF'}, header:{height:66,paddingHorizontal:16,flexDirection:'row',alignItems:'center',gap:12,borderBottomWidth:1,borderColor:'#E1E9E3'},
+  back:{width:38,height:38,borderRadius:13,backgroundColor:'#EEF6F0',alignItems:'center',justifyContent:'center'},backText:{fontSize:30,color:green,marginTop:-4},
+  brand:{fontSize:22,fontWeight:'900',color:green},sub:{fontSize:10,color:'#68756D',marginTop:1},demoPill:{backgroundColor:'#EEF6F0',paddingHorizontal:10,paddingVertical:6,borderRadius:9},demoText:{fontSize:10,fontWeight:'900',color:green},
+  content:{padding:16,paddingBottom:32},notice:{backgroundColor:'#F5F8F6',borderColor:'#DCEBE0',borderWidth:1,borderRadius:15,padding:13,marginBottom:18},noticeTitle:{fontWeight:'900',color:'#16834B',fontSize:13},noticeText:{color:'#68756D',fontSize:12,lineHeight:18,marginTop:4},
+  section:{fontSize:18,fontWeight:'900',color:'#19171B',marginBottom:10,marginTop:8},map:{height:245,borderRadius:20,overflow:'hidden',backgroundColor:'#EDF4EF',marginBottom:14},mapTag:{position:'absolute',left:10,bottom:10,backgroundColor:'#FFFFFFE8',paddingHorizontal:11,paddingVertical:8,borderRadius:11},mapTagText:{fontSize:11,fontWeight:'800',color:'#17231C'},
+  stats:{flexDirection:'row',gap:8,marginBottom:18},stat:{flex:1,backgroundColor:'#F5F8F6',borderRadius:14,padding:12},statValue:{fontSize:21,fontWeight:'900',color:green},statLabel:{fontSize:10,color:'#68756D',marginTop:2},
+  card:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#F0E9ED',borderRadius:16,padding:14,marginBottom:9},cardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},cardId:{fontSize:10,fontWeight:'800',color:'#68756D'},status:{fontSize:10,fontWeight:'800',paddingHorizontal:8,paddingVertical:5,borderRadius:8},done:{backgroundColor:'#EAF7F0',color:'#16834B'},cancelled:{backgroundColor:'#F4F0F2',color:'#68756D'},
+  routeText:{fontSize:14,fontWeight:'800',color:'#19171B',marginTop:9},cardBottom:{flexDirection:'row',justifyContent:'space-between',marginTop:10},muted:{fontSize:11,color:'#68756D'},amount:{fontSize:13,fontWeight:'900',color:'#19171B'},
+  appRow:{flexDirection:'row',alignItems:'center',gap:10},avatar:{width:38,height:38,borderRadius:19,backgroundColor:'#EEF6F0',alignItems:'center',justifyContent:'center'},avatarText:{fontWeight:'900',fontSize:15,color:green},name:{fontWeight:'900',fontSize:14,color:'#19171B'},review:{alignSelf:'flex-start',marginTop:11,backgroundColor:'#FFF6E8',color:'#98621D',paddingHorizontal:9,paddingVertical:6,borderRadius:8,fontSize:11,fontWeight:'800'},mutedSmall:{fontSize:10,color:'#A69DA3',marginTop:8},
+  demoButton:{marginTop:12,backgroundColor:green,borderRadius:12,paddingVertical:13,alignItems:'center'},demoButtonText:{color:'#FFFFFF',fontSize:13,fontWeight:'900'},
+  cancelButton:{marginTop:12,borderWidth:1,borderColor:'#F1C9D8',borderRadius:10,paddingVertical:10,alignItems:'center'},cancelButtonText:{color:'#16834B',fontSize:12,fontWeight:'800'},
   footer:{textAlign:'center',color:'#A69DA3',fontSize:10,marginTop:18},
 });
