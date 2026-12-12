@@ -163,7 +163,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFF4F7" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F5F8F6" />
       <View style={styles.header}>
         <View>
           <Text style={styles.brand}>LadyGo</Text>
@@ -179,7 +179,7 @@ export default function App() {
           value={query}
           onChangeText={setQuery}
           placeholder="Найти адрес в Кисловодске"
-          placeholderTextColor="#9B9299"
+          placeholderTextColor="#87938A"
           style={styles.searchInput}
           returnKeyType="search"
           onSubmitEditing={searchAddress}
@@ -233,17 +233,17 @@ export default function App() {
           {routePoints.length > 1 ? (
             <Polyline
               points={routePoints}
-              strokeColor="#E84F87"
+              strokeColor="#16834B"
               strokeWidth={5}
               outlineColor="#FFFFFF"
               outlineWidth={2}
             />
           ) : null}
           <MarkerView point={PICKUP} anchor={{ x: 0.5, y: 1 }}>
-            <Pin label="А" color="#16845B" />
+            <Pin label="А" color="#16834B" />
           </MarkerView>
           <MarkerView point={destination} anchor={{ x: 0.5, y: 1 }}>
-            <Pin label="Б" color="#E84F87" />
+            <Pin label="Б" color="#16834B" />
           </MarkerView>
           <MarkerView point={car} anchor={{ x: 0.5, y: 0.5 }}>
             <View style={styles.carPin}>
@@ -270,9 +270,9 @@ export default function App() {
         </Text>
         {routeError ? <Text style={styles.routeError}>{routeError}</Text> : null}
         <View style={styles.legendRow}>
-          <View style={[styles.dot, { backgroundColor: '#16845B' }]} />
+          <View style={[styles.dot, { backgroundColor: '#16834B' }]} />
           <Text style={styles.legend}>Подача</Text>
-          <View style={[styles.dot, { backgroundColor: '#E84F87' }]} />
+          <View style={[styles.dot, { backgroundColor: '#16834B' }]} />
           <Text style={styles.legend}>Маршрут</Text>
           <View style={[styles.dot, { backgroundColor: '#4778D5' }]} />
           <Text style={styles.legend}>Тестовая машина</Text>
@@ -290,7 +290,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFF4F7' },
+  root: { flex: 1, backgroundColor: '#F5F8F6' },
   header: {
     paddingHorizontal: 20,
     paddingTop: 8,
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     elevation: 2
   },
   searchInput: { flex: 1, minHeight: 42, paddingHorizontal: 11, color: '#19171B', fontSize: 14 },
-  searchButton: { backgroundColor: '#E84F87', borderRadius: 11, minWidth: 66, height: 40, alignItems: 'center', justifyContent: 'center' },
+  searchButton: { backgroundColor: '#16834B', borderRadius: 11, minWidth: 66, height: 40, alignItems: 'center', justifyContent: 'center' },
   searchButtonDisabled: { opacity: 0.65 },
   searchButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   errorText: { color: '#B4234A', fontSize: 12, marginHorizontal: 18, marginBottom: 6 },
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 5, marginLeft: 4 },
   legend: { color: '#514B51', fontSize: 10 },
-  button: { backgroundColor: '#E84F87', borderRadius: 13, paddingVertical: 12, alignItems: 'center' },
+  button: { backgroundColor: '#16834B', borderRadius: 13, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   pin: {
     minWidth: 32,
