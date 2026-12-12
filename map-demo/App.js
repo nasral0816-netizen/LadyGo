@@ -247,7 +247,10 @@ export default function App() {
           </MarkerView>
           <MarkerView point={car} anchor={{ x: 0.5, y: 0.5 }}>
             <View style={styles.carPin}>
-              <Text style={styles.carText}>🚘</Text>
+              <View style={styles.carRoof} />
+              <View style={styles.carBody} />
+              <View style={styles.carWheelLeft} />
+              <View style={styles.carWheelRight} />
             </View>
           </MarkerView>
         </YandexMapView>
@@ -274,7 +277,7 @@ export default function App() {
           <Text style={styles.legend}>Подача</Text>
           <View style={[styles.dot, { backgroundColor: '#16834B' }]} />
           <Text style={styles.legend}>Маршрут</Text>
-          <View style={[styles.dot, { backgroundColor: '#4778D5' }]} />
+          <View style={[styles.dot, { backgroundColor: '#16834B' }]} />
           <Text style={styles.legend}>Тестовая машина</Text>
         </View>
         <TouchableOpacity
@@ -381,5 +384,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4
   },
-  carText: { fontSize: 19 }
+  carRoof: { width: 14, height: 7, borderWidth: 2, borderColor: '#FFFFFF', borderBottomWidth: 0, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
+  carBody: { width: 25, height: 8, backgroundColor: '#FFFFFF', borderRadius: 4, marginTop: -1 },
+  carWheelLeft: { position: 'absolute', left: 7, bottom: 8, width: 5, height: 5, borderRadius: 3, backgroundColor: '#17231C' },
+  carWheelRight: { position: 'absolute', right: 7, bottom: 8, width: 5, height: 5, borderRadius: 3, backgroundColor: '#17231C' }
 });
