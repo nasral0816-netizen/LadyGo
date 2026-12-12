@@ -6,74 +6,109 @@ const FREE = ["luggage_help","text_only","quiet_ride","wheelchair"];
 const PAID:Record<string,number>={child_seat:45,pet:35,bulky_luggage:35};
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
-// Try independent OSRM-compatible routing services in order. If both fail, an
-// explicitly marked approximate quote may be previewed, but create_order below
-// rejects it so no trip can be confirmed at a fabricated price.
+// All production routing is server-authoritative and uses Yandex Router API.
+// Never silently fall back to OSRM, OpenStreetMap or straight-line estimates.
 async function getDrivingRoute(routeCoords:string) {
-  const providers = [
-    { name: "osrm-primary", url: "https://router.project-osrm.org" },
-    { name: "fossgis-fallback", url: "https://routing.openstreetmap.de/routed-car" }
-  ];
-  for (const provider of providers) {
+  const apiKey = Deno.env.get("YANDEX_ROUTER_API_KEY");
+  if (!apiKey) {
+    throw new Error("YANDEX_ROUTER_API: Серверный ключ Яндекс Router API не настроен.");
+  }
+
+  const waypoints = routeCoords.split(";").map((pair) => {
+    const [longitude, latitude] = pair.split(",").map(Number);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+      throw new Error("Некорректные координаты маршрута.");
+    }
+    return `${latitude},${longitude}`;
+  });
+  if (waypoints.length < 2 || waypoints.length > 50) {
+    throw new Error("YANDEX_ROUTER_API: Для маршрута требуется от 2 до 50 точек.");
+  }
+
+  const endpoint = new URL("https://api.routing.yandex.net/v2/route");
+  endpoint.searchParams.set("apikey", apiKey);
+  endpoint.searchParams.set("waypoints", waypoints.join("|"));
+  endpoint.searchParams.set("mode", "driving");
+  endpoint.searchParams.set("avoid_tolls", "true");
+
+  let lastError:unknown = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const url = `${provider.url}/route/v1/driving/${routeCoords}?overview=simplified&geometries=geojson&steps=false`;
-      const response = await fetch(url, {
+      const response = await fetch(endpoint.toString(), {
         method: "GET",
         headers: { "Accept": "application/json" },
         signal: controller.signal
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        if (attempt === 0 && response.status >= 500) {
+          await new Promise(resolve => setTimeout(resolve, 400));
+          continue;
+        }
+        const detail = response.status === 401
+          ? "ключ Router API неверен или не активирован"
+          : response.status === 429
+            ? "превышен лимит запросов Router API"
+            : `HTTP ${response.status}`;
+        throw new Error(detail);
+      }
+
       const payload = await response.json();
-      const route = payload?.code === "Ok" ? payload?.routes?.[0] : null;
-      const distance = Number(route?.distance);
-      const duration = Number(route?.duration);
-      if (!Number.isFinite(distance) || !Number.isFinite(duration)
-        || distance <= 0 || distance > 1000000 || duration <= 0 || duration > 86400) {
-        throw new Error("invalid route response");
+      const legs = Array.isArray(payload?.route?.legs) ? payload.route.legs : [];
+      if (legs.length !== waypoints.length - 1 || legs.some((leg:any) => leg?.status !== "OK")) {
+        throw new Error("Яндекс не построил маршрут для всех участков.");
       }
-      const rawCoordinates = route?.geometry?.coordinates;
-      if (!Array.isArray(rawCoordinates) || rawCoordinates.length < 2 ||
-        rawCoordinates.some((point:any) => !Array.isArray(point) || point.length < 2 ||
-          !Number.isFinite(Number(point[0])) || !Number.isFinite(Number(point[1])) ||
-          Math.abs(Number(point[0])) > 180 || Math.abs(Number(point[1])) > 90)) {
-        throw new Error("invalid route geometry");
+
+      const steps = legs.flatMap((leg:any) => Array.isArray(leg?.steps) ? leg.steps : []);
+      const distance = steps.reduce((sum:number, step:any) => sum + Number(step?.length || 0), 0);
+      const duration = steps.reduce((sum:number, step:any) => sum + Number(step?.duration || 0) + Number(step?.waiting_duration || 0), 0);
+      const coordinates:number[][] = [];
+      for (const step of steps) {
+        const points = Array.isArray(step?.polyline?.points) ? step.polyline.points : [];
+        for (const point of points) {
+          if (!Array.isArray(point) || point.length < 2) continue;
+          const latitude = Number(point[0]);
+          const longitude = Number(point[1]);
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+            || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) continue;
+          const previous = coordinates[coordinates.length - 1];
+          if (!previous || previous[0] !== longitude || previous[1] !== latitude) {
+            coordinates.push([longitude, latitude]);
+          }
+        }
       }
-      return { distance, duration, estimated: false, coordinates: rawCoordinates };
+
+      if (!Number.isFinite(distance) || distance <= 0 || distance > 1000000
+        || !Number.isFinite(duration) || duration <= 0 || duration > 86400
+        || coordinates.length < 2) {
+        throw new Error("Яндекс вернул неполные данные маршрута.");
+      }
+      return {
+        distance,
+        duration,
+        estimated: false,
+        coordinates,
+        hasTolls: payload?.route?.flags?.hasTolls === true
+      };
     } catch (error) {
-      console.warn("pricing route provider failed:", provider.name,
-        error instanceof Error ? error.message : "unknown error");
+      lastError = error;
+      if (attempt === 0 && (controller.signal.aborted || error instanceof TypeError)) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        continue;
+      }
+      const detail = error instanceof Error ? error.message : "неизвестная ошибка";
+      throw new Error(`YANDEX_ROUTER_API: ${controller.signal.aborted ? "превышено время ожидания" : detail}`);
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  // Offline-friendly fallback: estimate road distance from the straight-line
-  // distance. This is explicitly marked as approximate in the returned quote.
-  const coordinates = routeCoords.split(";").map((pair) => pair.split(",").map(Number));
-  if (coordinates.length < 2 || coordinates.some((point) =>
-    point.length !== 2 || !point.every(Number.isFinite)
-    || Math.abs(point[1]) > 90 || Math.abs(point[0]) > 180)) {
-    throw new Error("Не удалось определить координаты маршрута.");
-  }
-  const toRad = (value: number) => value * Math.PI / 180;
-  // Sum every leg so intermediate stops are not lost in fallback mode.
-  const straightKm = coordinates.slice(1).reduce((sum, point, index) => {
-    const previous = coordinates[index];
-    const dLat = toRad(point[1] - previous[1]);
-    const dLon = toRad(point[0] - previous[0]);
-    const h = Math.sin(dLat / 2) ** 2
-      + Math.cos(toRad(previous[1])) * Math.cos(toRad(point[1])) * Math.sin(dLon / 2) ** 2;
-    return sum + 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  }, 0);
-  if (!Number.isFinite(straightKm) || straightKm <= 0 || straightKm > 500) {
-    throw new Error("Не удалось оценить расстояние маршрута.");
-  }
-  const estimatedRoadKm = straightKm * 1.35;
-  const estimatedSeconds = Math.max(60, estimatedRoadKm / 35 * 3600);
-  return { distance: estimatedRoadKm * 1000, duration: estimatedSeconds, estimated: true, coordinates };
+  const detail = lastError instanceof Error ? lastError.message : "маршрут недоступен";
+  throw new Error(`YANDEX_ROUTER_API: ${detail}`);
 }
+
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"POST required"},405);
@@ -337,5 +372,5 @@ Deno.serve(async req=>{
     if(consumeError)throw consumeError;
   }
   return json({price_token:q.id,amount_rub:q.amount_rub,expires_at:q.expires_at,breakdown,route_estimated:route.estimated===true,route_points:safeRoutePoints});
- }catch(e){console.error("pricing-service",e);return json({error:e instanceof Error?e.message:"Ошибка расчёта цены."},400);}
+ }catch(e){console.error("pricing-service",e);const message=e instanceof Error?e.message:"Ошибка расчёта цены.";const status=message.startsWith("YANDEX_ROUTER_API:")?503:400;return json({error:message.replace(/^YANDEX_ROUTER_API:\\s*/,"")},status);}
 });
