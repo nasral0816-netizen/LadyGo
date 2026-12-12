@@ -26,7 +26,7 @@ assert.ok(!app.includes('findDrivingRoutes([pickup, destination]'), 'Passenger r
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
 assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
-assert.ok(supabaseConfig.includes('[functions.pricing-service]\\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
+assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
