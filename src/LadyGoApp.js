@@ -2047,7 +2047,7 @@ export default function LadyGoApp() {
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
+    <View style={st.authLogo}><Image source={require('../icon.png')} style={st.authBrandMark} resizeMode="contain"/><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · КМВ</Text></View></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
@@ -2365,10 +2365,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
     </ScrollView>}
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
-      <View style={st.rowBetween}>
-        <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки"/>
-        <TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>
-      </View>
+      <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки" action={<TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading} style={st.adminRefresh}>{notificationsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
       {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
       {notificationsLoading ? <ActivityIndicator color={P.green}/> : notifications.length === 0 ? <View style={st.emptyCard}><Text style={st.heading}>Пока нет уведомлений</Text><Text style={st.muted}>Здесь появятся обновления по заказам и ответы поддержки.</Text></View> : notifications.map(item => <TouchableOpacity key={item.id} activeOpacity={0.8} onPress={() => markNotificationRead(item)} style={[st.notificationCard, !item.read_at && st.notificationUnread]}>
         <View style={st.rowBetween}><Text style={st.notificationTitle}>{item.title || 'Уведомление LadyGo'}</Text>{!item.read_at && <View style={st.notificationUnreadDot}/>}</View>
@@ -2409,16 +2406,7 @@ export default function LadyGoApp() {
         </View>}
         {active[0] && renderTripChat()}
         {!active[0] && <View style={st.driverMapCard}><MapPanel pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
-        <View style={st.driverHeader}>
-          <View style={{flex:1}}>
-            <Text style={st.driverEyebrow}>РАБОЧИЙ РАЗДЕЛ</Text>
-            <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль"/>
-            <Text style={st.driverSubtitle}>Профиль водителя и данные автомобиля</Text>
-          </View>
-          <TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>
-            {driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль" action={<TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>{driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}</TouchableOpacity>}/>
         <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
           <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
           <View style={{flex:1}}>
@@ -2608,6 +2596,10 @@ const st = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: '#F3F7F4' },
   auth: { flex: 1, backgroundColor: '#F3F7F4', paddingHorizontal: 22, paddingVertical: 28, justifyContent: 'center' },
   authLogo: { alignItems: 'center', marginBottom: 28 },
+  authBrandMark: { width: 76, height: 76, borderRadius: 24, marginBottom: 10 },
+  authBrandPill: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 13, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: '#E8F5EC' },
+  authBrandDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
+  authBrandPillText: { color: P.green, fontSize: 9, lineHeight: 13, fontWeight: '900', letterSpacing: 0.9 },
   logo: { color: P.green, fontSize: 48, fontWeight: '900', letterSpacing: -2.6 },
   tagline: { color: P.muted, fontSize: 14, lineHeight: 20, marginTop: 6, fontWeight: '600', letterSpacing: 0.2 },
   authCard: { gap: 16, backgroundColor: P.white, borderRadius: 28, padding: 23, borderWidth: 1, borderColor: '#E1EAE4', shadowColor: '#173A27', shadowOpacity: 0.08, shadowRadius: 22, shadowOffset: { width: 0, height: 9 }, elevation: 4 },
