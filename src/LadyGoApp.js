@@ -567,6 +567,8 @@ export default function LadyGoApp() {
   const [driverLocation, setDriverLocation] = useState(null);
   const [driverRoute, setDriverRoute] = useState([]);
   const [driverRouteInfo, setDriverRouteInfo] = useState(null);
+  const [driverRouteError, setDriverRouteError] = useState('');
+  const [driverRouteRefresh, setDriverRouteRefresh] = useState(0);
   const [driverVehicle, setDriverVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
@@ -893,9 +895,19 @@ export default function LadyGoApp() {
   }, [profile?.role, session?.user?.id]);
 
   useEffect(() => {
-    if (profile?.role !== 'driver') { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    if (profile?.role !== 'driver') {
+      setDriverRoute([]);
+      setDriverRouteInfo(null);
+      setDriverRouteError('');
+      return;
+    }
     const active = driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status));
-    if (!active) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    if (!active) {
+      setDriverRoute([]);
+      setDriverRouteInfo(null);
+      setDriverRouteError('');
+      return;
+    }
     let alive = true;
     const buildDriverRoute = async () => {
       const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
@@ -903,22 +915,43 @@ export default function LadyGoApp() {
       const toPickup = active.status === 'accepted' && driverLocation && pickupPoint;
       const origin = toPickup ? driverLocation : pickupPoint;
       const target = toPickup ? pickupPoint : destinationPoint;
-      if (!origin || !target) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+      if (!origin || !target || !supabase) {
+        setDriverRoute([]);
+        setDriverRouteInfo(null);
+        setDriverRouteError('Не удалось определить точки маршрута.');
+        return;
+      }
+      setDriverRouteError('');
       try {
-        const routes = await findDrivingRoutes([origin, target], { vehicleType: 'taxi' });
-        const first = routes?.[0];
-        const points = (first?.points || []).map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        if (alive && points.length > 1) {
-          const km = calculatePolylineKm(points);
-          const minutes = parseRouteMinutes(first.timeWithTraffic || first.time || first.duration || first.durationSeconds, km);
+        const { data, error } = await supabase.functions.invoke('pricing-service', {
+          body: { action: 'route', points: [origin, target] }
+        });
+        if (error) throw error;
+        if (data?.route_estimated === true) throw new Error('Точный автомобильный маршрут временно недоступен.');
+        const points = (data?.route_points || []).map(point => ({
+          latitude: Number(point.latitude), longitude: Number(point.longitude)
+        })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        if (points.length < 2) throw new Error('Сервер не вернул геометрию маршрута.');
+        if (alive) {
           setDriverRoute(points);
-          setDriverRouteInfo({ km: km.toFixed(1), minutes, label: toPickup ? 'До пассажира' : 'До пункта назначения' });
+          setDriverRouteInfo({
+            km: Number(data.distance_km).toFixed(1),
+            minutes: Math.round(Number(data.duration_min)),
+            label: toPickup ? 'До пассажира' : 'До пункта назначения'
+          });
         }
-      } catch (_) { if (alive) { setDriverRoute([]); setDriverRouteInfo(null); } }
+      } catch (error) {
+        console.warn('LadyGo driver route failed:', error?.message || error);
+        if (alive) {
+          setDriverRoute([]);
+          setDriverRouteInfo(null);
+          setDriverRouteError(translateError(error));
+        }
+      }
     };
     buildDriverRoute();
     return () => { alive = false; };
-  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude]);
+  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude, driverRouteRefresh]);
 
   useEffect(() => {
     if (profile?.role !== 'driver' || !session?.user?.id || !supabase || !Device.isDevice) return;
@@ -2558,7 +2591,10 @@ export default function LadyGoApp() {
             <View style={{ flex: 1 }}>
               <Text style={st.driverEyebrow}>НАВИГАЦИЯ ВОДИТЕЛЯ</Text>
               <Text style={st.heading}>{active[0].status === 'accepted' ? 'Маршрут к пассажиру' : active[0].status === 'arrived' ? 'Пассажир ожидает' : 'Маршрут поездки'}</Text>
-              <Text style={st.muted}>{driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Загружаем маршрут…'}</Text>
+              <Text style={st.muted}>{driverRouteError || (driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Строим маршрут…')}</Text>
+              {driverRouteError && <TouchableOpacity onPress={() => setDriverRouteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 12 }}>
+                <Text style={{ color: P.green, fontWeight: '900' }}>Повторить построение маршрута</Text>
+              </TouchableOpacity>}
             </View>
             <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
           </View>
