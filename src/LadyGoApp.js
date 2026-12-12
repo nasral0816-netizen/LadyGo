@@ -473,9 +473,6 @@ export default function LadyGoApp() {
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
   const [orders, setOrders] = useState([]);
-  const [presentationOrders, setPresentationOrders] = useState([]);
-  const [demoOrders, setDemoOrders] = useState([]);
-  const [adminDemoOrders, setAdminDemoOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
@@ -526,6 +523,7 @@ export default function LadyGoApp() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatDraft, setChatDraft] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [chatExpanded, setChatExpanded] = useState(false);
   const [ratedOrderIds, setRatedOrderIds] = useState([]);
   const [ratingOrderId, setRatingOrderId] = useState(null);
   const [ratingValue, setRatingValue] = useState(0);
@@ -540,17 +538,6 @@ export default function LadyGoApp() {
     setProfile(data || { id: u.id, email: u.email, role: 'passenger' });
     setPhone(data?.phone || u.user_metadata?.phone || '');
   }, []);
-
-  const loadDemoOrders = useCallback(async () => {
-    if (!session?.user || !supabase) return;
-    const { data, error } = await supabase.from('demo_orders')
-      .select('id,user_id,pickup_address,destination_address,estimated_price_rub,payment_method,tariff_id,status,created_at')
-      .eq('user_id', session.user.id)
-      .order('created_at', { ascending: false }).limit(100);
-    if (!error) setDemoOrders((data || []).map(item => ({
-      ...item, localPresentation: true, price_rub: item.estimated_price_rub
-    })));
-  }, [session?.user?.id]);
 
   const loadOrders = useCallback(async () => {
     if (!session?.user?.id || !supabase) return;
@@ -876,7 +863,7 @@ export default function LadyGoApp() {
     };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
-  useEffect(() => { if (session?.user) { loadOrders(); loadDemoOrders(); } }, [session, loadOrders, loadDemoOrders]);
+  useEffect(() => { if (session?.user) loadOrders(); }, [session, loadOrders]);
 
 
   useEffect(() => {
@@ -951,12 +938,6 @@ export default function LadyGoApp() {
         if (!data || data.length < pageSize) break;
       }
 
-      const { data: demoRows, error: demoError } = await supabase.from('demo_orders')
-        .select('id,user_id,pickup_address,destination_address,estimated_price_rub,payment_method,tariff_id,status,created_at')
-        .order('created_at', { ascending: false }).limit(500);
-      if (demoError) throw demoError;
-      setAdminDemoOrders(demoRows || []);
-
       const driverIds = [...new Set(allOrders.map(o => o.driver_id).filter(Boolean))];
       let profiles = [];
       let applications = [];
@@ -995,21 +976,6 @@ export default function LadyGoApp() {
       setAdminLoading(false);
     }
   }, [profile?.role]);
-
-  useEffect(() => {
-    if (!session?.user?.id || !supabase) return;
-    const isAdmin = profile?.role === 'admin';
-    const channel = supabase.channel('ladygo-demo-orders-' + session.user.id)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'demo_orders',
-        ...(isAdmin ? {} : { filter: 'user_id=eq.' + session.user.id })
-      }, () => {
-        loadDemoOrders();
-        if (isAdmin) loadAdminOrders();
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [session?.user?.id, profile?.role, loadDemoOrders, loadAdminOrders]);
 
   const loadAdminApplications = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
@@ -1881,8 +1847,137 @@ export default function LadyGoApp() {
     ]);
   };
 
-  const chatOrder = null;
-  const renderTripChat = () => null;
+  const loadTripMessages = useCallback(async orderId => {
+    if (!orderId || !session?.user?.id || !supabase) return;
+    const { data, error } = await supabase.from('trip_messages')
+      .select('id,order_id,sender_id,message,created_at')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: true })
+      .limit(100);
+    if (error) {
+      console.warn('LadyGo trip chat load failed:', error.message);
+      return;
+    }
+    setChatMessages(data || []);
+  }, [session?.user?.id]);
+
+  const activeDriverChatOrder = profile?.role === 'driver'
+    ? driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status))
+    : null;
+  const chatOrder = profile?.role === 'driver' ? activeDriverChatOrder : activeOrder;
+
+  useEffect(() => {
+    if (!chatOrder?.id || !session?.user?.id || !supabase ||
+        !['accepted','arrived','in_progress'].includes(chatOrder.status)) {
+      setChatMessages([]);
+      setChatExpanded(false);
+      return;
+    }
+    let alive = true;
+    const refresh = async () => {
+      const { data, error } = await supabase.from('trip_messages')
+        .select('id,order_id,sender_id,message,created_at')
+        .eq('order_id', chatOrder.id)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      if (error) {
+        console.warn('LadyGo trip chat refresh failed:', error.message);
+        return;
+      }
+      if (alive) setChatMessages(data || []);
+    };
+    refresh();
+    const channel = supabase.channel('ladygo-trip-chat-' + chatOrder.id)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'trip_messages',
+        filter: 'order_id=eq.' + chatOrder.id
+      }, refresh)
+      .subscribe();
+    const poll = setInterval(refresh, 12000);
+    return () => {
+      alive = false;
+      clearInterval(poll);
+      supabase.removeChannel(channel);
+    };
+  }, [chatOrder?.id, chatOrder?.status, session?.user?.id]);
+
+  const sendTripMessage = async () => {
+    const message = chatDraft.trim();
+    if (!message || message.length > 2000 || !chatOrder?.id || !session?.user?.id || chatSending) return;
+    setChatSending(true);
+    try {
+      const { error } = await supabase.from('trip_messages').insert({
+        order_id: chatOrder.id,
+        sender_id: session.user.id,
+        message
+      });
+      if (error) throw error;
+      setChatDraft('');
+      await loadTripMessages(chatOrder.id);
+    } catch (error) {
+      Alert.alert('Не удалось отправить сообщение', translateError(error));
+    } finally {
+      setChatSending(false);
+    }
+  };
+
+  const renderTripChat = () => {
+    if (!chatOrder?.id || !['accepted','arrived','in_progress'].includes(chatOrder.status)) return null;
+    return <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 10 }}>
+      <TouchableOpacity
+        onPress={() => setChatExpanded(value => !value)}
+        accessibilityRole="button"
+        accessibilityLabel={chatExpanded ? 'Свернуть чат поездки' : 'Открыть чат поездки'}
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: P.ink, fontSize: 15, fontWeight: '900' }}>Чат поездки</Text>
+          <Text style={{ color: P.muted, fontSize: 11 }}>Связь с {profile?.role === 'driver' ? 'пассажиром' : 'водителем'}</Text>
+        </View>
+        <Text style={{ color: P.green, fontWeight: '900' }}>{chatExpanded ? 'Свернуть ▲' : 'Открыть чат ▼'}</Text>
+      </TouchableOpacity>
+      {chatExpanded && <>
+        <ScrollView style={{ maxHeight: 210 }} contentContainerStyle={{ gap: 8 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          {chatMessages.length === 0
+            ? <Text style={{ color: P.muted, fontSize: 12, paddingVertical: 10 }}>Сообщений пока нет. Напишите участнику поездки.</Text>
+            : chatMessages.map(item => {
+              const own = item.sender_id === session?.user?.id;
+              return <View key={item.id} style={{
+                alignSelf: own ? 'flex-end' : 'flex-start',
+                maxWidth: '88%', paddingHorizontal: 11, paddingVertical: 8,
+                borderRadius: 13, backgroundColor: own ? '#E6F5EC' : '#F3F5F3',
+                borderWidth: 1, borderColor: own ? '#C8E8D4' : P.line
+              }}>
+                <Text style={{ color: P.ink, fontSize: 13 }}>{item.message}</Text>
+                <Text style={{ color: P.muted, fontSize: 9, marginTop: 4 }}>
+                  {own ? 'Вы' : profile?.role === 'driver' ? 'Пассажир' : 'Водитель'}
+                  {item.created_at ? ' · ' + new Date(item.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}
+                </Text>
+              </View>;
+            })}
+        </ScrollView>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <TextInput
+            value={chatDraft}
+            onChangeText={setChatDraft}
+            placeholder={profile?.role === 'driver' ? 'Сообщение пассажиру…' : 'Сообщение водителю…'}
+            multiline
+            maxLength={2000}
+            style={{ flex: 1, minHeight: 44, maxHeight: 96, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: P.line, color: P.ink, backgroundColor: '#FFFFFF', textAlignVertical: 'center' }}
+          />
+          <TouchableOpacity
+            onPress={sendTripMessage}
+            disabled={!chatDraft.trim() || chatSending}
+            accessibilityRole="button"
+            accessibilityLabel="Отправить сообщение"
+            style={{ minWidth: 48, minHeight: 48, borderRadius: 13, backgroundColor: !chatDraft.trim() || chatSending ? '#A7C9B4' : P.green, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {chatSending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 19, fontWeight: '900' }}>➤</Text>}
+          </TouchableOpacity>
+        </View>
+      </>}
+    </View>;
+  };
 
   // Only the server-issued quote is authoritative. Never show a separate
   // client-side preview formula as if it were the tariff price.
@@ -1901,7 +1996,7 @@ export default function LadyGoApp() {
       <TouchableOpacity style={st.primaryBtn} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
       <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
-    <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+    <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
   </SafeAreaView>;
 
   if (searchField) return <SafeAreaView style={st.searchScreen}>
@@ -2002,75 +2097,18 @@ export default function LadyGoApp() {
         </View>
         {renderTripChat()}
       </>}
-      {!activeOrder && orders.length + demoOrders.length + presentationOrders.length === 0 ? <View style={st.emptyCard}><Text style={st.emptyIcon}>⌁</Text><Text style={st.heading}>Нет сохранённых маршрутов</Text><Text style={st.muted}>Сохранённые маршруты появятся здесь.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Сохранить маршрут</Text></TouchableOpacity></View> :
-        [...demoOrders, ...presentationOrders, ...orders].map(o => {
+      {!activeOrder && orders.length === 0 ? <View style={st.emptyCard}><Text style={st.emptyIcon}>⌁</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={st.muted}>Здесь появятся реальные завершённые и отменённые заказы.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
+        orders.map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
-            {o.localPresentation && <Text style={st.footnote}>Тестовая запись — не отправлена водителям</Text>}
             <View style={st.rowBetween}><Text style={st.orderStatus}>{STATUS[o.status] || o.status}</Text><Text style={st.orderDate}>{new Date(o.created_at).toLocaleDateString('ru-RU')}</Text></View>
-            <Text style={st.orderAddress}>●  {o.pickup_address}</Text>
-            <Text style={st.orderAddress}>●  {o.destination_address}</Text>
-            {o.localPresentation && o.virtual_driver && <>
-              <View style={{ marginTop: 12, padding: 13, borderRadius: 14, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', gap: 8 }}>
-                <Text style={{ color: P.green, fontSize: 11, fontWeight: '900' }}>ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#E8DEC9', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: P.green, fontSize: 20, fontWeight: '900' }}>В</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: P.ink, fontSize: 16, fontWeight: '900' }}>{o.virtual_driver}</Text>
-                    <Text style={{ color: P.muted, fontSize: 12 }}>Условный профиль · не реальный водитель</Text>
-                  </View>
-                </View>
-                <Text style={{ color: P.ink, fontWeight: '800' }}>Lada Granta · белая</Text>
-                <Text style={{ color: P.muted, fontSize: 12 }}>А000АА 26 · условный номер</Text>
-                <View style={{ height: 1, backgroundColor: '#E8DEC9', marginVertical: 3 }} />
-                <Text style={{ color: P.ink, fontWeight: '800' }}>Состояние поездки</Text>
-                {[
-                  ['accepted', 'Водитель принял заказ'],
-                  ['arrived', 'Водитель на месте'],
-                  ['in_progress', 'Поездка началась'],
-                  ['completed', 'Поездка завершена']
-                ].map(([status, label], index) => {
-                  const sequence = ['accepted', 'arrived', 'in_progress', 'completed'];
-                  const currentIndex = sequence.indexOf(o.status);
-                  const done = currentIndex >= index;
-                  return <View key={status} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: done ? P.green : '#B8AEB4', fontSize: 16 }}>{done ? '●' : '○'}</Text>
-                    <Text style={{ color: done ? P.ink : P.muted, fontSize: 12, fontWeight: done ? '800' : '500' }}>{label}</Text>
-                  </View>;
-                })}
-                <Text style={{ color: P.muted, fontSize: 11 }}>Этапы переключаются вручную только в локальной тестовой записи.</Text>
-                {o.status !== 'completed' && o.status !== 'cancelled' && <TouchableOpacity
-                  onPress={() => setPresentationOrders(rows => rows.map(item => {
-                    if (item.id !== o.id) return item;
-                    const sequence = ['accepted', 'arrived', 'in_progress', 'completed'];
-                    const index = sequence.indexOf(item.status);
-                    return { ...item, status: sequence[Math.min(index + 1, sequence.length - 1)] };
-                  }))}
-                  style={{ backgroundColor: P.green, borderRadius: 11, padding: 11, alignItems: 'center', marginTop: 4 }}>
-                  <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Следующий этап (тест)</Text>
-                </TouchableOpacity>}
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, gap: 4 }}>
-                  <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>Данные тестовой поездки</Text>
-                  <Text style={{ color: P.muted, fontSize: 11 }}>Тариф: {o.tariff_id === 'comfort' ? 'Детский' : o.tariff_id === 'comfort_plus' ? 'Доставка' : 'Женский'}</Text>
-                  <Text style={{ color: P.muted, fontSize: 11 }}>Оплата: {o.payment_method === 'cash' ? 'Наличные' : o.payment_method === 'card' ? 'Карта (симуляция)' : (o.payment_method || 'Не выбрана')}</Text>
-                  <Text style={{ color: P.muted, fontSize: 11 }}>Расчётная стоимость: {fmt(o.estimated_price_rub || o.price_rub || 0)}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка водителю', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DEC9', padding: 10, alignItems: 'center' }}>
-                    <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>☎ Тест звонка водителю</Text>
-                    <Text style={{ color: P.muted, fontSize: 10 }}>Без реального вызова</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => Alert.alert('Тест звонка пассажиру', 'Проверка интерфейса завершена. Реальный вызов и передача номера не выполняются в локальном тестовом режиме.')} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: '#E8DEC9', padding: 10, alignItems: 'center' }}>
-                    <Text style={{ color: P.ink, fontWeight: '800', fontSize: 12 }}>☎ Тест звонка пассажиру</Text>
-                    <Text style={{ color: P.muted, fontSize: 10 }}>Без реального вызова</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </>}
-            <View style={st.rowBetween}><Text style={st.orderPrice}>{o.price_rub ? fmt(o.price_rub) : 'Цена уточняется'}</Text>{o.status === 'new' && <TouchableOpacity onPress={() => cancelOrder(o)}><Text style={st.cancelText}>Отменить</Text></TouchableOpacity>}</View>
+            <Text style={st.orderAddress}>● {o.pickup_address}</Text>
+            <Text style={st.orderAddress}>● {o.destination_address}</Text>
+            <View style={st.rowBetween}>
+              <Text style={st.orderPrice}>{fmt(o.price_rub || o.estimated_price_rub || 0)}</Text>
+              {o.status === 'new' && <TouchableOpacity onPress={() => cancelOrder(o)}><Text style={st.cancelText}>Отменить</Text></TouchableOpacity>}
+            </View>
             {o.driver_id && o.status === 'completed' && <Text style={st.ratingSummary}>Оценка водителя: ★ {driverStats?.average_rating ? Number(driverStats.average_rating).toFixed(1) : '—'} {driverStats?.rating_count ? '(' + driverStats.rating_count + ')' : ''}</Text>}
             {canRate && <View style={st.rateBox}>
               <Text style={st.rateTitle}>Оцени поездку</Text>
@@ -2205,25 +2243,6 @@ export default function LadyGoApp() {
           <View style={st.rowBetween}><Text style={st.orderPrice}>{o.price_rub?fmt(o.price_rub):o.estimated_price_rub?fmt(o.estimated_price_rub):'Цена не указана'}</Text><Text style={st.muted}>ID: {String(o.id).slice(0,8)}</Text></View>
         </View>)}
       </>}
-      {adminDemoOrders.length > 0 && <>
-        <View style={[st.rowBetween,{marginTop:18}]}>
-          <Text style={st.heading}>Сохранённые тестовые заявки</Text>
-          <Text style={st.muted}>{adminDemoOrders.length}</Text>
-        </View>
-        {adminDemoOrders.map(o=><View key={'demo-'+o.id} style={st.orderCard}>
-          <View style={st.rowBetween}>
-            <Text style={st.orderStatus}>{STATUS[o.status]||o.status}</Text>
-            <Text style={st.orderDate}>{new Date(o.created_at).toLocaleString('ru-RU')}</Text>
-          </View>
-          <Text style={st.orderAddress}>● {o.pickup_address}</Text>
-          <Text style={st.orderAddress}>● {o.destination_address}</Text>
-          <View style={st.rowBetween}>
-            <Text style={st.orderPrice}>{fmt(o.estimated_price_rub)}</Text>
-            <Text style={st.muted}>Аккаунт: {String(o.user_id).slice(0,8)} · ID: {String(o.id).slice(0,8)}</Text>
-          </View>
-          <Text style={st.footnote}>Тестовая запись · не передана водителю</Text>
-        </View>)}
-      </>}
       <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
     </ScrollView>}
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
@@ -2265,6 +2284,7 @@ export default function LadyGoApp() {
             route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
           <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
         </View>}
+        {active[0] && renderTripChat()}
         <View style={st.driverHeader}>
           <View style={{flex:1}}>
             <Text style={st.driverEyebrow}>РАБОЧИЙ РАЗДЕЛ</Text>
