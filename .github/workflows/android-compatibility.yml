@@ -239,7 +239,7 @@ jobs:
 
   publish:
     needs: [apk-integrity, api28-36, api37]
-    if: always() && needs.apk-integrity.result == 'success' && needs.api28-36.result == 'success'
+    if: always() && needs['apk-integrity'].result == 'success' && needs['api28-36'].result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - name: Download verified APK
