@@ -40,6 +40,8 @@ assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripM
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
+assert.ok(app.includes('photon.komoot.io/api/?q=') && app.includes('Yandex geocoder timeout'), 'Address search has a timed Photon fallback when Yandex is unavailable');
+assert.ok(app.includes('distance <= 350') && app.includes('explicitTargetCity'), 'Address search biases results to the current region while allowing explicit KMV city searches');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
