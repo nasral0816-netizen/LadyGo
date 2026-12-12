@@ -50,7 +50,11 @@ export function StatusPill({ label, tone = 'neutral' }) {
     : tone === 'warning' ? styles.pillWarning
     : tone === 'danger' ? styles.pillDanger
     : styles.pillNeutral;
-  return <View style={[styles.statusPill, toneStyle]}><Text style={[styles.statusPillText, toneStyle]}>{label}</Text></View>;
+  const textTone = tone === 'success' ? styles.pillSuccessText
+    : tone === 'warning' ? styles.pillWarningText
+    : tone === 'danger' ? styles.pillDangerText
+    : styles.pillNeutralText;
+  return <View style={[styles.statusPill, toneStyle]}><Text style={[styles.statusPillText, textTone]}>{label}</Text></View>;
 }
 
 export function IconTile({ children, tone = 'brand', size = 46 }) {
@@ -94,10 +98,14 @@ const styles = {
   metricDetail: { color: C.text.muted, fontSize: 10, lineHeight: 14 },
   statusPill: { alignSelf: 'flex-start', borderRadius: R.pill, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6 },
   statusPillText: { fontSize: 10, lineHeight: 13, fontWeight: '900' },
-  pillSuccess: { backgroundColor: '#E8F5EC', borderColor: '#C8E6D2', color: '#147544' },
-  pillWarning: { backgroundColor: '#FFF5E5', borderColor: '#F3DFB9', color: '#94620F' },
-  pillDanger: { backgroundColor: '#FCEDEA', borderColor: '#F0D0CA', color: '#A53D31' },
-  pillNeutral: { backgroundColor: C.surface.subtle, borderColor: C.border.subtle, color: C.text.secondary },
+  pillSuccess: { backgroundColor: '#E8F5EC', borderColor: '#C8E6D2' },
+  pillSuccessText: { color: '#147544' },
+  pillWarning: { backgroundColor: '#FFF5E5', borderColor: '#F3DFB9' },
+  pillWarningText: { color: '#94620F' },
+  pillDanger: { backgroundColor: '#FCEDEA', borderColor: '#F0D0CA' },
+  pillDangerText: { color: '#A53D31' },
+  pillNeutral: { backgroundColor: C.surface.subtle, borderColor: C.border.subtle },
+  pillNeutralText: { color: C.text.secondary },
   iconTile: { backgroundColor: C.brand.soft, alignItems: 'center', justifyContent: 'center' },
   iconTileNeutral: { backgroundColor: C.surface.subtle },
   actionButton: { minHeight: T.sizes.button, borderRadius: R.lg, paddingHorizontal: 18, backgroundColor: C.brand.primary, alignItems: 'center', justifyContent: 'center' },
