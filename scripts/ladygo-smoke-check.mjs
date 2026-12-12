@@ -6,9 +6,12 @@ const require = createRequire(import.meta.url);
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
+process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
+if (previousMapKey === undefined) delete process.env.YANDEX_MAPKIT_API_KEY; else process.env.YANDEX_MAPKIT_API_KEY = previousMapKey;
 const yandexPlugin = dynamicConfig.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit');
-assert.equal(yandexPlugin?.[1]?.apiKey, '8db386a3-aa8a-4527-a507-3ad5ab6fd77b', 'The last known LadyGo MapKit key is injected at build time');
+assert.equal(yandexPlugin?.[1]?.apiKey, 'ladygo-smoke-test-key', 'Yandex MapKit key is injected from the retained GitHub secret at build time');
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
