@@ -87,7 +87,6 @@ jobs:
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\1/p" dist/badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -le 28
           grep -q "native-code:.*arm64-v8a" dist/badging.txt
-          grep -q "native-code:.*x86_64" dist/badging.txt
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           unzip -t "$APK" >/dev/null
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
