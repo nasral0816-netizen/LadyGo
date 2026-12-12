@@ -13,6 +13,7 @@ import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
 import { LadyGoTheme } from './design-system';
+import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconTile } from './LadyGoUI';
 
 
 Notifications.setNotificationHandler({
@@ -2127,10 +2128,11 @@ export default function LadyGoApp() {
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled">
-        <View style={st.sheetIntro}><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Выберите точки маршрута</Text></View>
+        <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>КМВ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
+        {savedPlaces.length > 0 && <View style={st.quickPlacesBlock}><SectionHeader title="Избранные адреса" subtitle="Быстрый выбор сохранённого места"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.quickPlacesRow}>{savedPlaces.slice(0,8).map(place=><TouchableOpacity key={place.id} style={st.quickPlaceChip} onPress={()=>chooseSavedPlace(place)}><IconTile size={34}><LineIcon name="pin" size={17}/></IconTile><View style={{flex:1,minWidth:0}}><Text style={st.quickPlaceName} numberOfLines={1}>{place.label}</Text><Text style={st.quickPlaceAddress} numberOfLines={1}>{place.address}</Text></View></TouchableOpacity>)}</ScrollView></View>}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
           <TouchableOpacity
             disabled={!pickup}
@@ -2157,8 +2159,8 @@ export default function LadyGoApp() {
         </View>}
         {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
-        <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
+        <SectionHeader title="Выберите поездку" subtitle="Три понятных тарифа без лишних опций"/><View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
+          <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text><Text style={st.tariffSub}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose}>Выбрать</Text>}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Доступность карты зависит от сети. Если карта не загрузилась, повторите загрузку или укажите адрес вручную.</Text></View>
         <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
@@ -2177,7 +2179,7 @@ export default function LadyGoApp() {
       </ScrollView>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent}>
-      <Text style={st.pageTitle}>Мои поездки</Text>
+      <ScreenHeader eyebrow="Личная поездка" title="Мои поездки" subtitle="Текущие заказы и история поездок"/>
       {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
         <View style={st.rowBetween}>
           <Text style={st.orderStatus}>{STATUS[activeOrder.status]||activeOrder.status}</Text>
@@ -2257,9 +2259,9 @@ export default function LadyGoApp() {
         </TouchableOpacity>
       </View>
       <View style={st.adminStats}>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminApplications.filter(x=>x.status==='pending').length}</Text><Text style={st.adminStatLabel}>Заявки на проверке</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.is_on_line).length}</Text><Text style={st.adminStatLabel}>На линии сейчас</Text></View>
-        <View style={st.adminStat}><Text style={st.adminStatValue}>{adminDrivers.filter(x=>x.freeze).length}</Text><Text style={st.adminStatLabel}>Заморожено</Text></View>
+        <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon="▤"/>
+        <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon="●"/>
+        <MetricCard value={adminDrivers.filter(x=>x.freeze).length} label="Заморожено" icon="Ⅱ"/>
       </View>
       <View style={st.adminTabs}>
         {[
@@ -2373,7 +2375,7 @@ export default function LadyGoApp() {
     </ScrollView>}
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
       <View style={st.rowBetween}>
-        <Text style={st.pageTitle}>Уведомления</Text>
+        <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки"/>
         <TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>
       </View>
       {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
@@ -2415,10 +2417,11 @@ export default function LadyGoApp() {
           <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
         </View>}
         {active[0] && renderTripChat()}
+        {!active[0] && <View style={st.driverMapCard}><MapPanel pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
         <View style={st.driverHeader}>
           <View style={{flex:1}}>
             <Text style={st.driverEyebrow}>РАБОЧИЙ РАЗДЕЛ</Text>
-            <Text style={st.pageTitle}>Панель водителя</Text>
+            <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль"/>
             <Text style={st.driverSubtitle}>Профиль водителя и данные автомобиля</Text>
           </View>
           <TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>
@@ -2438,9 +2441,9 @@ export default function LadyGoApp() {
           </TouchableOpacity>
         </View>
         <View style={st.adminStats}>
-          <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>o.offer_id).length}</Text><Text style={st.adminStatLabel}>Предложения</Text></View>
-          <View style={st.adminStat}><Text style={st.adminStatValue}>{driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length}</Text><Text style={st.adminStatLabel}>Активные</Text></View>
-          <View style={st.adminStat}><Text style={st.adminStatValue}>{fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))}</Text><Text style={st.adminStatLabel}>Заработано</Text></View>
+          <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon="↗"/>
+          <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
+          <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon="₽"/>
         </View>
         <View style={st.adminTabs}>
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
@@ -2506,7 +2509,7 @@ export default function LadyGoApp() {
       </ScrollView>;
     })()}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
-      <Text style={st.pageTitle}>Анкета водителя</Text>
+      <ScreenHeader eyebrow="Подключение к LadyGo" title="Анкета водителя" subtitle="Заполни данные — администратор проверит заявку"/>
       <Text style={st.formIntro}>Заполни поля по порядку. Звёздочкой отмечены обязательные данные. После отправки заявку проверит администратор.</Text>
       <Text style={st.formLabel}>ФИО полностью *</Text>
       <TextInput style={st.authInput} placeholder="Например: Иванов Иван Иванович" placeholderTextColor="#8A8377" value={application.full_name} onChangeText={v=>setApplication(p=>({...p,full_name:v}))} autoCapitalize="words" returnKeyType="next"/>
@@ -2539,7 +2542,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>К работе допускаются только совершеннолетние кандидаты после проверки документов администратором.</Text>
     </ScrollView>}
     {tab === 'support' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
-      <Text style={st.pageTitle}>Поддержка LadyGo</Text>
+      <ScreenHeader eyebrow="Мы на связи" title="Поддержка" subtitle="Опиши вопрос — обращение попадёт в систему"/>
       <Text style={st.formIntro}>Сначала укажи тему, затем подробно опиши вопрос. Обращение сохранится в системе и будет доступно администратору.</Text>
       <Text style={st.formLabel}>Тема обращения</Text>
       <TextInput style={st.authInput} value={supportSubject} onChangeText={setSupportSubject} placeholder="Например: Не могу войти в аккаунт" placeholderTextColor="#8A8377" maxLength={120} returnKeyType="next"/>
@@ -2554,7 +2557,7 @@ export default function LadyGoApp() {
         {ticket.admin_reply ? <Text style={st.adminDetail}>Ответ поддержки: {ticket.admin_reply}</Text> : <Text style={st.muted}>Ожидает ответа</Text>}
       </View>)}
     </ScrollView>}
-    {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><Text style={st.pageTitle}>Профиль</Text>
+    {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><ScreenHeader eyebrow="Личный кабинет" title="Профиль" subtitle="Данные аккаунта и настройки сервиса"/>
       <View style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><Text style={st.muted}>{profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'}</Text></View>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><Text style={st.profileRowIcon}>◷</Text><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
