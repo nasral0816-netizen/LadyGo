@@ -24,6 +24,11 @@ assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Not
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
 assert.ok(app.includes('Location.reverseGeocodeAsync(point)'), 'Pickup GPS coordinates are reverse-geocoded natively');
+assert.ok(app.includes("from '@maplibre/maplibre-react-native'"), 'MapLibre native fallback is included in the application');
+assert.ok(app.includes('onMapLoaded={({ nativeEvent }) => {'), 'Yandex MapKit map tile rendering is observed before accepting the map as loaded');
+assert.ok(app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'MapLibre style-load failures are surfaced to the user');
+assert.ok(app.includes("setMapProvider('maplibre')"), 'The app switches to the independent MapLibre fallback when Yandex map loading fails');
+assert.ok(app.includes('tiles.openfreemap.org/styles/liberty'), 'MapLibre fallback uses the configured OpenFreeMap style');
 assert.ok(app.includes('photon.komoot.io/reverse') && app.includes('nominatim.openstreetmap.org/reverse'), 'Pickup address has two independent network geocoding fallbacks');
 assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
@@ -31,6 +36,10 @@ assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(app.includes('LadyGo работает без VPN.'), 'Passenger UI clearly states VPN is not required');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
+assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
+assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
+assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
+assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
