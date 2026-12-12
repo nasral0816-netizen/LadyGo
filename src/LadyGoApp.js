@@ -305,13 +305,16 @@ function normalizeRussianNationalPhone(value) {
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
+  const isPickup = icon === 'pickup';
   return <View style={st.field}>
-    <View style={st.fieldIconWrap}><LineIcon name={icon === 'pickup' ? 'navigation' : 'pin'} size={23} color={P.green}/></View>
-    <View style={{ flex: 1 }}>
-      <Text style={st.fieldLabel}>{label}</Text>
-      <Text numberOfLines={1} style={[st.fieldInput, !value && { color: "#8C918B" }]}>{value || placeholder}</Text>
+    <View style={[st.fieldIconWrap, isPickup ? st.fieldIconPickup : st.fieldIconDestination]}>
+      <LineIcon name={isPickup ? 'navigation' : 'pin'} size={20} color={P.green}/>
     </View>
-    <Text style={st.fieldChevron}>›</Text>
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={st.fieldLabel}>{label}</Text>
+      <Text numberOfLines={1} ellipsizeMode="tail" style={[st.fieldInput, !value && st.fieldPlaceholder]}>{value || placeholder}</Text>
+    </View>
+    <LineIcon name="chevron-right" size={19} color={P.muted}/>
   </View>;
 }
 
@@ -2124,6 +2127,7 @@ export default function LadyGoApp() {
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled">
+        <View style={st.sheetIntro}><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Выберите точки маршрута</Text></View>
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
@@ -2600,13 +2604,13 @@ export default function LadyGoApp() {
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F5F8F6' },
+  screen: { flex: 1, backgroundColor: LadyGoTheme.colors.surface.subtle },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: P.white },
-  auth: { flex: 1, backgroundColor: '#F5F8F6', paddingHorizontal: 22, paddingVertical: 24, justifyContent: 'center' },
+  auth: { flex: 1, backgroundColor: LadyGoTheme.colors.surface.subtle, paddingHorizontal: LadyGoLayout.screenHorizontalPadding, paddingVertical: 24, justifyContent: 'center' },
   authLogo: { alignItems: 'center', marginBottom: 38 },
   logo: { color: P.green, fontSize: 42, fontWeight: '900', letterSpacing: -2 },
   tagline: { color: P.muted, fontSize: 15, marginTop: 4 },
-  authCard: { gap: 14, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: P.line, elevation: 3 },
+  authCard: { gap: 14, backgroundColor: P.white, borderRadius: LadyGoTheme.radius.xl, padding: LadyGoTheme.spacing.xl, borderWidth: 1, borderColor: P.line, ...LadyGoTheme.elevation.card },
   heading: { color: P.ink, fontSize: 25, lineHeight: 32, fontWeight: '900', letterSpacing: -0.35, flexShrink: 1 },
   authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 15, paddingHorizontal: 15, paddingVertical: 14, minHeight: 56, fontSize: 16, color: P.ink, backgroundColor: '#FFFFFF' },
   formIntro: { color: P.muted, fontSize: 15, lineHeight: 24, marginBottom: 8 },
@@ -2620,7 +2624,7 @@ const st = StyleSheet.create({
   notificationBody: { color: P.ink, fontSize: 15, lineHeight: 23 },
   notificationDate: { color: P.muted, fontSize: 11 },
   notificationUnreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  primaryBtn: { backgroundColor: P.green, minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, elevation: 2 },
+  primaryBtn: { backgroundColor: P.green, minHeight: LadyGoTheme.sizes.button, borderRadius: LadyGoTheme.radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, elevation: 2 },
   primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', textAlign: 'center', lineHeight: 22 },
   phoneOrderBtn: { minHeight: 56, borderRadius: 18, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
@@ -2782,30 +2786,35 @@ const st = StyleSheet.create({
   mapLabel: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, elevation: 2, borderWidth: 1, borderColor: P.line },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
-  sheet: { flex: 1, minHeight: 180, backgroundColor: '#FFFFFF', borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: -18, zIndex: 20, elevation: 18, overflow: 'hidden' },
-  sheetContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, gap: 11 },
+  sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -20, zIndex: 20, ...LadyGoTheme.elevation.sheet, overflow: 'hidden' },
+  sheetContent: { paddingHorizontal: LadyGoLayout.screenHorizontalPadding, paddingTop: 8, paddingBottom: 32, gap: 12 },
+  sheetIntro: { paddingTop: 2, paddingBottom: 3, gap: 3 },
+  sheetTitle: { color: P.ink, fontSize: 24, lineHeight: 30, fontWeight: '900', letterSpacing: -0.5 },
+  sheetSubtitle: { color: P.muted, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   sheetHandleWrap: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingBottom: 3, zIndex: 21, elevation: 2 },
   sheetHandleHint: { display: 'none' },
   sheetHandle: { width: 38, height: 4, borderRadius: 4, backgroundColor: '#D5DED8', alignSelf: 'center', marginBottom: 3 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cityPill: { backgroundColor: P.pale, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20 },
   cityPillText: { color: P.green, fontSize: 11, fontWeight: '800' },
-  field: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E9E3', borderRadius: 16, elevation: 1 },
-  fieldIconWrap: { width: 34, alignItems: 'center', justifyContent: 'center' },
-  fieldChevron: { color: P.ink, fontSize: 27, fontWeight: '300', paddingLeft: 5 },
+  field: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 15, paddingVertical: 12, backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: LadyGoTheme.radius.lg },
+  fieldIconWrap: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  fieldIconPickup: { backgroundColor: LadyGoTheme.colors.brand.soft },
+  fieldIconDestination: { backgroundColor: LadyGoTheme.colors.surface.tinted },
+  fieldPlaceholder: { color: LadyGoTheme.colors.text.muted },
   fieldIcon: { color: P.green, fontSize: 16, fontWeight: '900' },
-  fieldLabel: { color: P.muted, fontSize: 11, lineHeight: 15, fontWeight: '700' },
-  fieldInput: { color: P.ink, fontSize: 14, lineHeight: 20, padding: 0, marginTop: 2, minHeight: 21 },
+  fieldLabel: { color: P.muted, fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 0.25 },
+  fieldInput: { color: P.ink, fontSize: 15, lineHeight: 21, padding: 0, marginTop: 3, minHeight: 22, fontWeight: '700' },
   connector: { height: 7, width: 1, backgroundColor: '#D5E6DA', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
   locateRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
   locateRowIcon: { color: P.green, fontSize: 18 },
   locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
-  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F0F6F1', padding: 14, borderRadius: 16, minHeight: 58, borderWidth: 1, borderColor: P.line },
+  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: LadyGoTheme.colors.brand.soft, padding: 15, borderRadius: LadyGoTheme.radius.lg, minHeight: 60, borderWidth: 1, borderColor: P.line },
   routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
   sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '900', marginTop: 10, marginBottom: 3 },
   tariffs: { flexDirection: 'row', gap: 9, marginTop: 4 },
-  tariff: { flex: 1, minHeight: 92, borderWidth: 1, borderColor: P.line, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, paddingVertical: 9, gap: 6, backgroundColor: '#FFFFFF' },
-  tariffSelected: { borderColor: P.green, backgroundColor: '#EEF6F0', borderWidth: 2, elevation: 2 },
+  tariff: { flex: 1, minHeight: 102, borderWidth: 1, borderColor: P.line, borderRadius: LadyGoTheme.radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 10, gap: 7, backgroundColor: P.white },
+  tariffSelected: { borderColor: P.green, backgroundColor: LadyGoTheme.colors.brand.soft, borderWidth: 1.5, elevation: 2 },
   tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   tariffName: { color: P.ink, fontSize: 12, lineHeight: 16, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
   tariffSub: { color: P.muted, fontSize: 10, lineHeight: 14, textAlign: 'center', flexShrink: 1 },
@@ -2824,8 +2833,8 @@ const st = StyleSheet.create({
   payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
   phoneInput: { borderWidth: 1, borderColor: P.line, borderRadius: 15, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, color: P.ink, minHeight: 56, backgroundColor: '#FFFFFF' },
   disabled: { opacity: 0.45 },
-  bottomNav: { minHeight: Platform.OS === 'android' ? 78 : 72, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', paddingBottom: Platform.OS === 'android' ? 8 : 3, paddingTop: 5, zIndex: 30, elevation: 12 },
-  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 62, paddingHorizontal: 4, paddingVertical: 4 },
+  bottomNav: { minHeight: Platform.OS === 'android' ? 80 : 74, flexDirection: 'row', borderTopWidth: 1, borderColor: P.line, backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 8 : 4, paddingTop: 7, zIndex: 30, elevation: 12 },
+  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, paddingHorizontal: 4, paddingVertical: 5 },
   navIcon: { color: '#87938A', fontSize: 24, fontWeight: '800' },
   navLabel: { color: '#87938A', fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   navActive: { color: P.green },
@@ -2839,18 +2848,18 @@ const st = StyleSheet.create({
   suggestionTitle: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
-  pageContent: { paddingHorizontal: 16, paddingTop: 18, gap: 13, paddingBottom: 34 },
-  pageTitle: { color: P.ink, fontSize: 25, lineHeight: 32, fontWeight: '900', marginBottom: 3, letterSpacing: -0.4, flexShrink: 1 },
-  emptyCard: { alignItems: 'center', padding: 28, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, borderRadius: 20, gap: 13 },
+  pageContent: { paddingHorizontal: LadyGoLayout.screenHorizontalPadding, paddingTop: 22, gap: 16, paddingBottom: 36 },
+  pageTitle: { color: P.ink, fontSize: 27, lineHeight: 34, fontWeight: '900', marginBottom: 4, letterSpacing: -0.55, flexShrink: 1 },
+  emptyCard: { alignItems: 'center', padding: 28, backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: LadyGoTheme.radius.xl, gap: 14 },
   emptyIcon: { color: P.green, fontSize: 38 },
   muted: { color: P.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' },
-  orderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 18, padding: 15, gap: 11, backgroundColor: '#FFFFFF' },
+  orderCard: { borderWidth: 1, borderColor: P.line, borderRadius: LadyGoTheme.radius.xl, padding: 18, gap: 12, backgroundColor: P.white, ...LadyGoTheme.elevation.card },
   orderStatus: { color: P.green, fontSize: 14, lineHeight: 20, fontWeight: '900' },
   orderDate: { color: P.muted, fontSize: 12, lineHeight: 17 },
   orderAddress: { color: P.ink, fontSize: 15, lineHeight: 23, flexShrink: 1 },
   orderPrice: { color: P.ink, fontSize: 18, lineHeight: 24, fontWeight: '900' },
   cancelText: { color: P.green, fontSize: 14, lineHeight: 20, fontWeight: '800' },
-  profileCard: { alignItems: 'center', backgroundColor: '#F0F6F1', borderRadius: 20, padding: 24, gap: 9 },
+  profileCard: { alignItems: 'center', backgroundColor: LadyGoTheme.colors.brand.soft, borderRadius: LadyGoTheme.radius.xl, padding: 26, gap: 10 },
   profileAvatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   profileAvatarText: { color: P.green, fontSize: 28, fontWeight: '900' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 20, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: P.line, minHeight: 68 },
