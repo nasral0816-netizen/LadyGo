@@ -549,6 +549,7 @@ export default function LadyGoApp() {
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
+  const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
@@ -1979,7 +1980,7 @@ export default function LadyGoApp() {
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, tariff]);
+  }, [pickup, destination, tariff, quoteRefresh]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
@@ -2312,7 +2313,7 @@ export default function LadyGoApp() {
           </View>
         </View>}
         {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
-        {!!quoteError && <Text style={{ color: P.muted, fontSize: 12, paddingHorizontal: 4 }}>{quoteError}</Text>}
+        {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#E8D8B5', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
         </TouchableOpacity>)}</View>
