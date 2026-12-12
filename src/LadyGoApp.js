@@ -2402,7 +2402,7 @@ export default function LadyGoApp() {
               <Text style={st.driverEyebrow}>НАВИГАЦИЯ ВОДИТЕЛЯ</Text>
               <Text style={st.heading}>{active[0].status === 'accepted' ? 'Маршрут к пассажиру' : active[0].status === 'arrived' ? 'Пассажир ожидает' : 'Маршрут поездки'}</Text>
               <Text style={st.muted}>{driverRouteError || (driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Строим маршрут…')}</Text>
-              {driverRouteInfo && <Text style={{ color: P.muted, fontSize: 9 }}>Маршрут: <Text onPress={() => Linking.openURL('https://www.geoapify.com/')}>Powered by Geoapify</Text> · © OpenStreetMap contributors</Text>}
+
               {driverRouteError && <TouchableOpacity onPress={() => setDriverRouteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 12 }}>
                 <Text style={{ color: P.green, fontWeight: '900' }}>Повторить построение маршрута</Text>
               </TouchableOpacity>}
