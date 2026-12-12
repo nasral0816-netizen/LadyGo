@@ -406,19 +406,12 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   </Animated.View>;
 }
 
-function formatRussianPhone(value) {
-  const raw = String(value || '');
-  if (raw.includes('@')) return raw;
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
-  digits = digits.slice(0, 10);
-  if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
-  let result = '+7-(' + digits.slice(0, 3);
-  if (digits.length >= 3) result += ')';
-  if (digits.length > 3) result += '-' + digits.slice(3, 6);
-  if (digits.length > 6) result += '-' + digits.slice(6, 8);
-  if (digits.length > 8) result += '-' + digits.slice(8, 10);
-  return result;
+function normalizeRussianNationalPhone(value) {
+  const digits = String(value || '').replace(/\\D/g, '');
+  const national = digits.length > 10 && (digits.startsWith('7') || digits.startsWith('8'))
+    ? digits.slice(1)
+    : digits;
+  return national.slice(0, 10);
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
@@ -438,6 +431,8 @@ export default function LadyGoApp() {
   const [profile, setProfile] = useState(null);
   const [boot, setBoot] = useState(true);
   const [email, setEmail] = useState('');
+  const [authMode, setAuthMode] = useState('phone');
+  const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1605,15 +1600,16 @@ export default function LadyGoApp() {
     } finally { setRatingSaving(false); }
   };
   const signIn = async () => {
-    const identifier = email.trim();
+    const isPhoneMode = authMode === 'phone' || register;
+    const identifier = isPhoneMode ? '+7' + phoneDigitsInput : email.trim();
     const phoneDigits = identifier.replace(/\D/g, '');
-    const isEmail = identifier.includes('@');
-    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
-    if (register && (isEmail || phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате, например +79991234567.');
+    const isEmail = !isPhoneMode && identifier.includes('@');
+    if (password.length < 6) return Alert.alert('Проверь пароль', 'Пароль должен содержать не менее 6 символов.');
+    if (isPhoneMode && phoneDigitsInput.length !== 10) {
+      return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
     }
-    if (!register && !isEmail && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате.');
+    if (!isPhoneMode && !isEmail) {
+      return Alert.alert('Проверь email', 'Укажи корректный адрес электронной почты.');
     }
     // Для двух существующих аккаунтов телефон служит новым логином:
     // авторизация идёт в прежний Supabase Auth аккаунт, поэтому пароль и ID сохраняются.
@@ -2103,10 +2099,28 @@ export default function LadyGoApp() {
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
     <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
-      <TextInput style={st.authInput} value={email} onChangeText={(value) => setEmail(value.includes("@") ? value : formatRussianPhone(value))} placeholder={register ? "+7-(999)-999-99-99" : "Номер телефона или email"} autoCapitalize="none" keyboardType={register || !email.includes("@") ? "phone-pad" : "email-address"} textContentType="telephoneNumber"/>
+      {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
+        <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
+        <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
+          <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
+          <View style={{ width: 1, height: 26, backgroundColor: P.line }}/>
+          <TextInput
+            value={phoneDigitsInput}
+            onChangeText={value => setPhoneDigitsInput(normalizeRussianNationalPhone(value))}
+            placeholder="(900) 000-00-00"
+            placeholderTextColor="#9AA19B"
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+            autoComplete="tel-national"
+            maxLength={16}
+            style={{ flex: 1, minHeight: 52, color: P.ink, fontSize: 16, paddingVertical: 8 }}
+          />
+        </View>
+      </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
       <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry/>
       <TouchableOpacity style={st.primaryBtn} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      {!register && <TouchableOpacity onPress={() => { setAuthMode(mode => mode === 'phone' ? 'email' : 'phone'); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{authMode === 'phone' ? 'Войти по email' : 'Войти по номеру телефона'}</Text></TouchableOpacity>}
+      <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
   </SafeAreaView>;
