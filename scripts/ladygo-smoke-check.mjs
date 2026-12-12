@@ -68,6 +68,7 @@ assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested autho
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
 assert.ok(app.includes('boundingBox: explicitlyNamedCity ? undefined : kmvBounds'), 'Default address search is biased to the KMV region');
 assert.ok(app.includes('searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }'), 'Reverse geocoding uses the Yandex MapKit search API');
+assert.ok(app.includes('async function withYandexReadRetry') && app.includes('attempt < 2'), 'Yandex address reads use a bounded retry');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
