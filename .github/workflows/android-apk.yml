@@ -165,7 +165,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3 4; do
             echo "Gradle release build attempt $attempt/4"
-            if ./gradlew --init-script /tmp/ladygo-maven-mirror.init.gradle assembleRelease --no-daemon --stacktrace; then
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -eq 4 ]; then
