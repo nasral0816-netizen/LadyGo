@@ -548,6 +548,7 @@ export default function LadyGoApp() {
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
@@ -1929,48 +1930,64 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     let alive = true;
-    const build = async () => {
-      if (!pickup || !destination) { setRoute([]); setRouteInfo(null); setQuote(null); return; }
-      try {
-        const routes = await findDrivingRoutes([pickup, destination], { vehicleType: 'taxi' });
-        const r = routes?.[0];
-        if (!r || !Array.isArray(r.points) || r.points.length < 2) throw new Error('Маршрут не найден');
-        const points = r.points.map(p => ({ latitude: Number(p.latitude), longitude: Number(p.longitude) }));
-        const routeKm = calculatePolylineKm(points);
-        if (!Number.isFinite(routeKm) || routeKm <= 0) throw new Error('Некорректная длина маршрута');
-        const durationValue = r.timeWithTraffic || r.time || r.duration || r.durationSeconds;
-        const minutes = parseRouteMinutes(durationValue, routeKm);
-        if (alive) {
-          setRoute(points);
-          setRouteInfo({ km: routeKm.toFixed(1), minutes });
-        }
-      } catch (_) { if (alive) { setRoute([]); setRouteInfo(null); } }
-    };
-    build();
-    return () => { alive = false; };
-  }, [pickup, destination]);
-
-  useEffect(() => {
-    let alive = true;
     const getQuote = async () => {
-      if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
+      if (!pickup || !destination || !supabase) {
+        setQuote(null);
+        setQuoteError('');
+        setRoute([]);
+        setRouteInfo(null);
+        return;
+      }
       setQuote(null);
+      setQuoteError('');
+      setRoute([]);
+      setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
-        if (alive && data?.price_token) setQuote(data); else if (alive) setQuote(null);
-      } catch (_) { if (alive) setQuote(null); }
+        if (!alive || !data?.price_token) {
+          if (alive) setQuoteError(data?.error || 'Не удалось рассчитать маршрут.');
+          return;
+        }
+        setQuote(data);
+        const estimated = data.route_estimated === true || data.breakdown?.route_estimated === true;
+        const km = Number(data.breakdown?.route_km);
+        const minutes = Number(data.breakdown?.route_min);
+        if (!estimated && Array.isArray(data.route_points) && data.route_points.length >= 2) {
+          const points = data.route_points.map(point => ({
+            latitude: Number(point.latitude),
+            longitude: Number(point.longitude)
+          })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+          if (points.length >= 2) setRoute(points);
+        }
+        if (!estimated && Number.isFinite(km) && km > 0 && Number.isFinite(minutes) && minutes > 0) {
+          setRouteInfo({ km: km.toFixed(1), minutes });
+        } else if (estimated) {
+          setQuoteError('Не удалось получить точный автомобильный маршрут. Заказ по приблизительной цене недоступен.');
+        }
+      } catch (error) {
+        console.warn('LadyGo server route quote failed:', error?.message || error);
+        if (alive) {
+          setQuote(null);
+          setRoute([]);
+          setRouteInfo(null);
+          setQuoteError(translateError(error));
+        }
+      }
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, routeInfo, tariff]);
+  }, [pickup, destination, tariff]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
-    if (!pickup || !destination || !routeInfo) {
-      return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись построения маршрута.');
+    if (!pickup || !destination) {
+      return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись серверного расчёта маршрута.');
+    }
+    if (quote?.route_estimated === true || quote?.breakdown?.route_estimated === true) {
+      return Alert.alert('Точный маршрут недоступен', 'Заказ не отправлен: система не смогла подтвердить автомобильный маршрут и точную стоимость. Попробуй позже.');
     }
     if (!pickupText || pickupText === 'Моё местоположение' || pickupText === 'Определяем адрес…') {
       return Alert.alert('Адрес подачи ещё определяется', 'Подожди завершения определения адреса или введи адрес подачи вручную.');
@@ -2178,7 +2195,8 @@ export default function LadyGoApp() {
   // Only the server-issued quote is authoritative. Never show a separate
   // client-side preview formula as if it were the tariff price.
   const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0);
-  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0);
+  const quoteEstimated = quote?.route_estimated === true || quote?.breakdown?.route_estimated === true;
+  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0 && !quoteEstimated);
   const authoritativeKm = Number(quote?.breakdown?.route_km) || Number(routeInfo?.km) || 0;
   const authoritativeMinutes = Number(quote?.breakdown?.route_min) || Number(routeInfo?.minutes) || 0;
   const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -2293,16 +2311,17 @@ export default function LadyGoApp() {
             </TouchableOpacity>
           </View>
         </View>}
-        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        {!!quoteError && <Text style={{ color: P.muted, fontSize: 12, paddingHorizontal: 4 }}>{quoteError}</Text>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
+          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>LadyGo работает без VPN. Для загрузки карты разрешите доступ к геолокации и проверьте подключение к интернету.</Text></View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Стоимость поездки</Text><Text style={st.priceHint}>{quoteEstimated ? 'Точный маршрут не подтверждён' : 'Серверный расчёт по автомобильному маршруту'}</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
