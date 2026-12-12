@@ -3,27 +3,203 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f25"><meta name="description" content="LadyGo — поездки с заботой. Женское такси, детские поездки и доставка. Официальное приложение для Android.">
 <meta property="og:title" content="LadyGo — поездки с заботой"><meta property="og:description" content="Ваш маршрут. Ваше спокойствие. Женское такси, детские поездки и доставка."><meta property="og:image" content="https://ladygo-download.onrender.com/og-cover.svg">
-<title>LadyGo — поездки с заботой</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
-</head><body>
+<title>LadyGo — поездки с заботой</title><link rel="canonical" href="https://ladygo-download.onrender.com/"><meta name="robots" content="index,follow"><script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"LadyGo","applicationCategory":"TravelApplication","operatingSystem":"Android","description":"Женское такси, детские поездки и доставка. Поездки с заботой."}</script><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+
+<style>
+
+
+/* Unified download actions and live APK version label */
+.hero .hero-download-button{width:auto;min-width:260px;min-height:64px;background:#31945d;color:#fff;padding:12px 16px;box-shadow:0 9px 24px #31945d30}
+.hero .hero-download-button:hover{background:#267c4c}
+.apk-file-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.apk-file-line strong{font:800 21px Manrope;color:#123b2b;margin:0}
+.apk-version{display:inline-flex!important;align-items:center;border:1px solid #dce9dc;background:#edf5eb;color:#28734f!important;border-radius:8px;padding:6px 9px;font:800 10px 'DM Sans';margin:0!important;letter-spacing:.2px}
+@media(max-width:700px){.hero .hero-download-button{width:min(100%,330px)}}
+</style><style>
+/* Version-aware direct downloads */
+.hero .hero-download-button{display:inline-flex;align-items:center;gap:13px;min-width:290px;min-height:66px;padding:12px 17px;border-radius:14px;background:#31945d;color:#fff;box-shadow:0 10px 26px #1763442b}
+.hero .hero-download-button:hover{background:#267c4c;transform:translateY(-2px);box-shadow:0 14px 30px #17634435}
+.hero .hero-download-button .arrow{flex:0 0 36px;width:36px;height:36px;border:1px solid #ffffff55;border-radius:10px;display:grid;place-items:center;font-size:21px}
+.hero .hero-download-button span{font-size:12px;font-weight:800;line-height:1.35}
+.hero .hero-download-button small{display:block;margin-top:4px;font-size:9px;font-weight:500;opacity:.82}
+.apk-file-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.apk-file-line strong{font:800 19px Manrope;color:#123b2b;overflow-wrap:anywhere}
+.apk-version{display:inline-flex!important;align-items:center;border:1px solid #dce9dc;background:#edf5eb;color:#28734f!important;border-radius:8px;padding:6px 9px;font:800 10px 'DM Sans';margin:0!important;letter-spacing:.2px}
+.download-card{border:1px solid #e5eee3}
+.download-card .download-button{box-shadow:0 9px 24px #31945d30}
+.download-card .download-button:hover{background:#267c4c}
+.status{min-height:28px}
+@media(max-width:700px){.hero .hero-download-button{width:min(100%,360px);min-width:0;justify-content:flex-start}.apk-file-line strong{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.hero .hero-download-button{transition:none}}
+</style>
+<style id="ladygo-compact-redesign">
+/* Compact editorial layout: smaller type, calmer rhythm, more breathing room */
+body{font-size:14px}
+.wrap{width:min(1120px,calc(100% - 64px))}
+header{height:72px}
+.brand{font-size:20px}
+.logo{width:37px;height:37px}
+.nav nav{gap:26px}
+.nav nav a,.nav-cta{font-size:10px}
+.hero{padding:48px 0 20px}
+.hero-grid{min-height:430px;gap:32px}
+.hero h1{font-size:clamp(42px,4.7vw,60px);letter-spacing:-3px;margin:18px 0 14px;line-height:1.07}
+.lead{font-size:12px;line-height:1.7;max-width:430px}
+.actions{margin-top:22px;gap:20px}
+.hero .hero-download-button{min-width:250px;min-height:58px;padding:10px 14px}
+.hero .hero-download-button span{font-size:11px}
+.hero .hero-download-button small{font-size:9px}
+.meta{margin-top:20px;font-size:8px}
+.visual{min-height:430px}
+.r1{width:390px;height:390px}.r2{width:470px;height:470px}
+.phone{transform:rotate(2deg) scale(.92)}
+.float{padding:9px 11px}.float span{font-size:8px}.float small{font-size:7px}
+.float-a{left:0;bottom:72px}.float-b{right:0;top:82px}
+.section{padding:76px 0}
+.section-head{margin-bottom:28px}
+.section h2,.faq h2{font-size:clamp(30px,3.4vw,42px);letter-spacing:-1.6px}
+.section-head>p{font-size:10px;line-height:1.7;max-width:330px}
+.cards{gap:14px}
+.service{min-height:300px;padding:20px;border-radius:15px}
+.art{height:96px}
+.car-art svg{width:220px;max-width:100%;filter:drop-shadow(0 8px 7px #0f3f2915)}
+.service h3{font-size:16px;margin-bottom:7px}
+.service p{font-size:9px;line-height:1.65}
+.card-top{font-size:7px}
+.download{padding:64px 0}
+.download-grid{grid-template-columns:1fr 390px;gap:48px}
+.download h2{font-size:clamp(35px,4vw,49px);letter-spacing:-2px;margin:16px 0 13px}
+.download-grid>div:first-child>p{font-size:10px;line-height:1.7}
+.assurance{font-size:8px;margin-top:18px}
+.download-card{padding:22px;border-radius:16px}
+.file-head{padding-bottom:15px}
+.version{padding:15px 0 13px}
+.version small{font-size:7px}
+.apk-file-line strong{font-size:17px}
+.apk-version{font-size:9px;padding:5px 7px}
+.download-card .download-button{min-height:56px}
+.status{font-size:8px}
+.steps article{min-height:190px;padding:19px}
+.step-icon{width:48px;height:48px;margin:10px 0 17px}
+.steps h3{font-size:14px}.steps p{font-size:9px;line-height:1.7}
+.tip{padding:12px 14px}.tip p{font-size:8px}
+.faq{padding:68px 0}.faq-grid{gap:65px}
+.questions details{padding:14px 0}
+.questions summary{font-size:11px}
+.questions details p{font-size:9px}
+.closing{padding:34px 0}
+.closing h2{font-size:21px}
+.footer-main{padding:24px 0 18px}
+@media(max-width:900px){.hero-grid{min-height:390px}.download-grid{grid-template-columns:1fr 360px;gap:28px}}
+@media(max-width:700px){
+ .wrap{width:calc(100% - 36px)}
+ header{height:64px}
+ .hero{padding:34px 0 18px}
+ .hero h1{font-size:clamp(36px,9vw,48px);letter-spacing:-2.2px}
+ .lead{font-size:11px;line-height:1.65}
+ .visual{min-height:370px;margin:0 -10px -34px;transform:scale(.82);transform-origin:top center}
+ .section{padding:58px 0}
+ .section h2,.faq h2{font-size:31px}
+ .section-head>p{font-size:10px}
+ .service{padding:18px;min-height:0}
+ .art{height:82px}
+ .service h3{font-size:15px}
+ .service p{font-size:9px}
+ .download{padding:48px 0}
+ .download-grid{grid-template-columns:1fr;gap:22px}
+ .download h2{font-size:36px}
+ .download-grid>div:first-child>p{font-size:10px}
+ .download-card{padding:18px}
+ .faq{padding:56px 0}
+ .faq-grid{gap:18px}
+ .closing{padding:27px 0}
+ .footer-main{padding:20px 0 15px}
+}
+@media(max-width:380px){.visual{transform:scale(.75);margin-bottom:-70px}}
+@media(prefers-reduced-motion:reduce){.hero .hero-download-button{transition:none}}
+</style></head><body>
 <a class="skip" href="#main">Перейти к содержимому</a>
-<header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#services">Сервисы</a><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
+<header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
 <main id="main">
-<section class="hero"><div class="wrap hero-grid"><div class="hero-copy"><div class="eyebrow"><i></i> СЕРВИС ПОЕЗДОК LADYGO</div><h1>Ваш маршрут.<br><em>Ваше спокойствие.</em></h1><p class="lead">Поездки с заботой — от повседневных маршрутов до важных поручений. Выберите нужный сервис в одном удобном приложении.</p><div class="actions"><a class="button primary" href="#download"><b class="arrow">↓</b><span>Скачать LadyGo<small>Официальное приложение для Android</small></span></a><a class="plain-link" href="#services">Посмотреть сервисы <b>→</b></a></div><div class="meta"><span>✓</span> Официальная версия приложения <i></i> Android</div></div>
-<div class="visual"><div class="ring r1"></div><div class="ring r2"></div><div class="float float-a"><b>✳</b><span>Всё в одном месте<small>Понятный заказ поездки</small></span></div><div class="phone"><div class="notch"></div><div class="phone-status">9:41 <span>● ● ▰</span></div><div class="screen"><div class="app-brand"><b>L</b> LadyGo <span>●</span></div><small class="greeting">Добрый день!</small><h3>Куда направимся?</h3><div class="map"><svg viewBox="0 0 260 150" aria-label="Схематичная карта маршрута"><path d="M-5 25 270 120M10 150 220-10M70-5 180 165M-10 85 270 35" stroke="#e0e9df" stroke-width="9" fill="none"/><path d="M-5 25 270 120M10 150 220-10" stroke="white" stroke-width="3" fill="none"/><path d="M42 110 Q90 65 130 78 T220 31" fill="none" stroke="#28734f" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 7"/><circle cx="42" cy="110" r="7" fill="#28734f" stroke="white" stroke-width="3"/><circle cx="220" cy="31" r="7" fill="#c7a46a" stroke="white" stroke-width="3"/></svg><label>Откуда</label></div><div class="field"><i>●</i> Откуда поедем? <b>⌖</b></div><div class="field"><i class="gold">●</i> Куда направляемся? <b>＋</b></div><h4>Выберите сервис</h4><div class="tiles"><span class="selected">↗<small>Женский</small></span><span>⌂<small>Детский</small></span><span>▱<small>Доставка</small></span></div><div class="app-button">Рассчитать поездку <b>→</b></div></div></div><div class="float float-b"><b>✓</b><span>Удобно и просто<small>Пара касаний — и готово</small></span></div><div class="visual-tag">LADYGO · ПОЕЗДКИ С ЗАБОТОЙ</div></div></div><div class="wrap hero-foot"><span>ПРОСТО. ПОНЯТНО. ПО-ДЕЛУ.</span><span>ЛИСТАЙТЕ НИЖЕ　↓</span></div></section>
-<section class="section wrap" id="services"><div class="section-head"><div><div class="eyebrow"><i></i> ВОЗМОЖНОСТИ</div><h2>Один сервис.<br><em>Три полезных направления.</em></h2></div><p>Выберите то, что нужно именно сейчас. LadyGo объединяет поездки и повседневные задачи в одном приложении.</p></div><div class="cards">
-<article class="service featured"><div class="card-top">01 / ПОЕЗДКИ <b>↗</b></div><div class="art car-art"><svg viewBox="0 0 230 100"><path d="M18 65c4-8 12-12 25-15l23-7 17-22c5-7 13-11 23-11h44c11 0 19 5 26 14l17 21 17 6c8 3 12 9 12 18v8H12v-6c0-3 2-5 6-6Z" fill="currentColor"/><path d="m76 40 15-19c4-5 9-7 16-7h42c7 0 12 3 17 9l13 17Z" fill="#edf4ed"/><circle cx="57" cy="77" r="16" fill="#153c2e"/><circle cx="57" cy="77" r="7" fill="#edf4ed"/><circle cx="177" cy="77" r="16" fill="#153c2e"/><circle cx="177" cy="77" r="7" fill="#edf4ed"/></svg></div><h3>Женское такси</h3><p>Сервис поездок, в котором особое внимание уделяется комфорту и спокойствию пассажира.</p><a href="#download">В приложении <b>↗</b></a></article>
-<article class="service"><div class="card-top">02 / ДЛЯ СЕМЬИ <b>⌂</b></div><div class="art"><div class="heart">♡</div></div><h3>Детские поездки</h3><p>Отдельное направление для организации детских поездок. Условия уточняются при заказе.</p><a href="#download">В приложении <b>↗</b></a></article>
-<article class="service"><div class="card-top">03 / ПОРУЧЕНИЯ <b>▱</b></div><div class="art"><div class="parcel">LG</div></div><h3>Доставка</h3><p>Закажите доставку небольших отправлений — удобно, когда не получается передать лично.</p><a href="#download">В приложении <b>↗</b></a></article></div></section>
-<section class="download" id="download"><div class="wrap download-grid"><div><div class="eyebrow light"><i></i> LADYGO ДЛЯ ANDROID</div><h2>Начните с одного<br><em>простого шага.</em></h2><p>Скачайте официальное приложение LadyGo. Установка займёт всего несколько минут.</p><div class="assurance">✓　Файл публикуется из официального репозитория LadyGo</div></div><div class="download-card"><div class="file-head"><b class="file-logo">L</b><span><strong>LadyGo</strong><small>Приложение для Android</small></span><label>OFFICIAL</label></div><div class="version"><small>ПОСЛЕДНЯЯ СТАБИЛЬНАЯ ВЕРСИЯ</small><strong id="version">Проверяем версию…</strong><span id="date">Получаем данные релиза</span></div><a class="button download-button" id="apk" href="https://github.com/nasral0816-netizen/LadyGo/releases/download/v6.9.13/LadyGo.apk"><b class="arrow">↓</b><span>Скачать APK<small id="size">Официальный файл · Android</small></span></a><p class="status" id="status" aria-live="polite">Проверяем доступность файла…</p><div class="file-foot"><span>APK</span><span>GitHub Release</span><span>Бесплатно</span></div></div></div></section>
+<section class="download" id="download"><div class="wrap download-grid"><div><div class="eyebrow light"><i></i> LADYGO ДЛЯ ANDROID</div><h2>Начните с 1<br><em>простого шага.</em></h2><p>Скачайте официальное приложение LadyGo. Установка займёт всего несколько минут.</p><div class="assurance">✓　Файл публикуется из официального репозитория LadyGo</div></div><div class="download-card"><div class="file-head"><b class="file-logo">L</b><span><strong>LadyGo</strong><small>Приложение для Android</small></span><label>OFFICIAL</label></div><div class="version"><small>ПОСЛЕДНЯЯ СТАБИЛЬНАЯ ВЕРСИЯ</small><div class="apk-file-line"><strong id="apk-filename">LadyGo.apk</strong><span class="apk-version" id="version">Проверяем…</span></div><span id="date">Получаем данные релиза</span></div><a class="button download-button" id="apk" href="https://ladygo-apk-gateway.onrender.com/api/apk"><b class="arrow">↓</b><span>Скачать APK<small id="size">Официальный файл · Android</small></span></a><p class="status" id="status" aria-live="polite">Проверяем доступность файла…</p>
+<p class="status" style="margin-top:8px;color:#8a5a25">Если Android пишет «Приложение не установлено» при обновлении, не удаляйте прежнюю версию без необходимости. Сначала убедитесь, что скачан актуальный официальный APK. Если ошибка повторяется, обратитесь в поддержку и укажите модель телефона.</p><div class="download-progress" id="download-progress" hidden><div class="download-progress-track"><span id="download-progress-fill"></span></div><small id="download-progress-label">Подготовка файла</small></div><div class="file-foot"><span>APK</span><span>Прямая загрузка</span><span>Бесплатно</span></div></div></div></section>
 <section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow"><i></i> БЕЗ СЛОЖНОСТЕЙ</div><h2>Установка —<br><em>три понятных шага.</em></h2></div><p>Скачайте установочный файл с официальной страницы и откройте его на телефоне.</p></div><div class="steps"><article><b>01</b><div class="step-icon">↓</div><h3>Скачайте файл</h3><p>Нажмите кнопку загрузки и дождитесь, пока APK сохранится на телефон.</p></article><article><b>02</b><div class="step-icon gold">APK</div><h3>Откройте APK</h3><p>Найдите файл в уведомлениях браузера или в папке «Загрузки».</p></article><article><b>03</b><div class="step-icon">✓</div><h3>Установите LadyGo</h3><p>Подтвердите установку Android и откройте приложение.</p></article></div><div class="tip"><b>i</b><p>Если Android попросит разрешение на установку из браузера, проверьте, что файл скачан с официальной страницы LadyGo, и разрешите установку для этого источника.</p></div></section>
 <section class="faq"><div class="wrap faq-grid"><div><div class="eyebrow"><i></i> ЕСТЬ ВОПРОСЫ?</div><h2>Коротко<br><em>и по делу.</em></h2><p>Не нашли ответ? Напишите в поддержку — поможем разобраться.</p><a class="plain-link" href="mailto:ladygosupport@gmail.com">Написать в поддержку <b>↗</b></a></div><div class="questions">
 <details><summary>Для каких телефонов подходит LadyGo?<b>＋</b></summary><p>Сейчас на этой странице доступна версия приложения для Android в формате APK.</p></details>
-<details><summary>Как проверить, что файл официальный?<b>＋</b></summary><p>Скачивайте APK с этой страницы. Кнопка ведёт на файл релиза в официальном репозитории LadyGo на GitHub.</p></details>
+<details><summary>Как проверить, что файл официальный?<b>＋</b></summary><p>Скачивайте APK с этой страницы. Кнопка сразу загружает APK из последнего стабильного релиза LadyGo.</p></details>
 <details><summary>Почему приложение не устанавливается?<b>＋</b></summary><p>Проверьте, что загрузка завершилась, на телефоне достаточно свободного места, а версия Android совместима с приложением. Если проблема остаётся, напишите в поддержку.</p></details>
 <details><summary>В каких городах работает сервис?<b>＋</b></summary><p>Доступность зависит от города и наличия водителей. Актуальную возможность заказа можно проверить в приложении.</p></details>
 <details><summary>Куда обратиться за помощью?<b>＋</b></summary><p>Напишите на ladygosupport@gmail.com и укажите модель телефона и кратко опишите проблему.</p></details></div></div></section>
 <section class="closing"><div class="wrap closing-inner"><b class="closing-logo">L</b><div><small>LADYGO</small><h2>Поездки с заботой.</h2><p>Пусть дорога будет проще.</p></div><a class="button closing-button" href="#download">Скачать приложение　↓</a></div></section>
 </main><footer><div class="wrap footer-main"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><p>Сервис поездок и доставки.</p><a href="mailto:ladygosupport@gmail.com">ladygosupport@gmail.com</a></div><div class="wrap footer-bottom"><span>© <span id="year"></span> LadyGo. Все права защищены.</span><span>Официальная страница загрузки</span></div></footer>
 <script>
-(()=>{const menu=document.querySelector('.menu'),nav=document.querySelector('.mobile-nav');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));nav.hidden=!open});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.setAttribute('aria-expanded','false');nav.hidden=true}));document.getElementById('year').textContent=new Date().getFullYear();const button=document.getElementById('apk'),version=document.getElementById('version'),date=document.getElementById('date'),size=document.getElementById('size'),status=document.getElementById('status');const fallback='https://github.com/nasral0816-netizen/LadyGo/releases/download/v6.9.13/LadyGo.apk';const parse=t=>{const m=String(t||'').match(/^v?(\\d+)\\.(\\d+)\\.(\\d+)$/i);return m?m.slice(1).map(Number):null};const compare=(a,b)=>{const x=parse(a),y=parse(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return y[i]-x[i];return 0};button.href=fallback;fetch('https://api.github.com/repos/nasral0816-netizen/LadyGo/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(list=>{const releases=list.filter(x=>!x.draft&&!x.prerelease&&parse(x.tag_name)).sort((a,b)=>compare(a.tag_name,b.tag_name));const release=releases.find(x=>(x.assets||[]).some(a=>a.name.toLowerCase()==='ladygo.apk'));if(!release)throw Error();const asset=release.assets.find(a=>a.name.toLowerCase()==='ladygo.apk');button.href=asset.browser_download_url;version.textContent=release.tag_name.replace(/^v/i,'');date.textContent='Опубликовано '+new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(new Date(release.published_at||release.created_at));size.textContent='APK · '+(asset.size?(asset.size/1048576).toFixed(1).replace('.',',')+' МБ':'Android');status.textContent='Файл доступен · ссылка ведёт на официальный релиз'}).catch(()=>{version.textContent='Последний опубликованный релиз';date.textContent='Проверка версии временно недоступна';size.textContent='APK · официальный релиз';status.textContent='Если кнопка не открывает файл, попробуйте позже или напишите в поддержку'})})();
-</script></body></html>
+(()=>{
+ const menu=document.querySelector('.menu'),nav=document.querySelector('.mobile-nav');
+ if(menu&&nav){
+  menu.addEventListener('click',()=>{
+   const open=menu.getAttribute('aria-expanded')!=='true';
+   menu.setAttribute('aria-expanded',String(open));nav.hidden=!open;
+  });
+  nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
+   menu.setAttribute('aria-expanded','false');nav.hidden=true;
+  }));
+ }
+ const year=document.getElementById('year');
+ if(year) year.textContent=new Date().getFullYear();
+
+ const button=document.getElementById('apk');
+ const endpoint='https://ladygo-apk-gateway.onrender.com/api/apk';
+ const filename=document.getElementById('apk-filename');
+ const version=document.getElementById('version');
+ const date=document.getElementById('date');
+ const size=document.getElementById('size');
+ const status=document.getElementById('status');
+ const progress=document.getElementById('download-progress');
+ const progressFill=document.getElementById('download-progress-fill');
+ const progressLabel=document.getElementById('download-progress-label');
+ if(button) button.href=endpoint;
+ if(filename) filename.textContent='LadyGo.apk';
+ if(version) version.textContent='Проверяем…';
+ if(date) date.textContent='Получаем данные актуального релиза';
+ if(size) size.textContent='Официальный APK · Android';
+ if(status) status.textContent='Проверяем доступность актуального APK…';
+
+ async function checkFile(){
+  try{
+   const response=await fetch(endpoint,{method:'HEAD',cache:'no-store'});
+   if(!response.ok) throw new Error('HTTP '+response.status);
+   const tag=(response.headers.get('X-LadyGo-Version')||'').replace(/^v/i,'');
+   if(filename) filename.textContent=/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(tag)?'LadyGo.'+tag+'.apk':'LadyGo.apk';
+   if(version) version.textContent=tag?'v'+tag:'доступно';
+   if(date) date.textContent='Актуальный релиз доступен для скачивания';
+   if(size) size.textContent='Официальный APK · Android';
+   if(status) status.textContent='Файл готов. Нажмите «Скачать APK» — загрузка актуальной версии откроется в браузере.';
+  }catch(error){
+   if(filename) filename.textContent='LadyGo.apk';
+   if(version) version.textContent='сервер недоступен';
+   if(date) date.textContent='Не удалось проверить сервер';
+   if(size) size.textContent='Попробуйте обновить страницу';
+   if(status) status.textContent='Сервер пока не отвечает. Повторите попытку чуть позже.';
+  }
+ }
+
+ if(button){
+  button.addEventListener('click',()=>{
+   // Keep the browser's native download flow. Do not fetch a 250+ MB APK into a Blob:
+   // this can exhaust memory or fail in Android WebView.
+   if(status) status.textContent='Запрос на скачивание отправлен. Проверьте уведомления браузера и папку «Загрузки».';
+   if(progress) progress.hidden=false;
+   if(progressFill) progressFill.style.width='100%';
+   if(progressLabel) progressLabel.textContent='Загрузка передана браузеру';
+   const label=button.querySelector('span');
+   if(label&&label.firstChild) label.firstChild.nodeValue='Загрузка началась';
+   window.setTimeout(()=>{
+    if(label&&label.firstChild) label.firstChild.nodeValue='Скачать APK';
+    if(progress) progress.hidden=true;
+    if(progressFill) progressFill.style.width='0%';
+   },5000);
+  });
+ }
+})();
+</script>
+</body></html>
