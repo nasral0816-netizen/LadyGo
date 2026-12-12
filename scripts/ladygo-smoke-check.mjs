@@ -40,6 +40,8 @@ assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripM
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
+assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
+assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
