@@ -181,6 +181,26 @@ Deno.serve(async req=>{
     }
     return json({order});
   }
+  if(action==="route"){
+    const routeInput=Array.isArray(body.points)?body.points:[];
+    if(routeInput.length<2||routeInput.length>6||!routeInput.every((point:any)=>Number.isFinite(Number(point.latitude))&&Number.isFinite(Number(point.longitude))&&Math.abs(Number(point.latitude))<=90&&Math.abs(Number(point.longitude))<=180)){
+      return json({error:"Укажи от двух до шести корректных точек маршрута."},400);
+    }
+    const routeCoords=routeInput.map((point:any)=>`${n(point.longitude)},${n(point.latitude)}`).join(";");
+    const route=await getDrivingRoute(routeCoords);
+    const rawRoutePoints=Array.isArray(route.coordinates)?route.coordinates:[];
+    const routeStride=Math.max(1,Math.ceil(rawRoutePoints.length/250));
+    const routePoints=rawRoutePoints
+      .filter((point:any,index:number)=>Array.isArray(point)&&point.length>=2&&Number.isFinite(Number(point[0]))&&Number.isFinite(Number(point[1]))&&(index===0||index===rawRoutePoints.length-1||index%routeStride===0))
+      .map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}))
+      .filter((point:any)=>Math.abs(point.latitude)<=90&&Math.abs(point.longitude)<=180);
+    return json({
+      route_points:routePoints,
+      distance_km:+(route.distance/1000).toFixed(2),
+      duration_min:Math.round(route.duration/60),
+      route_estimated:route.estimated===true
+    });
+  }
   if(!["standard","economy","comfort","comfort_plus"].includes(tariffId))return json({error:"Неизвестный тариф."},400);
   // Prefer a city-specific tariff when supplied; otherwise use the nationwide
   // baseline. This lets every Russian region accept quotes before local tariffs
