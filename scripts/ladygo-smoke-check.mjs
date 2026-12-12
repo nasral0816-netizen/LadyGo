@@ -57,6 +57,7 @@ assert.ok(app.includes('Linking.openSettings()'), 'Permanently denied camera per
 assert.ok(app.includes('Доступность карты зависит от сети.'), 'Passenger UI explains map connectivity accurately');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(!app.includes("supabase.rpc('ladygo_dispatch_next_driver'"), 'Passenger clients do not call the service-role-only dispatch RPC; database triggers own dispatch');
+assert.ok(app.includes('Only verified drivers can change availability') && app.includes('Профиль водителя ещё не подтверждён'), 'Unapproved driver availability is explained clearly to the driver');
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
