@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
-import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint } from 'expo-yandex-mapkit';
+import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint, findRoutes } from 'expo-yandex-mapkit';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -12,6 +12,7 @@ import * as TaskManager from 'expo-task-manager';
 import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
+import { LadyGoTheme } from './design-system';
 
 
 Notifications.setNotificationHandler({
@@ -47,10 +48,7 @@ function LineIcon({ name, size = 24, color = '#16834B' }) {
   return <View style={box}><View style={dot(15)}/></View>;
 }
 
-const P = {
-  green: '#16834B', gold: '#16834B', pale: '#F0F6F1', ink: '#17231C',
-  muted: '#68756D', line: '#E1E9E3', white: '#FFFFFF'
-};
+const P = { green: LadyGoTheme.colors.brand.primary, gold: LadyGoTheme.colors.brand.primary, pale: LadyGoTheme.colors.surface.subtle, ink: LadyGoTheme.colors.text.primary, muted: LadyGoTheme.colors.text.secondary, line: LadyGoTheme.colors.border.subtle, white: LadyGoTheme.colors.surface.base };
 const TARIFFS = [
   // Сохраняем тарифные ID для совместимости с действующим сервисом расчёта цены.
   { id: 'economy', name: 'Женский', sub: 'Поездки для женщин', icon: 'female' },
@@ -83,11 +81,62 @@ const translateError = error => {
   if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
   if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
+  if (/маршрут|координат|тариф|mapkit|yandex/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
 
+
+async function unwrapFunctionError(error) {
+  const response = error?.context;
+  if (response && typeof response.clone === 'function') {
+    try {
+      const payload = await response.clone().json();
+      const message = payload?.error || payload?.message || payload?.details;
+      if (message) return new Error(String(message));
+    } catch (_) {}
+  }
+  return error;
+}
+
+function parseYandexDurationSeconds(value) {
+  const source = String(value || '').toLowerCase().replace(/,/g, '.');
+  let seconds = 0;
+  const pattern = /(\\d+(?:\\.\\d+)?)\\s*(дн(?:ей|я)?|день|дня|д|ч(?:ас(?:а|ов)?)?\\.?|h(?:r|rs)?|мин(?:ут(?:а|ы)?)?\\.?|м\\.?|min(?:ute)?s?|сек(?:унд(?:а|ы)?)?\\.?|с\\.?|s(?:ec)?s?)/g;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    const amount = Number(match[1]);
+    const unit = match[2];
+    if (/^(дн|день|дня|д)$/.test(unit)) seconds += amount * 86400;
+    else if (/^(ч|час|часа|часов|h|hr|hrs)$/.test(unit)) seconds += amount * 3600;
+    else if (/^(сек|секунд|секунда|секунды|с|s|sec|secs)$/.test(unit)) seconds += amount;
+    else seconds += amount * 60;
+  }
+  if (!seconds && /^\\d+(?:\\.\\d+)?$/.test(source.trim())) seconds = Number(source);
+  return Math.round(seconds);
+}
+
+async function buildYandexDrivingRoute(points) {
+  if (!Array.isArray(points) || points.length < 2 || points.length > 6) throw new Error('Для маршрута требуется от двух до шести точек.');
+  const normalized = points.map(point => ({ latitude: Number(point?.latitude), longitude: Number(point?.longitude) }));
+  if (!normalized.every(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+    && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180)) throw new Error('Проверь координаты начала и конца маршрута.');
+  const routes = await findRoutes(normalized, 'driving', { vehicleType: 'taxi' });
+  const best = Array.isArray(routes) ? routes[0] : null;
+  const rawPoints = Array.isArray(best?.points) ? best.points : [];
+  const distance = Number(best?.distance);
+  const durationSeconds = parseYandexDurationSeconds(best?.timeWithTraffic || best?.time);
+  if (rawPoints.length < 2 || !Number.isFinite(distance) || distance < 30 || !Number.isFinite(durationSeconds) || durationSeconds < 20) {
+    throw new Error('Яндекс Карты не вернули точный автомобильный маршрут. Проверь адреса и попробуй снова.');
+  }
+  const stride = Math.max(1, Math.ceil(rawPoints.length / 250));
+  const routePoints = rawPoints.filter((point, index) => index === 0 || index === rawPoints.length - 1 || index % stride === 0)
+    .map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) }))
+    .filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180);
+  if (routePoints.length < 2) throw new Error('Яндекс Карты вернули некорректную геометрию маршрута.');
+  return { distance, durationSeconds, points: routePoints };
+}
 
 async function withYandexReadRetry(request, timeoutMessage) {
   let lastError;
@@ -726,29 +775,18 @@ export default function LadyGoApp() {
       if (!shouldRefreshRoute) return;
       driverRouteRequestRef.current = { key: routeKey, at: Date.now(), latitude: origin.latitude, longitude: origin.longitude };
       try {
-        const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'route', points: [origin, target] }
-        });
-        if (error) throw error;
-        if (data?.route_estimated === true) throw new Error('Точный автомобильный маршрут временно недоступен.');
-        const points = (data?.route_points || []).map(point => ({
-          latitude: Number(point.latitude), longitude: Number(point.longitude)
-        })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        if (points.length < 2) throw new Error('Сервер не вернул геометрию маршрута.');
+        const data = await buildYandexDrivingRoute([origin, target]);
         if (alive) {
-          setDriverRoute(points);
-          setDriverRouteInfo({
-            km: Number(data.distance_km).toFixed(1),
-            minutes: Math.round(Number(data.duration_min)),
-            label: toPickup ? 'До пассажира' : 'До пункта назначения'
-          });
+          setDriverRoute(data.points);
+          setDriverRouteInfo({ km: (data.distance / 1000).toFixed(1), minutes: Math.round(data.durationSeconds / 60), label: toPickup ? 'До пассажира' : 'До пункта назначения' });
         }
       } catch (error) {
         console.warn('LadyGo driver route failed:', error?.message || error);
         if (alive) {
           setDriverRoute([]);
           setDriverRouteInfo(null);
-          setDriverRouteError(translateError(error));
+          const detailedError = await unwrapFunctionError(error);
+        setDriverRouteError(translateError(detailedError));
         }
       }
     };
@@ -1741,8 +1779,10 @@ export default function LadyGoApp() {
       setRoute([]);
       setRouteInfo(null);
       try {
+        const yandexRoute = await buildYandexDrivingRoute([pickup, destination]);
+        if (!alive) return;
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [], route_distance_m: yandexRoute.distance, route_duration_s: yandexRoute.durationSeconds, route_points: yandexRoute.points }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
@@ -1766,12 +1806,13 @@ export default function LadyGoApp() {
           setQuoteError('Не удалось получить точный автомобильный маршрут. Заказ по приблизительной цене недоступен.');
         }
       } catch (error) {
-        console.warn('LadyGo server route quote failed:', error?.message || error);
+        console.warn('LadyGo Yandex route quote failed:', error?.message || error);
+        const detailedError = await unwrapFunctionError(error);
         if (alive) {
           setQuote(null);
           setRoute([]);
           setRouteInfo(null);
-          setQuoteError(translateError(error));
+          setQuoteError(translateError(detailedError));
         }
       }
     };
@@ -2110,7 +2151,7 @@ export default function LadyGoApp() {
             </TouchableOpacity>
           </View>
         </View>}
-        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text><Text style={{ color: P.muted, fontSize: 9, marginTop: 3 }}>Маршрут: <Text onPress={() => Linking.openURL('https://www.geoapify.com/')}>Powered by Geoapify</Text> · © OpenStreetMap contributors</Text></View>}
+        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
