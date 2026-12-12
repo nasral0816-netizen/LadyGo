@@ -103,7 +103,7 @@ async function unwrapFunctionError(error) {
 function parseYandexDurationSeconds(value) {
   const source = String(value || '').toLowerCase().replace(/,/g, '.');
   let seconds = 0;
-  const pattern = /(\\d+(?:\\.\\d+)?)\\s*(дн(?:ей|я)?|день|дня|д|ч(?:ас(?:а|ов)?)?\\.?|h(?:r|rs)?|мин(?:ут(?:а|ы)?)?\\.?|м\\.?|min(?:ute)?s?|сек(?:унд(?:а|ы)?)?\\.?|с\\.?|s(?:ec)?s?)/g;
+  const pattern = /(\d+(?:\.\d+)?)\s*(дн(?:ей|я)?|день|дня|д|ч(?:ас(?:а|ов)?)?\.?|h(?:r|rs)?|мин(?:ут(?:а|ы)?)?\.?|м\.?|min(?:ute)?s?|сек(?:унд(?:а|ы)?)?\.?|с\.?|s(?:ec)?s?)/g;
   let match;
   while ((match = pattern.exec(source)) !== null) {
     const amount = Number(match[1]);
@@ -113,7 +113,7 @@ function parseYandexDurationSeconds(value) {
     else if (/^(сек|секунд|секунда|секунды|с|s|sec|secs)$/.test(unit)) seconds += amount;
     else seconds += amount * 60;
   }
-  if (!seconds && /^\\d+(?:\\.\\d+)?$/.test(source.trim())) seconds = Number(source);
+  if (!seconds && /^\d+(?:\.\d+)?$/.test(source.trim())) seconds = Number(source);
   return Math.round(seconds);
 }
 
