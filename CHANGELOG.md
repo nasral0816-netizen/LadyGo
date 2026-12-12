@@ -21,3 +21,18 @@
 - Android versionCode увеличен до 85; package name и схема подписи не меняются.
 
 - Зафиксирован минимальный Android API 28 (Android 9) через `expo-build-properties`; релизный workflow теперь отклоняет APK с minSdk ниже 28.
+
+
+## 1.6.8 — Green interface and Yandex map migration (in progress)
+
+- Updated the shared passenger, driver, profile, authentication and administrator visual system to a cleaner green, white and graphite palette with compact rounded cards and controls.
+- Reworked the passenger booking sheet, route fields, tariff cards, primary action and bottom navigation styling.
+- Removed MapLibre/OpenFreeMap from the native map screen and package dependencies. The map now uses Yandex MapKit only and presents an explicit retry state instead of silently switching providers.
+- Forward and reverse address lookup now use Yandex MapKit search/geocoding, with KMV-biased results by default.
+- Camera permission is requested from the driver's explicit “Сделать фото” action; permanently denied permission offers a direct route to Android app settings.
+- Android package identity remains `com.ladygo.app`; version advanced to 1.6.8 / versionCode 86.
+
+### Remaining before calling 1.6.8 complete
+- The server-side `pricing-service` still uses OSRM-compatible route providers. A Yandex Router API key is a separate product credential from the MapKit key; the server routing migration must wait until that credential and plan are confirmed.
+- VPN-free behavior cannot be certified without physical-device tests on Russian mobile carriers and home Wi-Fi.
+- End-to-end passenger/driver/admin flows, installation/update and the Render download site still require verification.
