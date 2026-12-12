@@ -8,6 +8,7 @@ const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
@@ -35,6 +36,7 @@ assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') &&
 assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
+assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase REST/Auth/Storage/Functions requests have a bounded timeout');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
