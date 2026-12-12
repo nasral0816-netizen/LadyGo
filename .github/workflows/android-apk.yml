@@ -394,7 +394,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
           script: |
-            set -euo pipefail
+            # android-emulator-runner executes this script with /bin/sh, not bash.
+            set -eu
             APK="android/app/build/outputs/apk/release/LadyGo.1.6.7.1.apk"
             test -s "$APK"
             test -s /tmp/ladygo-previous-release.apk
