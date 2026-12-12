@@ -1206,7 +1206,19 @@ export default function LadyGoApp() {
   const uploadApplicationPhoto = async kind => {
     // Driver application photos must be captured live with the camera; gallery selection is intentionally disabled.
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) { Alert.alert('Нужен доступ к камере', 'Разреши доступ к камере, чтобы сделать фото прямо сейчас. Выбрать готовое фото из галереи нельзя.'); return; }
+    if (!permission.granted) {
+      if (permission.canAskAgain === false) {
+        Alert.alert(
+          'Доступ к камере отключён',
+          'Чтобы сделать фото для заявки, разреши LadyGo использовать камеру в настройках телефона.',
+          [
+            { text: 'Не сейчас', style: 'cancel' },
+            { text: 'Открыть настройки', onPress: () => Linking.openSettings() }
+          ]
+        );
+      }
+      return;
+    }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1,1] : [4,3], quality: 0.78, base64: true });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
