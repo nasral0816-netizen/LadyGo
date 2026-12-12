@@ -113,11 +113,11 @@ async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
-  const explicitlyNamedCity = /кисловодск|пятигорск|ессентуки|железноводск|минеральные воды|ставрополь|москва|краснодар|ростов-на-дону/i.test(clean);
+  const explicitlyNamedOutsideCity = /ставрополь|москва|краснодар|ростов-на-дону|сочи|нальчик|владикавказ|грозный|черкесск|махачкала/i.test(clean);
   const kmvBounds = { southWest: { latitude: 43.55, longitude: 42.05 }, northEast: { latitude: 44.35, longitude: 43.55 } };
   try {
     const results = await withYandexReadRetry(
-      () => geocodeAddress(clean, { userPosition: origin, boundingBox: explicitlyNamedCity ? undefined : kmvBounds, resultPageSize: 12, disableSpellingCorrection: false }),
+      () => geocodeAddress(clean, { userPosition: origin, boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds, resultPageSize: 12, disableSpellingCorrection: false }),
       'Yandex geocoder timeout'
     );
     const unique = [...new Map((results || []).map((item, index) => {
