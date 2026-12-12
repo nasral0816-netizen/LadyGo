@@ -280,7 +280,7 @@ export default function LadyGoApp() {
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
   const [quoteExpanded, setQuoteExpanded] = useState(false);
-  const expandedMapHeight = Math.round(Math.min(640, Math.max(380, Dimensions.get('window').height * 0.58)));
+  const expandedMapHeight = Math.round(Math.min(560, Math.max(320, Dimensions.get('window').height * 0.52)));
   const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
   const animateMapHeight = useCallback((collapsed) => {
     Animated.spring(mapHeight, { toValue: collapsed ? 220 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
@@ -2056,7 +2056,7 @@ export default function LadyGoApp() {
           </View>
         </View>}
         {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
-        {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#E8D8B5', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
+        {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
         </TouchableOpacity>)}</View>
@@ -2219,7 +2219,7 @@ export default function LadyGoApp() {
               <Text style={st.adminDetail}>{[d.vehicle_color,d.vehicle_make,d.vehicle_model].filter(Boolean).join(' ')||'Автомобиль не заполнен'}</Text>
               <Text style={st.adminDetail}>{d.vehicle_plate||'Номер не указан'} {d.vehicle_year||''}</Text>
               {d.presence?.updated_at ? <Text style={st.adminDate}>Последний сигнал: {new Date(d.presence.updated_at).toLocaleString('ru-RU')}</Text> : <Text style={st.adminDate}>Ещё не выходил на линию</Text>}
-              {d.freeze ? <Text style={[st.adminDetail,{color:'#9A5B00',fontWeight:'800'}]}>Причина: {d.freeze.reason} · До {new Date(d.freeze.expires_at).toLocaleString('ru-RU')}</Text> : null}
+              {d.freeze ? <Text style={[st.adminDetail,{color:'#16834B',fontWeight:'800'}]}>Причина: {d.freeze.reason} · До {new Date(d.freeze.expires_at).toLocaleString('ru-RU')}</Text> : null}
               <View style={[st.adminActionRow,{marginTop:8}]}>
                 {d.freeze
                   ? <TouchableOpacity style={st.adminApprove} onPress={()=>unfreezeAdminDriver(d)}><Text style={st.adminActionText}>Разморозить</Text></TouchableOpacity>
