@@ -1945,7 +1945,8 @@ export default function LadyGoApp() {
           destination_lng: Number(destination.longitude),
           pickup_address: pickupText,
           destination_address: destinationText,
-          payment_method: payment
+          payment_method: payment,
+          passenger_phone: phone.trim()
         }
       });
       if (error) throw error;
@@ -2246,7 +2247,7 @@ export default function LadyGoApp() {
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
         </TouchableOpacity>)}</View>
-        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>LadyGo работает без VPN. Для загрузки карты разрешите доступ к геолокации и проверьте подключение к интернету.</Text></View>
+        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Доступность карты зависит от сети. Если карта не загрузилась, повторите загрузку или укажите адрес вручную.</Text></View>
         <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
