@@ -24,7 +24,7 @@ Notifications.setNotificationHandler({
 });
 
 
-function LineIcon({ name, size = 24, color = '#176344' }) {
+function LineIcon({ name, size = 24, color = '#16834B' }) {
   const scale = size / 24;
   const box = { width: size, height: size, alignItems: 'center', justifyContent: 'center' };
   const stroke = { borderColor: color, borderWidth: Math.max(1.4, 1.8 * scale) };
@@ -36,7 +36,7 @@ function LineIcon({ name, size = 24, color = '#176344' }) {
   if (name === 'car') return <View style={box}><View style={shape(17, 8, { borderTopLeftRadius: 7 * scale, borderTopRightRadius: 7 * scale, borderBottomWidth: 0, marginBottom: -1 * scale })}/><View style={shape(21, 8, { borderRadius: 4 * scale })}/><View style={{ flexDirection: 'row', width: 17 * scale, justifyContent: 'space-between', marginTop: -2 * scale }}><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/></View></View>;
   if (name === 'child') return <View style={box}><View style={dot(12, { marginBottom: 1 * scale })}/><View style={shape(13, 7, { borderTopLeftRadius: 8 * scale, borderTopRightRadius: 8 * scale, borderBottomWidth: 0 })}/></View>;
   if (name === 'parcel') return <View style={box}><View style={shape(17, 17, { borderRadius: 2 * scale })}/><View style={{ position: 'absolute', width: 11 * scale, height: 1.5 * scale, backgroundColor: color, top: 5 * scale, transform: [{ rotate: '25deg' }] }}/><View style={{ position: 'absolute', width: 1.5 * scale, height: 9 * scale, backgroundColor: color, top: 5 * scale }}/></View>;
-  if (name === 'navigation') return <View style={box}><View style={{ width: 0, height: 0, borderLeftWidth: 9 * scale, borderRightWidth: 9 * scale, borderBottomWidth: 21 * scale, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color, transform: [{ rotate: '38deg' }] }}/><View style={{ position: 'absolute', width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: '#F6F0E4', top: 10 * scale, left: 10 * scale }}/></View>;
+  if (name === 'navigation') return <View style={box}><View style={{ width: 0, height: 0, borderLeftWidth: 9 * scale, borderRightWidth: 9 * scale, borderBottomWidth: 21 * scale, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color, transform: [{ rotate: '38deg' }] }}/><View style={{ position: 'absolute', width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: '#F0F6F1', top: 10 * scale, left: 10 * scale }}/></View>;
   if (name === 'pin') return <View style={box}><View style={{ width: 15 * scale, height: 15 * scale, borderRadius: 10 * scale, borderWidth: 2 * scale, borderColor: color, alignItems: 'center', justifyContent: 'center', marginTop: -4 * scale }}><View style={{ width: 4 * scale, height: 4 * scale, borderRadius: 3, backgroundColor: color }}/></View><View style={{ width: 9 * scale, height: 9 * scale, borderRightWidth: 2 * scale, borderBottomWidth: 2 * scale, borderColor: color, transform: [{ rotate: '45deg' }], marginTop: -6 * scale }}/></View>;
   if (name === 'chat') return <View style={box}><View style={shape(19, 14, { borderRadius: 6 * scale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 * scale })}><View style={dot(2, { backgroundColor: color })}/><View style={dot(2, { backgroundColor: color })}/><View style={dot(2, { backgroundColor: color })}/></View><View style={{ width: 5 * scale, height: 5 * scale, borderLeftWidth: 1.6 * scale, borderBottomWidth: 1.6 * scale, borderColor: color, transform: [{ rotate: '-12deg' }], alignSelf: 'flex-start', marginLeft: 5 * scale, marginTop: -1 * scale }}/></View>;
   if (name === 'cash') return <View style={box}><View style={shape(21, 14, { borderRadius: 2 * scale, alignItems: 'center', justifyContent: 'center' })}><View style={{ width: 6 * scale, height: 6 * scale, borderRadius: 4 * scale, borderWidth: 1.4 * scale, borderColor: color }}/></View><View style={{ position: 'absolute', width: 15 * scale, height: 1.3 * scale, backgroundColor: color, top: 5 * scale }}/></View>;
@@ -584,7 +584,7 @@ export default function LadyGoApp() {
             foregroundService: {
               notificationTitle: 'LadyGo — вы на линии',
               notificationBody: 'Обновляем местоположение, чтобы получать заказы рядом.',
-              notificationColor: '#176344'
+              notificationColor: '#16834B'
             }
           });
         }
@@ -1533,57 +1533,10 @@ export default function LadyGoApp() {
       setPickupText('Определяем адрес…');
 
       let resolvedAddress = '';
-      // 1. Native Android/iOS reverse geocoder.
       try {
-        const nativeResults = await Location.reverseGeocodeAsync(point);
-        const p = nativeResults?.[0] || {};
-        const street = uniqueAddress([
-          p.street || p.name,
-          p.streetNumber
-        ]);
-        const locality = p.city || p.district || p.subregion || p.region;
-        resolvedAddress = uniqueAddress([street, locality]);
+        resolvedAddress = await reverseGeocodeYandex(point);
       } catch (error) {
-        console.warn('LadyGo native reverse geocoding failed:', error?.message);
-      }
-
-      // 2. Photon fallback; native geocoding is unavailable on some devices/networks.
-      if (!isUsefulAddress(resolvedAddress)) {
-        try {
-          const url = 'https://photon.komoot.io/reverse?lat=' + point.latitude +
-            '&lon=' + point.longitude + '&lang=ru';
-          const response = await fetch(url);
-          if (response.ok) {
-            const p = (await response.json())?.features?.[0]?.properties || {};
-            const street = uniqueAddress([p.street || p.name, p.housenumber]);
-            const locality = p.city || p.town || p.village || p.suburb || p.district;
-            resolvedAddress = uniqueAddress([street, locality]);
-          }
-        } catch (error) {
-          console.warn('LadyGo Photon reverse geocoding failed:', error?.message);
-        }
-      }
-
-      // 3. OpenStreetMap fallback gives a second independent reverse-geocoding source.
-      if (!isUsefulAddress(resolvedAddress)) {
-        try {
-          const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=ru&lat=' +
-            point.latitude + '&lon=' + point.longitude;
-          const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-          if (response.ok) {
-            const address = (await response.json())?.address || {};
-            const street = uniqueAddress([
-              address.road || address.pedestrian || address.residential || address.footway,
-              address.house_number
-            ]);
-            const locality = address.city || address.town || address.village ||
-              address.municipality || address.suburb || address.city_district ||
-              address.county || address.state;
-            resolvedAddress = uniqueAddress([street, locality]);
-          }
-        } catch (error) {
-          console.warn('LadyGo OSM reverse geocoding failed:', error?.message);
-        }
+        console.warn('LadyGo Yandex reverse geocoding failed:', error?.message || error);
       }
 
       if (!isUsefulAddress(resolvedAddress)) resolvedAddress = coordinateFallback(point);
@@ -1609,17 +1562,13 @@ export default function LadyGoApp() {
     if (!point) { setPickingDestination(true); return; }
     setPickingDestination(false);
     setDestination(point);
-    setDestinationText('Выбранная точка');
+    setDestinationText('Определяем адрес…');
     try {
-      const response = await fetch('https://photon.komoot.io/reverse?lat=' + point.latitude + '&lon=' + point.longitude + '&lang=ru');
-      const data = await response.json();
-      const feature = data?.features?.[0];
-      const p = feature?.properties || {};
-      const label = [p.name, p.housenumber, p.street, p.city || p.town || p.village]
-        .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
-      if (label) setDestinationText(label);
-    } catch (_) {
-      setDestinationText(point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5));
+      const label = await reverseGeocodeYandex(point);
+      setDestinationText(label || coordinateFallback(point));
+    } catch (error) {
+      console.warn('LadyGo Yandex destination reverse geocoding failed:', error?.message || error);
+      setDestinationText(coordinateFallback(point));
     }
   };
 
@@ -2375,7 +2324,7 @@ export default function LadyGoApp() {
             {driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}
           </TouchableOpacity>
         </View>
-        <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F6F0E4', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
+        <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
           <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
           <View style={{flex:1}}>
             <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
@@ -2562,7 +2511,7 @@ const st = StyleSheet.create({
   tagline: { color: P.muted, fontSize: 15, marginTop: 4 },
   authCard: { gap: 18 },
   heading: { color: P.ink, fontSize: 24, lineHeight: 32, fontWeight: '800', letterSpacing: -0.25, flexShrink: 1 },
-  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 17, paddingVertical: 17, minHeight: 60, fontSize: 16, color: P.ink, backgroundColor: '#FFFCF6' },
+  authInput: { borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 17, paddingVertical: 17, minHeight: 60, fontSize: 16, color: P.ink, backgroundColor: '#FFFFFF' },
   formIntro: { color: P.muted, fontSize: 15, lineHeight: 24, marginBottom: 8 },
   formLabel: { color: P.ink, fontSize: 15, fontWeight: '800', marginTop: 8, marginBottom: 0 },
   formMultiline: { minHeight: 148, textAlignVertical: 'top', paddingTop: 16 },
@@ -2597,20 +2546,20 @@ const st = StyleSheet.create({
   modeOptionActive: { backgroundColor: P.green, elevation: 2, shadowColor: P.green, shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
   modeText: { color: P.muted, fontSize: 13, lineHeight: 18, fontWeight: '900', flexShrink: 1, textAlign: 'center' },
   modeTextActive: { color: P.white },
-  adminTopButton: { position: 'absolute', left: 12, right: 12, bottom: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E8DEC9' },
+  adminTopButton: { position: 'absolute', left: 12, right: 12, bottom: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: P.pale, borderWidth: 1, borderColor: '#E1E9E3' },
   adminTopButtonActive: { backgroundColor: P.green, borderColor: P.green },
   adminTopButtonText: { color: P.green, fontSize: 12, fontWeight: '900' },
   adminTopButtonTextActive: { color: P.white },
   adminRefresh: { width: 42, height: 42, borderRadius: 14, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   adminRefreshText: { color: P.green, fontSize: 25, fontWeight: '900' },
   adminStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  adminStat: { flexGrow: 1, flexBasis: '30%', minWidth: 92, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 15, gap: 8 },
+  adminStat: { flexGrow: 1, flexBasis: '30%', minWidth: 92, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: P.line, borderRadius: 19, padding: 15, gap: 8 },
   adminStatValue: { color: P.green, fontSize: 23, lineHeight: 29, fontWeight: '900', flexWrap: 'wrap' },
   adminStatLabel: { color: P.muted, fontSize: 11, lineHeight: 16, fontWeight: '800' },
-  adminHero: { flexDirection: 'row', alignItems: 'center', gap: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 22, padding: 19 },
+  adminHero: { flexDirection: 'row', alignItems: 'center', gap: 15, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E1E9E3', borderRadius: 22, padding: 19 },
   adminEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
   adminTabs: { flexDirection: 'row', gap: 9, flexWrap: 'wrap' },
-  adminTab: { paddingHorizontal: 15, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line, minHeight: 46, justifyContent: 'center' },
+  adminTab: { paddingHorizontal: 15, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: P.line, minHeight: 46, justifyContent: 'center' },
   adminTabActive: { backgroundColor:P.green, borderColor:P.green },
   adminTabText: { color: P.muted, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   adminTabTextActive: { color:P.white },
@@ -2619,31 +2568,31 @@ const st = StyleSheet.create({
   adminDetail: { color: P.ink, fontSize: 14, lineHeight: 21 },
   adminDate: { color:P.muted, fontSize:10 },
   adminStatus: { overflow:'hidden', borderRadius:20, paddingHorizontal:9, paddingVertical:6, fontSize:10, fontWeight:'900' },
-  adminStatusPending: { backgroundColor:'#FFF0D7', color:'#8A5A00' },
+  adminStatusPending: { backgroundColor:'#EAF3EC', color:'#16834B' },
   adminStatusApproved: { backgroundColor:'#E5F6EC', color:'#247448' },
-  adminStatusRejected: { backgroundColor:'#F6F0E4', color:'#176344' },
+  adminStatusRejected: { backgroundColor:'#F0F6F1', color:'#16834B' },
   adminPhotoRow: { flexDirection:'row', gap:10, flexWrap:'wrap', alignItems:'center' },
   adminPhoto: { width:64, height:64, borderRadius:15, backgroundColor:P.pale },
   adminCarPhoto: { width:132, height:82, borderRadius:13, backgroundColor:P.pale },
   adminActionRow: { flexDirection:'row', gap:9, marginTop:4 },
   adminApprove: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: '#218653', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  adminReject: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  adminReject: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E1E9E3', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   adminActionText: { color:'#FFFFFF', fontWeight:'900', fontSize:12 },
   adminRejectText: { color:'#10432F', fontWeight:'900', fontSize:12 },
-  applicationStatusCard: { backgroundColor: '#F6F0E4', borderRadius: 19, padding: 18, gap: 9, borderWidth: 1, borderColor: '#E8DEC9' },
+  applicationStatusCard: { backgroundColor: '#F0F6F1', borderRadius: 19, padding: 18, gap: 9, borderWidth: 1, borderColor: '#E1E9E3' },
   applicationStatusTitle: { color:P.green, fontWeight:'900', fontSize:14 },
   applicationPhotoButton: { flex: 1, minHeight: 58, padding: 13, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   applicationPhotoText: { color:P.green, fontSize:11, fontWeight:'900', textAlign:'center' },
-  adultConfirm: { padding: 17, borderRadius: 17, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: P.line },
+  adultConfirm: { padding: 17, borderRadius: 17, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: P.line },
   adultConfirmText: { color:P.ink, fontSize:13, fontWeight:'800' },
   offerOverlay: { position:'absolute', top:0, left:0, right:0, bottom:0, zIndex:1000, elevation:40, backgroundColor:'rgba(16,35,25,0.58)', justifyContent:'center', paddingHorizontal:18, paddingVertical:24 },
-  offerCard: { backgroundColor: P.white, borderRadius: 28, padding: 23, gap: 18, borderWidth: 1, borderColor: '#E8DEC9', elevation: 18 },
+  offerCard: { backgroundColor: P.white, borderRadius: 28, padding: 23, gap: 18, borderWidth: 1, borderColor: '#E1E9E3', elevation: 18 },
   offerTopRow: { flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:12 },
   offerEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.1, marginBottom:5 },
   offerTitle: { color:P.ink, fontSize:25, fontWeight:'900' },
-  offerTimer: { width:64, height:64, borderRadius:20, backgroundColor:'#F7EBDD', alignItems:'center', justifyContent:'center' },
-  offerTimerNumber: { color:'#9C4B22', fontSize:24, fontWeight:'900', lineHeight:27 },
-  offerTimerCaption: { color:'#9C4B22', fontSize:9, fontWeight:'800' },
+  offerTimer: { width:64, height:64, borderRadius:20, backgroundColor:'#EAF3EC', alignItems:'center', justifyContent:'center' },
+  offerTimerNumber: { color:'#16834B', fontSize:24, fontWeight:'900', lineHeight:27 },
+  offerTimerCaption: { color:'#16834B', fontSize:9, fontWeight:'800' },
   offerPriceRow: { backgroundColor:'#EAF4EC', borderRadius:17, padding:13, flexDirection:'row', alignItems:'center', justifyContent:'space-between' },
   offerPrice: { color:P.green, fontSize:25, fontWeight:'900' },
   offerPriceCaption: { color:P.muted, fontSize:11, fontWeight:'700' },
@@ -2659,7 +2608,7 @@ const st = StyleSheet.create({
   offerSliderText: { color:P.green, fontSize:12, fontWeight:'900', letterSpacing:0.7 },
   offerSliderThumb: { position:'absolute', left:6, top:6, width:54, height:54, borderRadius:16, backgroundColor:P.green, alignItems:'center', justifyContent:'center', elevation:5 },
   offerSliderArrow: { color:P.white, fontSize:36, fontWeight:'900', lineHeight:39 },
-  offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E8DEC9', backgroundColor:'#FBF8F1', alignItems:'center', justifyContent:'center' },
+  offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E1E9E3', backgroundColor:'#FFFFFF', alignItems:'center', justifyContent:'center' },
   offerDeclineText: { color:P.ink, fontSize:13, fontWeight:'900' },
   driverNavigationCard: { backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: 22, padding: 17, gap: 14, overflow: 'hidden' },
   driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 15 },
@@ -2667,7 +2616,7 @@ const st = StyleSheet.create({
   driverSubtitle: { color: P.muted, fontSize: 14, lineHeight: 21, marginTop: 1 },
   driverRefresh: { width: 48, height: 48, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   driverRefreshText: { color: P.green, fontSize: 26, fontWeight: '900' },
-  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9' },
+  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E1E9E3' },
   driverModeIcon: { fontSize: 24 },
   driverModeTitle: { color: P.ink, fontSize: 15, lineHeight: 21, fontWeight: '900' },
   driverModeSub: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
@@ -2676,16 +2625,16 @@ const st = StyleSheet.create({
   shiftButtonOff: { backgroundColor: P.green },
   shiftButtonText: { color: P.white, fontSize: 16, lineHeight: 22, fontWeight: '900', textAlign: 'center' },
   driverStatsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  driverStatCard: { flex: 1, minWidth: 92, backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: P.line, borderRadius: 18, padding: 15, gap: 9 },
+  driverStatCard: { flex: 1, minWidth: 92, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, borderRadius: 18, padding: 15, gap: 9 },
   driverStatValue: { color: P.green, fontSize: 25, lineHeight: 31, fontWeight: '900', flexShrink: 1 },
   driverStatLabel: { color: P.muted, fontSize: 11, lineHeight: 16, fontWeight: '800' },
-  driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1F2923', borderRadius: 18, padding: 16 },
-  driverEarningsLabel: { color: '#E8DEC9', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
+  driverEarningsCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#17231C', borderRadius: 18, padding: 16 },
+  driverEarningsLabel: { color: '#E1E9E3', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   driverEarningsValue: { color: P.white, fontSize: 25, fontWeight: '900', marginTop: 5 },
-  driverEarningsNote: { color: '#756F63', fontSize: 10, marginTop: 2 },
-  driverEarningsIcon: { color: '#C79A38', fontSize: 36, fontWeight: '900', paddingHorizontal: 8 },
+  driverEarningsNote: { color: '#68756D', fontSize: 10, marginTop: 2 },
+  driverEarningsIcon: { color: '#16834B', fontSize: 36, fontWeight: '900', paddingHorizontal: 8 },
   driverTabs: { gap: 9, paddingVertical: 5 },
-  driverTab: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#F6F0E4', minHeight: 46, justifyContent: 'center' },
+  driverTab: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: 15, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#F0F6F1', minHeight: 46, justifyContent: 'center' },
   driverTabActive: { backgroundColor: P.green, borderColor: P.green },
   driverTabText: { color: P.muted, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   driverTabTextActive: { color: P.white },
@@ -2693,28 +2642,28 @@ const st = StyleSheet.create({
   driverSecondaryText: { color: P.green, fontSize: 12, fontWeight: '900' },
   driverOrderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 22, padding: 18, gap: 16, backgroundColor: P.white },
   driverStatusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  driverStatusNew: { backgroundColor: '#F6F0E4' },
-  driverStatusActive: { backgroundColor: '#F0E8D8' },
-  driverStatusDone: { backgroundColor: '#E6F5EE' },
+  driverStatusNew: { backgroundColor: '#F0F6F1' },
+  driverStatusActive: { backgroundColor: '#EAF3EC' },
+  driverStatusDone: { backgroundColor: '#E4F3E9' },
   driverStatusText: { color: P.ink, fontSize: 10, fontWeight: '900' },
   driverRouteBlock: { flexDirection: 'row', gap: 14, paddingVertical: 6 },
   driverRouteRail: { width: 12, alignItems: 'center', paddingVertical: 3 },
   driverRouteDotStart: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  driverRouteLine: { width: 1, height: 24, backgroundColor: '#D8E6D6' },
+  driverRouteLine: { width: 1, height: 24, backgroundColor: '#D5E6DA' },
   driverRouteDotEnd: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
   driverRouteCaption: { color: P.muted, fontSize: 9, fontWeight: '900', letterSpacing: 0.8, marginBottom: 3 },
   driverRouteAddress: { color: P.ink, fontSize: 14, lineHeight: 22, fontWeight: '600', flexShrink: 1 },
-  driverOrderMeta: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: '#F6F0E4', paddingTop: 11 },
+  driverOrderMeta: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: '#F0F6F1', paddingTop: 11 },
   driverOrderPrice: { color: P.green, fontSize: 17, fontWeight: '900' },
   driverOrderPayment: { color: P.ink, fontSize: 12, fontWeight: '800' },
   driverActions: { gap: 8 },
-  chatCard: { backgroundColor: '#FFFCF6', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 21, padding: 17, gap: 14 },
+  chatCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E9E3', borderRadius: 21, padding: 17, gap: 14 },
   chatHint: { color: P.muted, fontSize: 10, fontWeight: '700' },
   chatMessages: { maxHeight: 280, minHeight: 110 },
   chatEmpty: { color: P.muted, fontSize: 13, textAlign: 'center', padding: 18, lineHeight: 19 },
   chatBubble: { maxWidth: '86%', borderRadius: 17, padding: 13, marginVertical: 5, gap: 5 },
-  chatMine: { alignSelf: 'flex-end', backgroundColor: '#F0E8D8', borderBottomRightRadius: 5 },
-  chatOther: { alignSelf: 'flex-start', backgroundColor: '#F6F0E4', borderBottomLeftRadius: 5 },
+  chatMine: { alignSelf: 'flex-end', backgroundColor: '#EAF3EC', borderBottomRightRadius: 5 },
+  chatOther: { alignSelf: 'flex-start', backgroundColor: '#F0F6F1', borderBottomLeftRadius: 5 },
   chatSender: { color: P.green, fontSize: 10, fontWeight: '900' },
   chatMessage: { color: P.ink, fontSize: 14, lineHeight: 19 },
   chatTime: { color: P.muted, fontSize: 9, textAlign: 'right' },
@@ -2723,7 +2672,7 @@ const st = StyleSheet.create({
   chatSend: { width: 50, height: 50, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' },
   chatSendText: { color: P.white, fontSize: 19, fontWeight: '900' },
   avatarText: { color: P.green, fontWeight: '900', fontSize: 16 },
-  map: { flexShrink: 0, backgroundColor: '#E7EDE5', zIndex: 0, elevation: 0, overflow: 'hidden' },
+  map: { flexShrink: 0, backgroundColor: '#EDF4EF', zIndex: 0, elevation: 0, overflow: 'hidden' },
   mapControls: { position: 'absolute', right: 15, bottom: 17, gap: 9, alignItems: 'flex-end' },
   locateButton: { width: 50, height: 50, borderRadius: 17, backgroundColor: P.white, justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   locateButtonText: { color: P.green, fontSize: 22, fontWeight: '900' },
@@ -2744,30 +2693,30 @@ const st = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cityPill: { backgroundColor: P.pale, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20 },
   cityPillText: { color: P.green, fontSize: 11, fontWeight: '800' },
-  field: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#FBF8F1', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 24, shadowColor: '#23382B', shadowOpacity: 0.045, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  field: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E9E3', borderRadius: 24, shadowColor: '#23382B', shadowOpacity: 0.045, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   fieldIconWrap: { width: 34, alignItems: 'center', justifyContent: 'center' },
   fieldChevron: { color: P.ink, fontSize: 27, fontWeight: '300', paddingLeft: 5 },
   fieldIcon: { color: P.green, fontSize: 16, fontWeight: '900' },
   fieldLabel: { color: P.ink, fontSize: 17, lineHeight: 23, fontWeight: '900', letterSpacing: 0 },
   fieldInput: { color: P.muted, fontSize: 15, lineHeight: 22, padding: 0, marginTop: 5, minHeight: 25 },
-  connector: { height: 7, width: 1, backgroundColor: '#D8E6D6', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
+  connector: { height: 7, width: 1, backgroundColor: '#D5E6DA', marginLeft: 23, marginTop: -12, marginBottom: -12, zIndex: 2 },
   locateRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
   locateRowIcon: { color: P.green, fontSize: 18 },
   locateRowText: { color: P.green, fontSize: 13, fontWeight: '700' },
-  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F6F0E4', padding: 15, borderRadius: 16, minHeight: 58 },
+  routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F0F6F1', padding: 15, borderRadius: 16, minHeight: 58 },
   routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
   sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '800', marginTop: 10, marginBottom: 3 },
   tariffs: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  tariff: { flex: 1, minHeight: 104, borderWidth: 1, borderColor: P.line, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 11, gap: 7, backgroundColor: '#FBF8F1' },
-  tariffSelected: { borderColor: P.gold, backgroundColor: '#F4EBD5', borderWidth: 2, shadowColor: P.gold, shadowOpacity: 0.16, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  tariff: { flex: 1, minHeight: 104, borderWidth: 1, borderColor: P.line, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 11, gap: 7, backgroundColor: '#FFFFFF' },
+  tariffSelected: { borderColor: P.gold, backgroundColor: '#E5F2E8', borderWidth: 2, shadowColor: P.gold, shadowOpacity: 0.16, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   tariffName: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
   tariffSub: { color: P.muted, fontSize: 10, lineHeight: 14, textAlign: 'center', flexShrink: 1 },
   tariffPrice: { color: P.green, fontSize: 11, fontWeight: '800' },
-  networkHint: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#EDF4EA', borderWidth: 1, borderColor: '#DCEBDD', borderRadius: 19, paddingHorizontal: 17, paddingVertical: 16 },
+  networkHint: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#EEF6F0', borderWidth: 1, borderColor: '#DCEBE0', borderRadius: 19, paddingHorizontal: 17, paddingVertical: 16 },
   networkHintIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   networkHintText: { flex: 1, color: P.ink, fontSize: 13, lineHeight: 20 },
-  priceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F6F0E4', borderRadius: 19, padding: 17, gap: 13 },
+  priceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0F6F1', borderRadius: 19, padding: 17, gap: 13 },
   priceTitle: { color: P.ink, fontWeight: '800', fontSize: 15, lineHeight: 21 },
   priceHint: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
   priceValue: { color: P.green, fontWeight: '900', fontSize: 21, lineHeight: 28 },
@@ -2788,14 +2737,14 @@ const st = StyleSheet.create({
   back: { color: P.green, fontSize: 34, lineHeight: 38 },
   searchInput: { flex: 1, fontSize: 17, color: P.ink, paddingVertical: 15, minHeight: 52 },
   clear: { color: P.muted, fontSize: 26, paddingHorizontal: 5 },
-  suggestion: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 1, borderColor: '#F6F0E4', minHeight: 76 },
+  suggestion: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 1, borderColor: '#F0F6F1', minHeight: 76 },
   suggestionIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   suggestionTitle: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
   pageContent: { paddingHorizontal: 22, paddingTop: 25, gap: 18, paddingBottom: 42 },
   pageTitle: { color: P.ink, fontSize: 30, lineHeight: 38, fontWeight: '900', marginBottom: 5, letterSpacing: -0.4, flexShrink: 1 },
-  emptyCard: { alignItems: 'center', padding: 32, backgroundColor: '#FFFCF6', borderRadius: 23, gap: 14 },
+  emptyCard: { alignItems: 'center', padding: 32, backgroundColor: '#FFFFFF', borderRadius: 23, gap: 14 },
   emptyIcon: { color: P.green, fontSize: 38 },
   muted: { color: P.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' },
   orderCard: { borderWidth: 1, borderColor: P.line, borderRadius: 21, padding: 19, gap: 14, backgroundColor: P.white },
@@ -2815,15 +2764,15 @@ const st = StyleSheet.create({
   logoutText: { color: P.green, fontSize: 14, fontWeight: '800' },
   refreshText: { color: P.green, fontSize: 13, fontWeight: '800', marginBottom: 10 },
   ratingSummary: { color: P.green, fontSize: 12, fontWeight: '800' },
-  rateBox: { backgroundColor: '#F6F0E4', borderWidth: 1, borderColor: '#E8DEC9', borderRadius: 18, padding: 16, gap: 11 },
+  rateBox: { backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E1E9E3', borderRadius: 18, padding: 16, gap: 11 },
   rateTitle: { color: P.ink, fontSize: 13, fontWeight: '800' },
   rateStars: { flexDirection: 'row', gap: 10 },
-  rateStar: { color: '#D8E6D6', fontSize: 30 },
+  rateStar: { color: '#D5E6DA', fontSize: 30 },
   rateStarActive: { color: P.gold },
   rateSubmit: { backgroundColor: P.green, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
   rateSubmitText: { color: P.white, fontSize: 13, fontWeight: '900' },
   ratingThanks: { color: P.green, fontSize: 12, fontWeight: '800' },
-  ratingDriverCard: { backgroundColor: '#F6F0E4', borderColor: '#E8DEC9', borderWidth: 1, borderRadius: 16, padding: 14, gap: 5 },
+  ratingDriverCard: { backgroundColor: '#F0F6F1', borderColor: '#E1E9E3', borderWidth: 1, borderRadius: 16, padding: 14, gap: 5 },
   ratingDriverLabel: { color: P.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
   ratingDriverValue: { color: P.green, fontSize: 24, fontWeight: '900' },
   ratingDriverCount: { color: P.muted, fontSize: 12, fontWeight: '700' },
