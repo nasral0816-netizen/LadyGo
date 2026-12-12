@@ -26,13 +26,13 @@ jobs:
       - name: Verify native libraries support 16 KB pages
         run: |
           set -euo pipefail
-          APK="dist/LadyGo.1.6.7.1.apk"
+          APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"
           test -s "$APK"
           sha256sum "$APK"
           python3 - <<'PY'
           import pathlib, subprocess, tempfile, zipfile
 
-          apk = pathlib.Path("dist/LadyGo.1.6.7.1.apk")
+          apk = pathlib.Path(__import__("os").environ["GITHUB_WORKSPACE"]) / "dist/LadyGo.1.6.7.1.apk"
           with zipfile.ZipFile(apk) as archive:
               libraries = [name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")]
               if not libraries:
@@ -100,7 +100,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             set -eu
-            APK="dist/LadyGo.1.6.7.1.apk"
+            APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"
 
             verify_launch() {
               LABEL="$1"
@@ -188,7 +188,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             set -eu
-            APK="dist/LadyGo.1.6.7.1.apk"
+            APK="$GITHUB_WORKSPACE/dist/LadyGo.1.6.7.1.apk"
 
             verify_launch() {
               LABEL="$1"
