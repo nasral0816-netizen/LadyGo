@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 60
     env:
       YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
+      YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
 
@@ -157,8 +158,24 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Check Yandex server routing release gate
+        id: yandex_router
+        shell: bash
+        env:
+          YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
+        run: |
+          set -euo pipefail
+          SOURCE="supabase/functions/pricing-service/index.ts"
+          if [ -n "$YANDEX_ROUTER_API_KEY" ] && grep -q "YANDEX_ROUTER_API_KEY" "$SOURCE" && grep -q "api.routing.yandex.net" "$SOURCE"; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Yandex server routing is configured."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APK artifact can be built, but release publication is held until the server-side Yandex Router API migration and key are configured."
+          fi
+
       - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.yandex_router.outputs.ready == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
