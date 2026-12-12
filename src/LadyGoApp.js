@@ -1945,7 +1945,7 @@ export default function LadyGoApp() {
     } finally { setBusy(false); }
   };
 
-  const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); };
+  const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); setAuthMode('phone'); setPhoneDigitsInput(''); setEmail(''); };
   const cancelOrder = async order => {
     if (!order?.id || !session?.user?.id || busy) return;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
