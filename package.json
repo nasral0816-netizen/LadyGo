@@ -20,7 +20,6 @@
     "expo-location": "~55.1.15",
     "react": "19.2.0",
     "react-native": "0.83.10",
-    "react-native-maps": "1.27.2",
     "react-native-url-polyfill": "^2.0.0",
     "expo-device": "~55.0.21",
     "expo-notifications": "~55.0.27",
