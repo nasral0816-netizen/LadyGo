@@ -8,22 +8,33 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://itlzvcklnx
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
 
 const SUPABASE_REQUEST_TIMEOUT_MS = 18000;
+const SUPABASE_READ_RETRIES = 1;
 
-// Bound REST/Auth/Storage/Edge Function requests so a lost mobile connection
-// cannot leave a screen waiting forever. Realtime WebSocket transport is separate.
+// Bound REST/Auth/Storage/Edge Function requests. Retry only safe read methods;
+// mutation POSTs are never replayed, avoiding duplicate orders or uploads.
 const fetchWithTimeout = async (input, init = {}) => {
-  const controller = new AbortController();
-  const externalSignal = init?.signal;
-  const abortFromCaller = () => controller.abort();
-  if (externalSignal?.aborted) controller.abort();
-  else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
-  try {
-    return await fetch(input, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timeoutId);
-    externalSignal?.removeEventListener?.('abort', abortFromCaller);
+  const method = String(init?.method || input?.method || 'GET').toUpperCase();
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const externalSignal = init?.signal || input?.signal;
+  const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const abortFromCaller = () => controller.abort();
+    if (externalSignal?.aborted) controller.abort();
+    else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
+    const timeoutId = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } catch (error) {
+      if (externalSignal?.aborted || attempt + 1 >= maxAttempts) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+    } finally {
+      clearTimeout(timeoutId);
+      externalSignal?.removeEventListener?.('abort', abortFromCaller);
+    }
   }
+  throw new Error('Supabase request failed after bounded retries');
 };
 
 export const isConfigured =
