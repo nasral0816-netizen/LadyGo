@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
-import { YandexMapView, Marker, Polyline, geocodeAddress, findDrivingRoutes } from 'expo-yandex-mapkit';
+import { YandexMapView, Marker, Polyline, geocodeAddress } from 'expo-yandex-mapkit';
 import { Map as MapLibreMap, Camera as MapLibreCamera, Marker as MapLibreMarker, GeoJSONSource as MapLibreGeoJSONSource, Layer as MapLibreLayer } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -47,86 +47,6 @@ function LineIcon({ name, size = 24, color = '#176344' }) {
   return <View style={box}><View style={dot(15)}/></View>;
 }
 
-function calculatePolylineKm(points) {
-  const toRad = value => value * Math.PI / 180;
-  let meters = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const lat1 = Number(a.latitude), lon1 = Number(a.longitude);
-    const lat2 = Number(b.latitude), lon2 = Number(b.longitude);
-    if (![lat1, lon1, lat2, lon2].every(Number.isFinite)) continue;
-    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-    const h = Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    meters += 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  }
-  return meters / 1000;
-}
-
-function parseRouteMinutes(value, fallbackKm) {
-  // Запасная оценка для тестового интерфейса: не допускаем абсурдные
-  // значения вроде 1 минуты на сотни километров.
-  const fallback = Math.max(1, Math.round((fallbackKm / 45) * 60 + 5));
-  let candidate = null;
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-    candidate = Math.round(value > 600 ? value / 60 : value);
-  } else if (value && typeof value === 'object') {
-    const nested = value.minutes ?? value.durationMinutes ?? value.seconds ?? value.durationSeconds ?? value.value ?? value.text;
-    if (nested != null && nested !== value) return parseRouteMinutes(nested, fallbackKm);
-  } else {
-    const text = String(value || '').toLowerCase();
-    const hours = Number(text.match(/(\d+)\s*(?:ч|час)/)?.[1] || 0);
-    const minutes = Number(text.match(/(\d+)\s*(?:м|мин)/)?.[1] || 0);
-    const compact = text.match(/(\d+)\s*h(?:ours?)?\s*(?:(\d+)\s*m)?/);
-    if (hours || minutes) candidate = hours * 60 + minutes;
-    else if (compact) candidate = Number(compact[1]) * 60 + Number(compact[2] || 0);
-  }
-  // Время маршрута не может означать среднюю скорость выше 120 км/ч.
-  const physicallyPlausibleMinimum = Math.max(1, Math.ceil((fallbackKm / 120) * 60));
-  if (!Number.isFinite(candidate) || candidate < physicallyPlausibleMinimum) return fallback;
-  return candidate;
-}
-
-function decodeBase64Image(base64) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const clean = String(base64 || '').replace(/[^A-Za-z0-9+/]/g, '');
-  const output = new Uint8Array(Math.floor(clean.length * 3 / 4));
-  let out = 0;
-  for (let i = 0; i < clean.length; i += 4) {
-    const a = alphabet.indexOf(clean[i]);
-    const b = alphabet.indexOf(clean[i + 1]);
-    const c = alphabet.indexOf(clean[i + 2]);
-    const d = alphabet.indexOf(clean[i + 3]);
-    if (a < 0 || b < 0) break;
-    output[out++] = (a << 2) | (b >> 4);
-    if (c >= 0) output[out++] = ((b & 15) << 4) | (c >> 2);
-    if (d >= 0) output[out++] = ((c & 3) << 6) | d;
-  }
-  return output.slice(0, out);
-}
-
-
-const LADYGO_DRIVER_LOCATION_TASK = 'LADYGO_DRIVER_LOCATION';
-
-TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
-  if (error || !supabase) return;
-  const locations = data?.locations || [];
-  const latest = locations[locations.length - 1];
-  if (!latest?.coords) return;
-  try {
-    const { data: authData } = await supabase.auth.getSession();
-    if (!authData?.session?.user?.id) return;
-    await supabase.rpc('ladygo_driver_heartbeat', {
-      p_is_online: true,
-      p_latitude: latest.coords.latitude,
-      p_longitude: latest.coords.longitude,
-      p_heading: latest.coords.heading
-    });
-  } catch (taskError) {
-    console.warn('LadyGo background GPS update failed:', taskError?.message);
-  }
-});
-
 const P = {
   green: '#176344', gold: '#C79A38', pale: '#F6F0E4', ink: '#1F2923',
   muted: '#756F63', line: '#E8DEC9', white: '#FFFCF6',
@@ -166,23 +86,74 @@ const translateError = error => {
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
-async function findAddresses(q, userPosition = null) {
-  const clean = String(q || '').replace(/\s+/g, ' ').trim();
+
+
+async function findAddresses(query, userPosition = null) {
+  const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
-  const results = await geocodeAddress(clean, {
-    userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
-    resultPageSize: 12
-  });
-  return (results || []).filter(item => item.point &&
-    Number.isFinite(Number(item.point.latitude)) &&
-    Number.isFinite(Number(item.point.longitude))
-  ).map((item, index) => ({
-    id: String(item.name || clean) + ':' + index + ':' + item.point.latitude + ':' + item.point.longitude,
-    label: item.formattedAddress || item.name || clean,
-    detail: item.description || 'Яндекс Карты',
-    latitude: Number(item.point.latitude),
-    longitude: Number(item.point.longitude)
-  }));
+  const explicitTargetCity = /кисловодск|пятигорск|ессентуки|железноводск|минеральные воды|ставрополь/i.test(clean);
+  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
+  const distanceKm = (a, b) => {
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(Number(a.latitude) - Number(b.latitude));
+    const dLon = rad(Number(a.longitude) - Number(b.longitude));
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(Number(b.latitude))) *
+      Math.cos(rad(Number(a.latitude))) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  const providers = [];
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    try {
+      const results = await Promise.race([
+        geocodeAddress(clean, { userPosition: origin, resultPageSize: 12 }),
+        new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Yandex geocoder timeout')), { once: true }))
+      ]);
+      for (const [index, item] of (results || []).entries()) {
+        const point = item.point || item;
+        if (!Number.isFinite(Number(point.latitude)) || !Number.isFinite(Number(point.longitude))) continue;
+        providers.push({
+          id: String(item.name || clean) + ':y:' + index,
+          label: item.formattedAddress || item.name || clean,
+          detail: item.description || 'Яндекс Карты',
+          latitude: Number(point.latitude), longitude: Number(point.longitude)
+        });
+      }
+    } finally { clearTimeout(timeout); }
+  } catch (error) { console.warn('LadyGo Yandex geocoder failed:', error?.message || error); }
+  if (providers.length < 4) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(clean) +
+        '&lat=' + Number(origin.latitude) + '&lon=' + Number(origin.longitude) + '&limit=12&lang=ru';
+      const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        const features = (await response.json())?.features || [];
+        for (const [index, feature] of features.entries()) {
+          const coordinates = feature?.geometry?.coordinates || [];
+          const longitude = Number(coordinates[0]), latitude = Number(coordinates[1]);
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+          const properties = feature.properties || {};
+          const label = [properties.name, properties.street, properties.housenumber,
+            properties.city || properties.town || properties.village].filter(Boolean).join(', ');
+          if (!label) continue;
+          providers.push({ id: String(label) + ':p:' + index, label, detail: 'OpenStreetMap', latitude, longitude });
+        }
+      }
+    } catch (error) { console.warn('LadyGo Photon geocoder failed:', error?.message || error); }
+    finally { clearTimeout(timeout); }
+  }
+  const unique = [...new Map(providers.map(item => [
+    item.label.toLowerCase() + ':' + item.latitude.toFixed(5) + ':' + item.longitude.toFixed(5), item
+  ])).values()];
+  return unique
+    .map(item => ({ ...item, distance: distanceKm(item, origin) }))
+    .filter(item => explicitTargetCity || item.distance <= 350)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 12)
+    .map(({ distance, ...item }) => item);
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
@@ -406,19 +377,12 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   </Animated.View>;
 }
 
-function formatRussianPhone(value) {
-  const raw = String(value || '');
-  if (raw.includes('@')) return raw;
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
-  digits = digits.slice(0, 10);
-  if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
-  let result = '+7-(' + digits.slice(0, 3);
-  if (digits.length >= 3) result += ')';
-  if (digits.length > 3) result += '-' + digits.slice(3, 6);
-  if (digits.length > 6) result += '-' + digits.slice(6, 8);
-  if (digits.length > 8) result += '-' + digits.slice(8, 10);
-  return result;
+function normalizeRussianNationalPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  const national = digits.length >= 10 && (digits.startsWith('7') || digits.startsWith('8'))
+    ? digits.slice(1)
+    : digits;
+  return national.slice(0, 10);
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
@@ -438,6 +402,8 @@ export default function LadyGoApp() {
   const [profile, setProfile] = useState(null);
   const [boot, setBoot] = useState(true);
   const [email, setEmail] = useState('');
+  const [authMode, setAuthMode] = useState('phone');
+  const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -452,6 +418,12 @@ export default function LadyGoApp() {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [savedPlaces, setSavedPlaces] = useState([]);
+  const [savedPlacesLoading, setSavedPlacesLoading] = useState(false);
+  const [savedPlaceDrafts, setSavedPlaceDrafts] = useState({});
+  const [pendingSavePlace, setPendingSavePlace] = useState('');
+  const [savedPlaceLabel, setSavedPlaceLabel] = useState('');
+  const [savedPlaceSaving, setSavedPlaceSaving] = useState(false);
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
@@ -472,6 +444,8 @@ export default function LadyGoApp() {
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
@@ -489,6 +463,8 @@ export default function LadyGoApp() {
   const [driverLocation, setDriverLocation] = useState(null);
   const [driverRoute, setDriverRoute] = useState([]);
   const [driverRouteInfo, setDriverRouteInfo] = useState(null);
+  const [driverRouteError, setDriverRouteError] = useState('');
+  const [driverRouteRefresh, setDriverRouteRefresh] = useState(0);
   const [driverVehicle, setDriverVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
@@ -596,6 +572,33 @@ export default function LadyGoApp() {
       setDriverLocation(null);
     }
   }, [session?.user?.id]);
+
+  const loadSavedPlaces = useCallback(async () => {
+    if (!session?.user?.id || !supabase) {
+      setSavedPlaces([]);
+      return;
+    }
+    setSavedPlacesLoading(true);
+    try {
+      const { data, error } = await supabase.from('saved_places')
+        .select('id,label,address,latitude,longitude,created_at')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: true })
+        .limit(30);
+      if (error) throw error;
+      setSavedPlaces(data || []);
+      setSavedPlaceDrafts(Object.fromEntries((data || []).map(place => [place.id, place.label])));
+    } catch (error) {
+      console.warn('LadyGo saved places load failed:', error.message);
+    } finally {
+      setSavedPlacesLoading(false);
+    }
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (session?.user?.id) loadSavedPlaces();
+    else setSavedPlaces([]);
+  }, [session?.user?.id, loadSavedPlaces]);
 
   useEffect(() => {
     let alive = true;
@@ -788,9 +791,19 @@ export default function LadyGoApp() {
   }, [profile?.role, session?.user?.id]);
 
   useEffect(() => {
-    if (profile?.role !== 'driver') { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    if (profile?.role !== 'driver') {
+      setDriverRoute([]);
+      setDriverRouteInfo(null);
+      setDriverRouteError('');
+      return;
+    }
     const active = driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status));
-    if (!active) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+    if (!active) {
+      setDriverRoute([]);
+      setDriverRouteInfo(null);
+      setDriverRouteError('');
+      return;
+    }
     let alive = true;
     const buildDriverRoute = async () => {
       const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
@@ -798,22 +811,43 @@ export default function LadyGoApp() {
       const toPickup = active.status === 'accepted' && driverLocation && pickupPoint;
       const origin = toPickup ? driverLocation : pickupPoint;
       const target = toPickup ? pickupPoint : destinationPoint;
-      if (!origin || !target) { setDriverRoute([]); setDriverRouteInfo(null); return; }
+      if (!origin || !target || !supabase) {
+        setDriverRoute([]);
+        setDriverRouteInfo(null);
+        setDriverRouteError('Не удалось определить точки маршрута.');
+        return;
+      }
+      setDriverRouteError('');
       try {
-        const routes = await findDrivingRoutes([origin, target], { vehicleType: 'taxi' });
-        const first = routes?.[0];
-        const points = (first?.points || []).map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        if (alive && points.length > 1) {
-          const km = calculatePolylineKm(points);
-          const minutes = parseRouteMinutes(first.timeWithTraffic || first.time || first.duration || first.durationSeconds, km);
+        const { data, error } = await supabase.functions.invoke('pricing-service', {
+          body: { action: 'route', points: [origin, target] }
+        });
+        if (error) throw error;
+        if (data?.route_estimated === true) throw new Error('Точный автомобильный маршрут временно недоступен.');
+        const points = (data?.route_points || []).map(point => ({
+          latitude: Number(point.latitude), longitude: Number(point.longitude)
+        })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        if (points.length < 2) throw new Error('Сервер не вернул геометрию маршрута.');
+        if (alive) {
           setDriverRoute(points);
-          setDriverRouteInfo({ km: km.toFixed(1), minutes, label: toPickup ? 'До пассажира' : 'До пункта назначения' });
+          setDriverRouteInfo({
+            km: Number(data.distance_km).toFixed(1),
+            minutes: Math.round(Number(data.duration_min)),
+            label: toPickup ? 'До пассажира' : 'До пункта назначения'
+          });
         }
-      } catch (_) { if (alive) { setDriverRoute([]); setDriverRouteInfo(null); } }
+      } catch (error) {
+        console.warn('LadyGo driver route failed:', error?.message || error);
+        if (alive) {
+          setDriverRoute([]);
+          setDriverRouteInfo(null);
+          setDriverRouteError(translateError(error));
+        }
+      }
     };
     buildDriverRoute();
     return () => { alive = false; };
-  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude]);
+  }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude, driverRouteRefresh]);
 
   useEffect(() => {
     if (profile?.role !== 'driver' || !session?.user?.id || !supabase || !Device.isDevice) return;
@@ -1572,15 +1606,16 @@ export default function LadyGoApp() {
     } finally { setRatingSaving(false); }
   };
   const signIn = async () => {
-    const identifier = email.trim();
+    const isPhoneMode = authMode === 'phone' || register;
+    const identifier = isPhoneMode ? '+7' + phoneDigitsInput : email.trim();
     const phoneDigits = identifier.replace(/\D/g, '');
-    const isEmail = identifier.includes('@');
-    if (!identifier || password.length < 6) return Alert.alert('Проверь данные', 'Введи номер телефона и пароль не короче 6 символов.');
-    if (register && (isEmail || phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате, например +79991234567.');
+    const isEmail = !isPhoneMode && identifier.includes('@');
+    if (password.length < 6) return Alert.alert('Проверь пароль', 'Пароль должен содержать не менее 6 символов.');
+    if (isPhoneMode && phoneDigitsInput.length !== 10) {
+      return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
     }
-    if (!register && !isEmail && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
-      return Alert.alert('Проверь номер', 'Укажи номер телефона в международном формате.');
+    if (!isPhoneMode && !isEmail) {
+      return Alert.alert('Проверь email', 'Укажи корректный адрес электронной почты.');
     }
     // Для двух существующих аккаунтов телефон служит новым логином:
     // авторизация идёт в прежний Supabase Auth аккаунт, поэтому пароль и ID сохраняются.
@@ -1731,50 +1766,158 @@ export default function LadyGoApp() {
     setSuggestions([]); setSearchField(''); setQuery(''); Keyboard.dismiss();
   };
 
-  useEffect(() => {
-    let alive = true;
-    const build = async () => {
-      if (!pickup || !destination) { setRoute([]); setRouteInfo(null); setQuote(null); return; }
-      try {
-        const routes = await findDrivingRoutes([pickup, destination], { vehicleType: 'taxi' });
-        const r = routes?.[0];
-        if (!r || !Array.isArray(r.points) || r.points.length < 2) throw new Error('Маршрут не найден');
-        const points = r.points.map(p => ({ latitude: Number(p.latitude), longitude: Number(p.longitude) }));
-        const routeKm = calculatePolylineKm(points);
-        if (!Number.isFinite(routeKm) || routeKm <= 0) throw new Error('Некорректная длина маршрута');
-        const durationValue = r.timeWithTraffic || r.time || r.duration || r.durationSeconds;
-        const minutes = parseRouteMinutes(durationValue, routeKm);
-        if (alive) {
-          setRoute(points);
-          setRouteInfo({ km: routeKm.toFixed(1), minutes });
-        }
-      } catch (_) { if (alive) { setRoute([]); setRouteInfo(null); } }
-    };
-    build();
-    return () => { alive = false; };
-  }, [pickup, destination]);
+  const chooseSavedPlace = place => {
+    const latitude = Number(place.latitude);
+    const longitude = Number(place.longitude);
+    if (place.latitude == null || place.longitude == null ||
+        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return Alert.alert('Адрес без координат', 'Открой адрес на карте и сохрани его заново, чтобы использовать в маршруте.');
+    }
+    chooseSuggestion({
+      id: place.id,
+      latitude,
+      longitude,
+      label: place.address,
+      detail: place.label
+    });
+  };
+
+  const saveCurrentPlace = async () => {
+    const source = pendingSavePlace === 'pickup'
+      ? { point: pickup, address: pickupText }
+      : { point: destination, address: destinationText };
+    const label = savedPlaceLabel.trim().slice(0, 40);
+    if (!session?.user?.id || !supabase) return;
+    const latitude = Number(source.point?.latitude);
+    const longitude = Number(source.point?.longitude);
+    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) ||
+        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || !label) {
+      return Alert.alert('Не удалось сохранить адрес', 'Проверь выбранную точку и название адреса.');
+    }
+    const existing = savedPlaces.find(place => place.label.trim().toLowerCase() === label.toLowerCase());
+    if (!existing && savedPlaces.length >= 30) {
+      return Alert.alert('Лимит избранного', 'Можно сохранить не более 30 адресов. Удали ненужный адрес и попробуй снова.');
+    }
+    setSavedPlaceSaving(true);
+    try {
+      const payload = {
+        label,
+        address: source.address.trim(),
+        latitude,
+        longitude
+      };
+      const result = existing
+        ? await supabase.from('saved_places').update(payload)
+            .eq('id', existing.id).eq('user_id', session.user.id)
+            .select('id,label,address,latitude,longitude,created_at').single()
+        : await supabase.from('saved_places').insert({ ...payload, user_id: session.user.id })
+            .select('id,label,address,latitude,longitude,created_at').single();
+      if (result.error) throw result.error;
+      setSavedPlaces(current => existing
+        ? current.map(place => place.id === existing.id ? result.data : place)
+        : [result.data, ...current]);
+      setSavedPlaceDrafts(current => ({ ...current, [result.data.id]: result.data.label }));
+      setPendingSavePlace('');
+      setSavedPlaceLabel('');
+      Alert.alert('Адрес сохранён', 'Он появится в избранном при выборе точки маршрута.');
+    } catch (error) {
+      Alert.alert('Не удалось сохранить адрес', translateError(error));
+    } finally {
+      setSavedPlaceSaving(false);
+    }
+  };
+
+  const saveSavedPlaceLabel = async place => {
+    const label = String(savedPlaceDrafts[place.id] ?? place.label).trim().slice(0, 40);
+    if (!label) return Alert.alert('Название не заполнено', 'Укажи название избранного адреса.');
+    try {
+      const { data, error } = await supabase.from('saved_places')
+        .update({ label })
+        .eq('id', place.id).eq('user_id', session.user.id)
+        .select('id,label,address,latitude,longitude,created_at').single();
+      if (error) throw error;
+      setSavedPlaces(current => current.map(item => item.id === place.id ? data : item));
+      setSavedPlaceDrafts(current => ({ ...current, [place.id]: data.label }));
+    } catch (error) {
+      Alert.alert('Не удалось переименовать адрес', translateError(error));
+    }
+  };
+
+  const deleteSavedPlace = place => {
+    Alert.alert('Удалить избранный адрес?', place.address, [
+      { text: 'Оставить', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: async () => {
+        const { error } = await supabase.from('saved_places')
+          .delete().eq('id', place.id).eq('user_id', session.user.id);
+        if (error) return Alert.alert('Не удалось удалить адрес', translateError(error));
+        setSavedPlaces(current => current.filter(item => item.id !== place.id));
+        setSavedPlaceDrafts(current => { const next = { ...current }; delete next[place.id]; return next; });
+      }}
+    ]);
+  };
 
   useEffect(() => {
     let alive = true;
     const getQuote = async () => {
-      if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
+      if (!pickup || !destination || !supabase) {
+        setQuote(null);
+        setQuoteError('');
+        setRoute([]);
+        setRouteInfo(null);
+        return;
+      }
       setQuote(null);
+      setQuoteError('');
+      setRoute([]);
+      setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
-        if (alive && data?.price_token) setQuote(data); else if (alive) setQuote(null);
-      } catch (_) { if (alive) setQuote(null); }
+        if (!alive || !data?.price_token) {
+          if (alive) setQuoteError(data?.error || 'Не удалось рассчитать маршрут.');
+          return;
+        }
+        setQuote(data);
+        const estimated = data.route_estimated === true || data.breakdown?.route_estimated === true;
+        const km = Number(data.breakdown?.route_km);
+        const minutes = Number(data.breakdown?.route_min);
+        if (!estimated && Array.isArray(data.route_points) && data.route_points.length >= 2) {
+          const points = data.route_points.map(point => ({
+            latitude: Number(point.latitude),
+            longitude: Number(point.longitude)
+          })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+          if (points.length >= 2) setRoute(points);
+        }
+        if (!estimated && Number.isFinite(km) && km > 0 && Number.isFinite(minutes) && minutes > 0) {
+          setRouteInfo({ km: km.toFixed(1), minutes });
+        } else if (estimated) {
+          setQuoteError('Не удалось получить точный автомобильный маршрут. Заказ по приблизительной цене недоступен.');
+        }
+      } catch (error) {
+        console.warn('LadyGo server route quote failed:', error?.message || error);
+        if (alive) {
+          setQuote(null);
+          setRoute([]);
+          setRouteInfo(null);
+          setQuoteError(translateError(error));
+        }
+      }
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, routeInfo, tariff]);
+  }, [pickup, destination, tariff, quoteRefresh]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
-    if (!pickup || !destination || !routeInfo) {
-      return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись построения маршрута.');
+    if (!pickup || !destination) {
+      return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись серверного расчёта маршрута.');
+    }
+    if (quote?.route_estimated === true || quote?.breakdown?.route_estimated === true) {
+      return Alert.alert('Точный маршрут недоступен', 'Заказ не отправлен: система не смогла подтвердить автомобильный маршрут и точную стоимость. Попробуй позже.');
     }
     if (!pickupText || pickupText === 'Моё местоположение' || pickupText === 'Определяем адрес…') {
       return Alert.alert('Адрес подачи ещё определяется', 'Подожди завершения определения адреса или введи адрес подачи вручную.');
@@ -1824,7 +1967,7 @@ export default function LadyGoApp() {
     } finally { setBusy(false); }
   };
 
-  const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); };
+  const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); setAuthMode('phone'); setPhoneDigitsInput(''); setEmail(''); };
   const cancelOrder = async order => {
     if (!order?.id || !session?.user?.id || busy) return;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
@@ -1982,7 +2125,8 @@ export default function LadyGoApp() {
   // Only the server-issued quote is authoritative. Never show a separate
   // client-side preview formula as if it were the tariff price.
   const quotedFare = Number(quote?.amount_rub || quote?.price_rub || 0);
-  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0);
+  const quoteEstimated = quote?.route_estimated === true || quote?.breakdown?.route_estimated === true;
+  const quoteReady = Boolean(quote?.price_token && Number.isFinite(quotedFare) && quotedFare > 0 && !quoteEstimated);
   const authoritativeKm = Number(quote?.breakdown?.route_km) || Number(routeInfo?.km) || 0;
   const authoritativeMinutes = Number(quote?.breakdown?.route_min) || Number(routeInfo?.minutes) || 0;
   const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1991,10 +2135,28 @@ export default function LadyGoApp() {
   if (!session) return <SafeAreaView style={st.auth}><StatusBar barStyle="dark-content" backgroundColor={P.white}/>
     <View style={st.authLogo}><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
-      <TextInput style={st.authInput} value={email} onChangeText={(value) => setEmail(value.includes("@") ? value : formatRussianPhone(value))} placeholder={register ? "+7-(999)-999-99-99" : "Номер телефона или email"} autoCapitalize="none" keyboardType={register || !email.includes("@") ? "phone-pad" : "email-address"} textContentType="telephoneNumber"/>
+      {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
+        <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
+        <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
+          <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
+          <View style={{ width: 1, height: 26, backgroundColor: P.line }}/>
+          <TextInput
+            value={phoneDigitsInput}
+            onChangeText={value => setPhoneDigitsInput(normalizeRussianNationalPhone(value))}
+            placeholder="(900) 000-00-00"
+            placeholderTextColor="#9AA19B"
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+            autoComplete="tel-national"
+            maxLength={24}
+            style={{ flex: 1, minHeight: 52, color: P.ink, fontSize: 16, paddingVertical: 8 }}
+          />
+        </View>
+      </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
       <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry/>
       <TouchableOpacity style={st.primaryBtn} onPress={signIn} disabled={busy}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={() => setRegister(!register)}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      {!register && <TouchableOpacity onPress={() => { setAuthMode(mode => mode === 'phone' ? 'email' : 'phone'); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{authMode === 'phone' ? 'Войти по email' : 'Войти по номеру телефона'}</Text></TouchableOpacity>}
+      <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
   </SafeAreaView>;
@@ -2006,6 +2168,31 @@ export default function LadyGoApp() {
     </View>
     {searching && <ActivityIndicator color={P.green} style={{ marginTop: 20 }}/>}
     <ScrollView keyboardShouldPersistTaps="handled">
+      {savedPlacesLoading && <ActivityIndicator color={P.green} style={{ marginTop: 12 }}/>}
+      {savedPlaces.length > 0 && <View style={{ padding: 14, gap: 10 }}>
+        <Text style={st.sectionTitle}>Избранные адреса</Text>
+        {savedPlaces.map(place => <View key={place.id} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, borderRadius: 14, padding: 11, gap: 8 }}>
+          <TouchableOpacity onPress={() => chooseSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
+            <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>{place.label}</Text>
+            <Text style={{ color: P.muted, fontSize: 11, marginTop: 3 }}>{place.address}</Text>
+          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <TextInput
+              value={savedPlaceDrafts[place.id] ?? place.label}
+              onChangeText={value => setSavedPlaceDrafts(current => ({ ...current, [place.id]: value }))}
+              placeholder="Название адреса"
+              maxLength={40}
+              style={{ flex: 1, minHeight: 48, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: P.line, color: P.ink, fontSize: 12 }}
+            />
+            <TouchableOpacity onPress={() => saveSavedPlaceLabel(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ color: P.green, fontWeight: '900', fontSize: 11 }}>Сохранить</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => deleteSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 5 }}>
+              <Text style={{ color: P.muted, fontWeight: '800', fontSize: 11 }}>Удалить</Text>
+            </TouchableOpacity>
+          </View>
+        </View>)}
+      </View>}
       {suggestions.map(item => <TouchableOpacity key={item.id} style={st.suggestion} onPress={() => chooseSuggestion(item)}>
         <View style={st.suggestionIcon}><Text>⌖</Text></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
       </TouchableOpacity>)}
@@ -2030,16 +2217,41 @@ export default function LadyGoApp() {
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
-        {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+          <TouchableOpacity
+            disabled={!pickup}
+            onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }}
+            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.45 }}
+          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить подачу</Text></TouchableOpacity>
+          <TouchableOpacity
+            disabled={!destination}
+            onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }}
+            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.45 }}
+          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить адрес</Text></TouchableOpacity>
+        </View>
+        {pendingSavePlace && <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 8 }}>
+          <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>Название избранного адреса</Text>
+          <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{ flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
+              {savedPlaceSaving ? <ActivityIndicator color="#FFFFFF"/> : <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Сохранить</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPendingSavePlace('')} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: P.line, justifyContent: 'center' }}>
+              <Text style={{ color: P.ink, fontWeight: '800' }}>Отмена</Text>
+            </TouchableOpacity>
+          </View>
+        </View>}
+        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#E8D8B5', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
+          <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>LadyGo работает без VPN. Для загрузки карты разрешите доступ к геолокации и проверьте подключение к интернету.</Text></View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Стоимость поездки</Text><Text style={st.priceHint}>{quoteEstimated ? 'Точный маршрут не подтверждён' : 'Серверный расчёт по автомобильному маршруту'}</Text></View><Text style={st.priceValue}>{quoteEstimated ? 'Недоступно' : quoteError ? '—' : quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
@@ -2047,7 +2259,7 @@ export default function LadyGoApp() {
         <TouchableOpacity style={st.phoneOrderBtn} onPress={() => Linking.openURL('mailto:ladygosupport@gmail.com?subject=Поддержка%20LadyGo')}>
           <Text style={st.phoneOrderText}>✉  Написать в поддержку</Text>
         </TouchableOpacity>
-        <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+        <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
       </ScrollView>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent}>
@@ -2275,7 +2487,10 @@ export default function LadyGoApp() {
             <View style={{ flex: 1 }}>
               <Text style={st.driverEyebrow}>НАВИГАЦИЯ ВОДИТЕЛЯ</Text>
               <Text style={st.heading}>{active[0].status === 'accepted' ? 'Маршрут к пассажиру' : active[0].status === 'arrived' ? 'Пассажир ожидает' : 'Маршрут поездки'}</Text>
-              <Text style={st.muted}>{driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Загружаем маршрут…'}</Text>
+              <Text style={st.muted}>{driverRouteError || (driverRouteInfo ? `${driverRouteInfo.km} км · около ${driverRouteInfo.minutes} мин · ${driverRouteInfo.label}` : 'Строим маршрут…')}</Text>
+              {driverRouteError && <TouchableOpacity onPress={() => setDriverRouteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 12 }}>
+                <Text style={{ color: P.green, fontWeight: '900' }}>Повторить построение маршрута</Text>
+              </TouchableOpacity>}
             </View>
             <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
           </View>

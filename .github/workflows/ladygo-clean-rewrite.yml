@@ -23,6 +23,12 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Set up Deno for Edge Function checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check --node-modules-dir=auto supabase/functions/pricing-service/index.ts supabase/functions/send-driver-offer-push/index.ts
       - name: Run LadyGo static smoke tests
         run: npm run test:smoke
       - name: Validate Expo config

@@ -6,6 +6,8 @@ const require = createRequire(import.meta.url);
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
+const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
@@ -15,11 +17,20 @@ assert.equal(yandexPlugin?.[1]?.apiKey, 'ladygo-smoke-test-key', 'Yandex MapKit 
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
+assert.ok(app.includes('const P = {') && app.includes('const STATUS = {') && app.includes('const TRIP_PROGRESS = ['), 'Shared palette and trip status constants are defined before component use');
+assert.ok(app.includes('const fmt =') && app.includes('const translateError =') && app.includes('async function findAddresses('), 'Shared formatting, error translation and address search helpers are defined');
 const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]);
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
+assert.ok(!app.includes('findDrivingRoutes'), 'Passenger and driver route calculation no longer depends on Yandex client routing');
+assert.ok(app.includes("action: 'route'") && app.includes('driverRouteError'), 'Driver navigation uses server routing and surfaces a real route failure');
+assert.ok(pricingService.includes('if(action==="route")') && pricingService.includes('distance_km'), 'Pricing service exposes authenticated server route calculation for driver navigation');
+assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
+assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
+assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
+assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
@@ -40,6 +51,14 @@ assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripM
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
+assert.ok(app.includes('photon.komoot.io/api/?q=') && app.includes('Yandex geocoder timeout'), 'Address search has a timed Photon fallback when Yandex is unavailable');
+assert.ok(app.includes('distance <= 350') && app.includes('explicitTargetCity'), 'Address search biases results to the current region while allowing explicit KMV city searches');
+assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
+assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
+assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
+assert.ok(app.includes("replace(/\\D/g, '')"), 'Phone input strips formatting characters before normalization');
+assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
+assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180'), 'Saved place coordinates are validated before saving and use');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
