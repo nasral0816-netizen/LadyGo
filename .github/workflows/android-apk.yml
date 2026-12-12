@@ -89,6 +89,8 @@ jobs:
           PY
 
       - name: Generate Android project
+        env:
+          EXPO_USE_PRECOMPILED_MODULES: '0'
         run: CI=1 npx expo prebuild --platform android
 
       - name: Configure permanent Android release signing
@@ -225,16 +227,11 @@ jobs:
           cat > /tmp/ladygo-maven-mirror.init.gradle <<'GRADLE'
           def ladyGoMavenMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           def ladyGoGoogleRepo = 'https://dl.google.com/dl/android/maven2/'
-          def ladyGoExpoRepo = 'https://maven.expo.dev/'
           // Replace Maven Central in every Gradle build (including Expo included builds).
           // Merely appending a mirror leaves earlier mavenCentral() entries active and
           // Gradle may still hit repo.maven.apache.org, which is rate-limited in CI.
           gradle.settingsEvaluated { settings ->
               settings.pluginManagement.repositories.clear()
-              settings.pluginManagement.repositories.maven {
-                  name = 'LadyGoExpoMaven'
-                  url = uri(ladyGoExpoRepo)
-              }
               settings.pluginManagement.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
                   url = uri(ladyGoMavenMirror)
@@ -243,10 +240,6 @@ jobs:
           }
           gradle.beforeProject { project ->
               project.buildscript.repositories.clear()
-              project.buildscript.repositories.maven {
-                  name = 'LadyGoExpoMaven'
-                  url = uri(ladyGoExpoRepo)
-              }
               project.buildscript.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
                   url = uri(ladyGoMavenMirror)
@@ -259,10 +252,6 @@ jobs:
               project.repositories.maven {
                   name = 'LadyGoGoogleAndroidMirror'
                   url = uri(ladyGoGoogleRepo)
-              }
-              project.repositories.maven {
-                  name = 'LadyGoExpoMaven'
-                  url = uri(ladyGoExpoRepo)
               }
               project.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
@@ -295,6 +284,7 @@ jobs:
       - name: Build release APK
         working-directory: android
         env:
+          EXPO_USE_PRECOMPILED_MODULES: '0'
           ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,x86_64
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
