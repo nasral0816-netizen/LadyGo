@@ -446,13 +446,8 @@ jobs:
             test -s "$APK"
             test -s /tmp/ladygo-previous-release.apk
 
-            install_and_launch() {
+            verify_launch() {
               LABEL="$1"
-              if ! adb install "$2"; then
-                echo "::error::APK install failed during $LABEL."
-                adb logcat -d -b all | tail -n 300
-                exit 1
-              fi
               adb shell pm path com.ladygo.app
               PACKAGE_INFO="$(adb shell dumpsys package com.ladygo.app)"
               printf '%s\n' "$PACKAGE_INFO" | grep -q 'versionCode=78'
@@ -474,7 +469,12 @@ jobs:
             }
 
             echo "Testing clean installation of the release APK"
-            install_and_launch "clean install" "$APK"
+            if ! adb install "$APK"; then
+              echo "::error::APK clean install failed."
+              adb logcat -d -b all | tail -n 300
+              exit 1
+            fi
+            verify_launch "clean install"
 
             echo "Testing update over the previous published release"
             adb uninstall com.ladygo.app
@@ -488,7 +488,7 @@ jobs:
               adb logcat -d -b all | tail -n 300
               exit 1
             fi
-            install_and_launch "in-place update" "$APK"
+            verify_launch "in-place update"
             echo "Clean install and in-place update both passed on Android 15 emulator."
 
       - name: Upload verified 64-bit APK
