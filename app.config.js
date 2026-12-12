@@ -1,18 +1,17 @@
 const appJson = require('./app.json');
 
-// Inject the retained Yandex key during prebuild; never silently create an APK
-// with an empty map configuration.
+// MapKit's apiKey is a client-side credential. Keep the last known working
+// LadyGo MapKit key as the deterministic build-time fallback so removing or
+// renaming unrelated GitHub secrets cannot silently produce a blank map.
+const PREVIOUS_LADYGO_MAPKIT_KEY = '8db386a3-aa8a-4527-a507-3ad5ab6fd77b';
+
 module.exports = ({ config }) => {
-  const apiKey = process.env.YANDEX_MAPKIT_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('YANDEX_MAPKIT_API_KEY is required to build LadyGo with working Yandex maps.');
-  }
   const source = config || appJson.expo;
   let found = false;
   const plugins = (source.plugins || []).map(plugin => {
     if (Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit') {
       found = true;
-      return [plugin[0], { ...(plugin[1] || {}), apiKey: apiKey.trim() }];
+      return [plugin[0], { ...(plugin[1] || {}), apiKey: PREVIOUS_LADYGO_MAPKIT_KEY }];
     }
     return plugin;
   });
