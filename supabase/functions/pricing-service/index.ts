@@ -334,5 +334,5 @@ Deno.serve(async req=>{
     if(consumeError)throw consumeError;
   }
   return json({price_token:q.id,amount_rub:q.amount_rub,expires_at:q.expires_at,breakdown,route_estimated:route.estimated===true,route_points:safeRoutePoints});
- }catch(e){console.error("pricing-service",e);const message=e instanceof Error?e.message:"Ошибка расчёта цены.";const status=message.startsWith("YANDEX_ROUTER_API:")?503:400;return json({error:message.replace(/^YANDEX_ROUTER_API:\\s*/,"")},status);}
+ }catch(e){console.error("pricing-service",e);const message=e instanceof Error?e.message:"Ошибка расчёта цены.";const status=message.startsWith("GEOAPIFY_ROUTING:")?503:400;return json({error:message.replace(/^GEOAPIFY_ROUTING:\\s*/,"")},status);}
 });
