@@ -2255,7 +2255,7 @@ export default function LadyGoApp() {
         <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Вы в пути':'Водитель едет к вам'}</Text>
         <MapPanel pickup={activeOrder.pickup_lat && activeOrder.pickup_lng ? { latitude: activeOrder.pickup_lat, longitude: activeOrder.pickup_lng } : null}
           destination={activeOrder.destination_lat && activeOrder.destination_lng ? { latitude: activeOrder.destination_lat, longitude: activeOrder.destination_lng } : null}
-          route={[]} driverLocation={driverLocation} onLocate={async () => driverLocation} allowPickDestination={false}/>
+          route={Array.isArray(activeOrder.pricing_breakdown?.route_points) ? activeOrder.pricing_breakdown.route_points : []} driverLocation={driverLocation} mapHeight={300} onLocate={async () => driverLocation} allowPickDestination={false}/>
         <View style={st.orderCard}>
           <View style={st.passengerDriverRow}>
             {driverVehicle?.driver_photo_signed_url ? <Image source={{ uri: driverVehicle.driver_photo_signed_url }} style={st.passengerDriverPhoto} /> : <View style={st.passengerDriverPlaceholder}><Text style={st.passengerDriverInitial}>{(driverVehicle?.display_name || 'В').slice(0,1).toUpperCase()}</Text></View>}
