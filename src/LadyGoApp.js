@@ -2112,7 +2112,7 @@ export default function LadyGoApp() {
             keyboardType="phone-pad"
             textContentType="telephoneNumber"
             autoComplete="tel-national"
-            maxLength={16}
+            maxLength={24}
             style={{ flex: 1, minHeight: 52, color: P.ink, fontSize: 16, paddingVertical: 8 }}
           />
         </View>
