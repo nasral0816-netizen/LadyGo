@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
 } from 'react-native';
-import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint, findDrivingRoutes } from 'expo-yandex-mapkit';
+import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint } from 'expo-yandex-mapkit';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -13,24 +13,6 @@ import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
 import { supabase } from './supabase';
 
-async function buildNativeDrivingRoute(points) {
-  if (!Array.isArray(points) || points.length < 2 || points.length > 6) throw new Error('Для построения маршрута нужны от двух до шести точек.');
-  const normalized = points.map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) }));
-  if (!normalized.every(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180)) throw new Error('Координаты маршрута некорректны.');
-  const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('Яндекс.Карты не ответили на запрос маршрута за 20 секунд.')), 20000); });
-  const routes = await Promise.race([findDrivingRoutes(normalized, { vehicleType: 'taxi', avoidTolls: true }), timeout]);
-  const route = Array.isArray(routes) ? routes[0] : null;
-  const sourcePoints = Array.isArray(route?.points) ? route.points : [];
-  const coordinates = sourcePoints.map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) }))
-    .filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180);
-  const distance = Number(route?.distance);
-  const duration = Number(route?.timeWithTraffic || route?.time);
-  if (!route || coordinates.length < 2 || !Number.isFinite(distance) || distance <= 0 || !Number.isFinite(duration) || duration <= 0) {
-    throw new Error('Яндекс.Карты не вернули точный автомобильный маршрут. Проверь подключение к интернету и повтори расчёт.');
-  }
-  const stride = Math.max(1, Math.ceil(coordinates.length / 1800));
-  return { distance_m: distance, duration_s: duration, coordinates: coordinates.filter((point, index) => index === 0 || index === coordinates.length - 1 || index % stride === 0) };
-}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -732,9 +714,8 @@ export default function LadyGoApp() {
       }
       setDriverRouteError('');
       try {
-        const routeResult = await buildNativeDrivingRoute([origin, target]);
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'route', points: [origin, target], route_result: routeResult }
+          body: { action: 'route', points: [origin, target] }
         });
         if (error) throw error;
         if (data?.route_estimated === true) throw new Error('Точный автомобильный маршрут временно недоступен.');
@@ -1748,9 +1729,8 @@ export default function LadyGoApp() {
       setRoute([]);
       setRouteInfo(null);
       try {
-        const routeResult = await buildNativeDrivingRoute([pickup, destination]);
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], route_result: routeResult, options: [] }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
@@ -2118,7 +2098,7 @@ export default function LadyGoApp() {
             </TouchableOpacity>
           </View>
         </View>}
-        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
+        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text><Text style={{ color: P.muted, fontSize: 9, marginTop: 3 }}>Маршрут: <Text onPress={() => Linking.openURL('https://www.geoapify.com/')}>Powered by Geoapify</Text> · © OpenStreetMap contributors</Text></View>}
         {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : null}
