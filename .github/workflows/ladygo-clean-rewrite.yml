@@ -23,6 +23,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Run LadyGo static smoke tests
+        run: npm run test:smoke
       - name: Validate Expo config
         run: npx expo config --type public
       - name: Check Expo dependency compatibility
