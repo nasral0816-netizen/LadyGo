@@ -398,12 +398,33 @@ jobs:
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           grep -q "versionCode='78' versionName='1.6.7.1'" /tmp/ladygo-release-badging.txt
+          MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" /tmp/ladygo-release-badging.txt | head -n 1)"
+          if [ -z "$MIN_SDK" ] || [ "$MIN_SDK" -gt 28 ]; then
+            echo "::error::APK minSdkVersion is missing or higher than Android 9 (API 28): $MIN_SDK"
+            exit 1
+          fi
+          echo "APK minSdkVersion=$MIN_SDK; Android 9 (API 28) is supported."
           test -x "$BUILD_TOOLS/zipalign"
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          # Android 15+ devices with 16 KB pages need native libraries aligned accordingly.
+          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK"
           unzip -t "$APK" >/dev/null
           sha256sum "$APK" | tee /tmp/ladygo-apk-sha256.txt
           cat /tmp/ladygo-apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
           echo "The exact 64-bit APK passed package, ABI, alignment, signature and ZIP integrity checks."
+
+      - name: Enable KVM for Android emulator when available
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [ -e /dev/kvm ]; then
+            sudo chmod 0666 /dev/kvm
+            echo "KVM device is available."
+          else
+            echo "KVM is unavailable on this runner; using software emulator graphics."
+          fi
 
       - name: Verify clean install and in-place update on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -413,9 +434,11 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
+          cores: 2
+          emulator-boot-timeout: 900
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             # android-emulator-runner executes this script with /bin/sh, not bash.
             set -eu
@@ -423,31 +446,49 @@ jobs:
             test -s "$APK"
             test -s /tmp/ladygo-previous-release.apk
 
-            echo "Testing clean install of the new release"
-            adb install "$APK"
-            adb shell pm path com.ladygo.app
-            adb logcat -c
-            adb shell monkey -p com.ladygo.app 1
-            sleep 5
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              echo "::error::LadyGo crashed after clean installation."
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
+            install_and_launch() {
+              LABEL="$1"
+              if ! adb install "$2"; then
+                echo "::error::APK install failed during $LABEL."
+                adb logcat -d -b all | tail -n 300
+                exit 1
+              fi
+              adb shell pm path com.ladygo.app
+              PACKAGE_INFO="$(adb shell dumpsys package com.ladygo.app)"
+              printf '%s\\n' "$PACKAGE_INFO" | grep -q 'versionCode=78'
+              printf '%s\\n' "$PACKAGE_INFO" | grep -q 'versionName=1.6.7.1'
+              adb logcat -c
+              adb shell monkey -p com.ladygo.app 1
+              sleep 10
+              PID="$(adb shell pidof com.ladygo.app | tr -d '\\r')"
+              if [ -z "$PID" ]; then
+                echo "::error::LadyGo process did not remain running after $LABEL."
+                adb logcat -d -b all | tail -n 300
+                exit 1
+              fi
+              if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+                echo "::error::LadyGo crashed after $LABEL."
+                adb logcat -d -s AndroidRuntime:E
+                exit 1
+              fi
+            }
+
+            echo "Testing clean installation of the release APK"
+            install_and_launch "clean install" "$APK"
 
             echo "Testing update over the previous published release"
             adb uninstall com.ladygo.app
-            adb install /tmp/ladygo-previous-release.apk
-            adb install -r "$APK"
-            adb shell pm path com.ladygo.app
-            adb logcat -c
-            adb shell monkey -p com.ladygo.app 1
-            sleep 5
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              echo "::error::LadyGo crashed after in-place update."
-              adb logcat -d -s AndroidRuntime:E
+            if ! adb install /tmp/ladygo-previous-release.apk; then
+              echo "::error::Previous release could not be installed for update test."
+              adb logcat -d -b all | tail -n 300
               exit 1
             fi
+            if ! adb install -r "$APK"; then
+              echo "::error::In-place update from the previous release failed."
+              adb logcat -d -b all | tail -n 300
+              exit 1
+            fi
+            install_and_launch "in-place update" "$APK"
             echo "Clean install and in-place update both passed on Android 15 emulator."
 
       - name: Upload verified 64-bit APK
