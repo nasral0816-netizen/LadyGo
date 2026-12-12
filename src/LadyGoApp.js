@@ -2567,7 +2567,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action}><View style={st.navIcon}><LineIcon name={icon} size={23} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
     {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
       <View style={st.offerCard}>
@@ -2847,7 +2847,8 @@ const st = StyleSheet.create({
   disabled: { opacity: 0.45 },
   bottomNav: { minHeight: Platform.OS === 'android' ? 82 : 76, flexDirection: 'row', borderTopWidth: 1, borderColor: '#E5ECE7', backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 9 : 5, paddingTop: 8, zIndex: 30, elevation: 12 },
   navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, paddingHorizontal: 4, paddingVertical: 5 },
-  navIcon: { color: '#87938A', fontSize: 24, fontWeight: '800' },
+  navIcon: { width: 42, height: 34, borderRadius: 13, alignItems: 'center', justifyContent: 'center', color: '#87938A', fontSize: 24, fontWeight: '800' },
+  navIconActive: { backgroundColor: '#E8F5EC' },
   navLabel: { color: '#87938A', fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: '#FFFFFF' },
