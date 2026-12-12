@@ -2182,7 +2182,7 @@ export default function LadyGoApp() {
       <ScreenHeader eyebrow="Личная поездка" title="Мои поездки" subtitle="Текущие заказы и история поездок"/>
       {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
         <View style={st.rowBetween}>
-          <Text style={st.orderStatus}>{STATUS[activeOrder.status]||activeOrder.status}</Text>
+          <StatusPill label={STATUS[activeOrder.status]||activeOrder.status} tone={activeOrder.status==='completed'?'success':activeOrder.status==='cancelled'?'danger':activeOrder.status==='new'?'warning':'neutral'}/>
           <Text style={st.orderDate}>{activeOrder.created_at?new Date(activeOrder.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
         </View>
         <Text style={st.orderAddress}>● {activeOrder.pickup_address}</Text>
@@ -2230,7 +2230,7 @@ export default function LadyGoApp() {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
-            <View style={st.rowBetween}><Text style={st.orderStatus}>{STATUS[o.status] || o.status}</Text><Text style={st.orderDate}>{new Date(o.created_at).toLocaleDateString('ru-RU')}</Text></View>
+            <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || o.status} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{new Date(o.created_at).toLocaleDateString('ru-RU')}</Text></View>
             <Text style={st.orderAddress}>● {o.pickup_address}</Text>
             <Text style={st.orderAddress}>● {o.destination_address}</Text>
             <View style={st.rowBetween}>
@@ -2248,16 +2248,7 @@ export default function LadyGoApp() {
         })}
     </ScrollView>}
     {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
-      <View style={st.adminHero}>
-        <View style={{flex:1}}>
-          <Text style={st.adminEyebrow}>ПАНЕЛЬ УПРАВЛЕНИЯ LADYGO</Text>
-          <Text style={st.pageTitle}>Администрирование</Text>
-          <Text style={st.muted}>Заявки, водители и поездки — в одном месте</Text>
-        </View>
-        <TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); }}>
-          {adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}
-        </TouchableOpacity>
-      </View>
+      <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
       <View style={st.adminStats}>
         <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon="▤"/>
         <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon="●"/>
@@ -2455,7 +2446,7 @@ export default function LadyGoApp() {
           <Text style={st.muted}>{driverOnline?'Когда рядом появится заказ, предложение отобразится здесь.':'Выйдите на линию, чтобы начать получать заказы.'}</Text>
         </View> : shown.map(order=><View key={order.id} style={st.orderCard}>
           <View style={st.rowBetween}>
-            <Text style={st.orderStatus}>{order.offer_id?'Новый заказ':STATUS[order.status]||order.status}</Text>
+            <StatusPill label={order.offer_id?'Новое предложение':STATUS[order.status]||order.status} tone={order.offer_id?'warning':order.status==='completed'?'success':'neutral'}/>
             <Text style={st.orderDate}>{order.created_at?new Date(order.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
           </View>
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
@@ -2558,7 +2549,7 @@ export default function LadyGoApp() {
       </View>)}
     </ScrollView>}
     {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><ScreenHeader eyebrow="Личный кабинет" title="Профиль" subtitle="Данные аккаунта и настройки сервиса"/>
-      <View style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><Text style={st.muted}>{profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'}</Text></View>
+      <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('orders')}><Text style={st.profileRowIcon}>◷</Text><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
       {profile?.role === 'passenger' && (myApplication?.status === 'pending'
