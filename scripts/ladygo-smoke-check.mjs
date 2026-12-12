@@ -41,6 +41,9 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
+assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
+assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
+assert.ok(app.includes("replace(/\\D/g, '')"), 'Phone input strips formatting characters before normalization');
 assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
