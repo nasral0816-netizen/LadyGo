@@ -2545,13 +2545,13 @@ export default function LadyGoApp() {
       <TouchableOpacity style={[st.primaryBtn, supportSending&&st.disabled]} onPress={submitSupportTicket} disabled={supportSending}>{supportSending?<ActivityIndicator color={P.white}/>:<Text style={st.primaryText}>Отправить обращение</Text>}</TouchableOpacity>
       </SurfaceCard>
       <SectionHeader title="Мои обращения" subtitle="История запросов и ответов команды" action={<TouchableOpacity onPress={loadMyTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity>}/>
-      <View style={st.rowBetween}><Text style={st.heading}>Мои обращения</Text><TouchableOpacity onPress={loadMyTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
-      {myTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
+      {myTickets.length === 0 ? <View style={st.emptyCard}><IconTile size={54}><LineIcon name="chat" size={25}/></IconTile><Text style={st.heading}>Обращений пока нет</Text><Text style={st.muted}>Отправь вопрос через форму выше — ответ появится здесь.</Text></View> : myTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
         <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
         <Text style={st.adminDate}>{new Date(ticket.created_at).toLocaleString('ru-RU')}</Text>
         <Text style={st.adminDetail}>{ticket.message}</Text>
         {ticket.admin_reply ? <Text style={st.adminDetail}>Ответ поддержки: {ticket.admin_reply}</Text> : <Text style={st.muted}>Ожидает ответа</Text>}
       </View>)}
+      }
     </ScrollView>}
     {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><ScreenHeader eyebrow="Личный кабинет" title="Профиль" subtitle="Данные аккаунта и настройки сервиса"/>
       <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
