@@ -107,7 +107,7 @@ function parseYandexDurationSeconds(value) {
   let match;
   while ((match = pattern.exec(source)) !== null) {
     const amount = Number(match[1]);
-    const unit = match[2];
+    const unit = match[2].replace(/\.$/, '');
     if (/^(дн|день|дня|д)$/.test(unit)) seconds += amount * 86400;
     else if (/^(ч|час|часа|часов|h|hr|hrs)$/.test(unit)) seconds += amount * 3600;
     else if (/^(сек|секунд|секунда|секунды|с|s|sec|secs)$/.test(unit)) seconds += amount;
@@ -122,11 +122,11 @@ async function buildYandexDrivingRoute(points) {
   const normalized = points.map(point => ({ latitude: Number(point?.latitude), longitude: Number(point?.longitude) }));
   if (!normalized.every(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180)) throw new Error('Проверь координаты начала и конца маршрута.');
-  const routes = await findRoutes(normalized, 'driving', { vehicleType: 'taxi' });
+  const routes = await withYandexReadRetry(() => findRoutes(normalized, 'driving', { vehicleType: 'taxi' }), 'Яндекс Карты не ответили на запрос маршрута.');
   const best = Array.isArray(routes) ? routes[0] : null;
   const rawPoints = Array.isArray(best?.points) ? best.points : [];
   const distance = Number(best?.distance);
-  const durationSeconds = parseYandexDurationSeconds(best?.timeWithTraffic || best?.time);
+  const durationSeconds = parseYandexDurationSeconds(best?.timeWithTraffic) || parseYandexDurationSeconds(best?.time);
   if (rawPoints.length < 2 || !Number.isFinite(distance) || distance < 30 || !Number.isFinite(durationSeconds) || durationSeconds < 20) {
     throw new Error('Яндекс Карты не вернули точный автомобильный маршрут. Проверь адреса и попробуй снова.');
   }
