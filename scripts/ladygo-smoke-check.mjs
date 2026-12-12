@@ -49,6 +49,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, '1.6.8', 'Target version is 1.6.8');
 assert.equal(config.expo.android.versionCode, 86, 'Android versionCode increases');
 assert.ok(!packageJson.dependencies['@maplibre/maplibre-react-native'], 'MapLibre native dependency is removed');
+assert.ok(!packageJson.dependencies['react-native-maps'], 'Unused alternate native map package is removed');
 assert.ok(config.expo.android.permissions.includes('CAMERA'), 'Android CAMERA permission is declared');
 const imagePickerPlugin = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-image-picker');
 assert.ok(imagePickerPlugin?.[1]?.cameraPermission?.includes('только когда вы нажимаете'), 'Camera permission prompt explains on-demand access');
