@@ -26,8 +26,6 @@ jobs:
     timeout-minutes: 60
     env:
       YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
-      YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
-      SUPABASE_YANDEX_ROUTER_READY: ${{ secrets.SUPABASE_YANDEX_ROUTER_READY }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
 
@@ -169,7 +167,7 @@ jobs:
           {
             echo "### LadyGo APK size"
             echo "- 1.6.8 baseline: 229816053 bytes (219.2 MiB)"
-            echo "- 1.7.0: ${CURRENT_BYTES} bytes (${CURRENT_MB} MiB)"
+            echo "- 1.7.1: ${CURRENT_BYTES} bytes (${CURRENT_MB} MiB)"
             echo "- Measured change: ${SAVED_MB} MiB (${SAVED_PERCENT}%)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "APK size: ${CURRENT_BYTES} bytes; measured reduction: ${SAVED_MB} MiB (${SAVED_PERCENT}%)."
@@ -182,25 +180,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Check Yandex server routing release gate
-        id: yandex_router
-        shell: bash
-        env:
-          YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
-          SUPABASE_YANDEX_ROUTER_READY: ${{ secrets.SUPABASE_YANDEX_ROUTER_READY }}
-        run: |
-          set -euo pipefail
-          SOURCE="supabase/functions/pricing-service/index.ts"
-          if [ -n "$YANDEX_ROUTER_API_KEY" ] && [ "$SUPABASE_YANDEX_ROUTER_READY" = "true" ] && grep -q "YANDEX_ROUTER_API_KEY" "$SOURCE" && grep -q "api.routing.yandex.net" "$SOURCE"; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Yandex server routing is configured."
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::APK artifact can be built, but release publication is held until the Router API key is configured in GitHub and Supabase and the deployed Edge Function is marked ready."
-          fi
-
       - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.yandex_router.outputs.ready == 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
