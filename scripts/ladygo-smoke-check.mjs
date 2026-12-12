@@ -9,7 +9,6 @@ const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.me
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
-const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
@@ -34,7 +33,7 @@ assert.ok(!app.includes('findDrivingRoutes'), 'Passenger and driver route calcul
 assert.ok(app.includes("action: 'route'") && app.includes('driverRouteError'), 'Driver navigation uses server routing and surfaces a real route failure');
 assert.ok(pricingService.includes('if(action==="route")') && pricingService.includes('distance_km'), 'Pricing service exposes authenticated server route calculation for driver navigation');
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
-assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
+assert.ok(pricingService.includes('route?.legs') && pricingService.includes('step?.polyline?.points') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns Yandex server-calculated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
