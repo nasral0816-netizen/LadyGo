@@ -407,7 +407,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
 }
 
 function normalizeRussianNationalPhone(value) {
-  const digits = String(value || '').replace(/\\D/g, '');
+  const digits = String(value || '').replace(/\D/g, '');
   const national = digits.length >= 10 && (digits.startsWith('7') || digits.startsWith('8'))
     ? digits.slice(1)
     : digits;
