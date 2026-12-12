@@ -299,10 +299,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  brand: { color: '#C93670', fontSize: 25, fontWeight: '800' },
+  brand: { color: '#16834B', fontSize: 25, fontWeight: '800' },
   subtitle: { color: '#817A80', fontSize: 13, marginTop: 3 },
   demoBadge: { backgroundColor: '#FCE1EB', borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6 },
-  demoBadgeText: { color: '#C93670', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  demoBadgeText: { color: '#16834B', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   searchBox: {
     marginHorizontal: 12,
     marginBottom: 8,
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   searchButton: { backgroundColor: '#16834B', borderRadius: 11, minWidth: 66, height: 40, alignItems: 'center', justifyContent: 'center' },
   searchButtonDisabled: { opacity: 0.65 },
   searchButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  errorText: { color: '#B4234A', fontSize: 12, marginHorizontal: 18, marginBottom: 6 },
+  errorText: { color: '#16834B', fontSize: 12, marginHorizontal: 18, marginBottom: 6 },
   resultsBox: {
     marginHorizontal: 12,
     marginBottom: 8,
@@ -351,9 +351,9 @@ const styles = StyleSheet.create({
   panel: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 14, gap: 8 },
   panelHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { color: '#19171B', fontSize: 17, fontWeight: '700' },
-  step: { color: '#C93670', fontSize: 11, fontWeight: '700' },
+  step: { color: '#16834B', fontSize: 11, fontWeight: '700' },
   note: { color: '#817A80', fontSize: 11, lineHeight: 15 },
-  routeError: { color: '#9B5A24', fontSize: 11 },
+  routeError: { color: '#16834B', fontSize: 11 },
   legendRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 5, marginLeft: 4 },
   legend: { color: '#514B51', fontSize: 10 },
