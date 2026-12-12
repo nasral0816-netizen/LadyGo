@@ -69,8 +69,10 @@ async function latestApk() {
       releaseCacheAt = Date.now();
       return releaseCache;
     } catch (error) {
-      if (releaseCache) {
-        console.error("Latest release lookup failed; using cached APK:", error.message);
+      const cacheAge = Date.now() - releaseCacheAt;
+      const staleGraceMs = 5 * 60 * 1000;
+      if (releaseCache && cacheAge <= RELEASE_CACHE_MS + staleGraceMs) {
+        console.error("Latest release lookup failed; using only a recent cached APK:", error.message);
         return releaseCache;
       }
       throw error;
