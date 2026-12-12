@@ -10,7 +10,8 @@
 ## Server routing — migration still required
 - Passenger price quotes and driver route geometry remain server-authoritative through the authenticated `pricing-service` Edge Function.
 - That function still calls public OSRM-compatible routing services. This is not yet a Yandex-only routing stack.
-- Yandex Router API is a separate product/key from MapKit. Before replacing the server router, provision and validate a dedicated Router API key and enable the required plan. Do not assume the MapKit key authorizes Router API requests.
+- Yandex's server-side Router API is a separate product: it requires a key for the “API Получения деталей маршрута” package and an enabled tariff. Official quick start: https://yandex.ru/maps-api/docs/router-api/quickstart.html; tariff page: https://yandex.ru/maps-api/products/router-api. Before replacing the server router, provision and validate a dedicated Router API key. Do not assume the mobile MapKit key authorizes Router API requests.
+- The mobile MapKit Full SDK also exposes native route-building methods, but client-only route data cannot replace server-authoritative price calculation. Confirm the MapKit license terms before enabling driver route guidance; Yandex documents restrictions for free tariffs at https://yandex.ru/routing/mapsapi/mapkit.
 - Preserve quote ownership, expiry, route matching, server-side price calculation and atomic order creation when migrating routing. Do not replace server-authoritative pricing with client-only route results.
 
 ## Camera permissions
