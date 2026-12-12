@@ -85,6 +85,7 @@ const translateError = error => {
   if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут|координат|тариф|mapkit|yandex/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
+  if (/edge function returned a non-2xx|internal server error|http (?:500|502|503|504)|gateway timeout|bad gateway/.test(message)) return 'Сервис расчёта стоимости временно недоступен. Повтори расчёт чуть позже.';
   return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
@@ -93,12 +94,25 @@ const translateError = error => {
 async function unwrapFunctionError(error) {
   const response = error?.context;
   if (response && typeof response.clone === 'function') {
-    try {
-      const payload = await response.clone().json();
-      const message = payload?.error || payload?.message || payload?.details;
-      if (message) return new Error(String(message));
-    } catch (_) {}
+    let body = '';
+    try { body = await response.clone().text(); } catch (_) {}
+    if (body) {
+      try {
+        const payload = JSON.parse(body);
+        const message = payload?.error || payload?.message || payload?.details;
+        if (message) return new Error(String(message));
+      } catch (_) {
+        if (body.length <= 360) return new Error(body);
+      }
+    }
+    const status = Number(response.status);
+    if (status === 429) return new Error('Слишком много запросов к расчёту. Подожди немного и повтори.');
+    if (status >= 500) return new Error('Сервис расчёта стоимости временно недоступен (HTTP ' + status + ').');
+    if (status === 401 || status === 403) return new Error('Сессия истекла или недостаточно прав для расчёта. Перезайди в аккаунт.');
+    if (status >= 400) return new Error('Сервер расчёта отклонил запрос (HTTP ' + status + '). Проверь адреса и выбранный тариф.');
   }
+  if (error?.name === 'FunctionsRelayError') return new Error('Не удалось связаться с сервером расчёта. Проверь соединение и повтори попытку.');
+  if (error?.name === 'FunctionsFetchError') return new Error('Не удалось отправить запрос на сервер расчёта. Проверь соединение и повтори попытку.');
   return error;
 }
 
