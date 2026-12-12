@@ -40,6 +40,7 @@ export const supabase = isConfigured
         autoRefreshToken: true,
         detectSessionInUrl: false,
         flowType: 'pkce'
-      }
+      },
+      global: { fetch: fetchWithTimeout }
     })
   : null;
