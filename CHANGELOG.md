@@ -13,32 +13,31 @@
 
 Сборка APK и проверка на реальном Android должны быть подтверждены GitHub Actions и устройством. Этот changelog сам по себе не означает, что end-to-end поездка была проверена.
 
-
 ## 1.6.7.8
 
 - Телефон для связи, введённый при оформлении поездки, теперь передаётся в защищённый серверный сценарий создания заказа.
 - Удалено неподтверждённое обещание, что все сетевые сервисы и карты всегда работают без VPN; подсказка объясняет, что загрузка карты зависит от доступности сети.
 - Android versionCode увеличен до 85; package name и схема подписи не меняются.
+- Зафиксирован минимальный Android API 28 (Android 9) через `expo-build-properties`; релизный workflow отклоняет APK с minSdk ниже 28.
 
-- Зафиксирован минимальный Android API 28 (Android 9) через `expo-build-properties`; релизный workflow теперь отклоняет APK с minSdk ниже 28.
+## 1.6.8 — зелёный интерфейс и переход на Яндекс Карты
 
+- Обновлена общая визуальная система пассажира, водителя, профиля, авторизации и администратора: зелёная, белая и графитовая палитра.
+- Переработаны панель заказа, поля маршрута, карточки тарифов, основная кнопка и нижняя навигация.
+- Удалены MapLibre/OpenFreeMap из нативного экрана карты и зависимостей. Нативная карта использует только Yandex MapKit и показывает явное состояние ошибки с повторной загрузкой.
+- Поиск и обратное геокодирование адресов переведены на Yandex MapKit; по умолчанию результаты ориентированы на КМВ.
+- Разрешение камеры запрашивается только после нажатия водителем «Сделать фото»; при постоянном запрете предлагается открыть настройки Android.
+- Идентификатор Android-пакета сохранён: `com.ladygo.app`; версия 1.6.8, versionCode 86.
+- Серверный `pricing-service` переведён на официальный Yandex Router API; исходники и развёрнутая Edge Function используют `YANDEX_ROUTER_API_KEY`.
+- Ограничены таймауты и повторные попытки безопасных Supabase-чтений; изменяющие запросы автоматически не повторяются.
+- Удалён прямой вызов клиентом RPC диспетчеризации, доступной только service_role; диспетчеризация остаётся на стороне триггеров базы данных.
 
-## 1.6.8 — Green interface and Yandex map migration (in progress)
+### Что ещё необходимо проверить перед публичным релизом
 
-- Updated the shared passenger, driver, profile, authentication and administrator visual system to a cleaner green, white and graphite palette with compact rounded cards and controls.
-- Reworked the passenger booking sheet, route fields, tariff cards, primary action and bottom navigation styling.
-- Removed MapLibre/OpenFreeMap from the native map screen and package dependencies. The map now uses Yandex MapKit only and presents an explicit retry state instead of silently switching providers.
-- Forward and reverse address lookup now use Yandex MapKit search/geocoding, with KMV-biased results by default.
-- Camera permission is requested from the driver's explicit “Сделать фото” action; permanently denied permission offers a direct route to Android app settings.
-- Android package identity remains `com.ladygo.app`; version advanced to 1.6.8 / versionCode 86.
+- Успешный реальный ответ Yandex Router API с ключом и разрешённым тарифом.
+- Установка и обновление APK на физических Android-устройствах.
+- Полный сценарий заказа пассажиром, принятия водителем и завершения поездки.
+- Доступность карты и сетевых сервисов без VPN на российских мобильных сетях и домашнем Wi-Fi; без таких испытаний обещать работу без VPN нельзя.
+- Обновление сайта загрузки Render после публикации релиза.
 
-### Remaining before calling 1.6.8 complete
-- The server-side `pricing-service` still uses OSRM-compatible route providers. A Yandex Router API key is a separate product credential from the MapKit key; the server routing migration must wait until that credential and plan are confirmed.
-- VPN-free behavior cannot be certified without physical-device tests on Russian mobile carriers and home Wi-Fi.
-- End-to-end passenger/driver/admin flows, installation/update and the Render download site still require verification.
-
-
-- Replaced the pricing-service source's OSRM/OpenStreetMap route providers and straight-line estimate with the official Yandex Router API. Server-side fare calculation and quote validation remain authoritative.
-- Public release is intentionally gated until `YANDEX_ROUTER_API_KEY` is set in GitHub and Supabase, the Edge Function is redeployed, and `SUPABASE_YANDEX_ROUTER_READY=true` is confirmed.
-- Added bounded timeout and one retry for safe Supabase reads; mutation requests are never automatically replayed.
-- Removed the passenger client's direct call to the service-role-only dispatch RPC; database triggers remain responsible for dispatch.
+Публичная публикация APK выполняется только после прохождения release gate: ключ Router API в GitHub, готовность развёрнутой Supabase Edge Function и подтверждение `SUPABASE_YANDEX_ROUTER_READY=true`.
