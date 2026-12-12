@@ -169,20 +169,95 @@ const translateError = error => {
 async function findAddresses(q, userPosition = null) {
   const clean = String(q || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
-  const results = await geocodeAddress(clean, {
-    userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
-    resultPageSize: 12
-  });
-  return (results || []).filter(item => item.point &&
-    Number.isFinite(Number(item.point.latitude)) &&
-    Number.isFinite(Number(item.point.longitude))
-  ).map((item, index) => ({
-    id: String(item.name || clean) + ':' + index + ':' + item.point.latitude + ':' + item.point.longitude,
-    label: item.formattedAddress || item.name || clean,
-    detail: item.description || 'Яндекс Карты',
-    latitude: Number(item.point.latitude),
-    longitude: Number(item.point.longitude)
-  }));
+  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
+  const originLat = Number(origin.latitude);
+  const originLon = Number(origin.longitude);
+  const explicitTargetCity = /кисловодск|пятигорск|ессентуки|железноводск|минеральн(?:ые|ых) воды|ставрополь/i.test(clean);
+  const distanceKm = (latitude, longitude) => {
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(latitude - originLat);
+    const dLon = rad(longitude - originLon);
+    const h = Math.sin(dLat / 2) ** 2
+      + Math.cos(rad(originLat)) * Math.cos(rad(latitude)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  const keepLocal = point => {
+    const distance = distanceKm(point.latitude, point.longitude);
+    return explicitTargetCity || !Number.isFinite(distance) || distance <= 350;
+  };
+
+  let yandexResults = [];
+  let yandexTimer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      yandexTimer = setTimeout(() => reject(new Error('Yandex geocoder timeout')), 6500);
+    });
+    const results = await Promise.race([
+      geocodeAddress(clean, {
+        userPosition: origin,
+        resultPageSize: 12
+      }),
+      timeout
+    ]);
+    yandexResults = (results || []).filter(item => item.point &&
+      Number.isFinite(Number(item.point.latitude)) &&
+      Number.isFinite(Number(item.point.longitude))
+    ).map((item, index) => ({
+      id: String(item.name || clean) + ':' + index + ':' + item.point.latitude + ':' + item.point.longitude,
+      label: item.formattedAddress || item.name || clean,
+      detail: item.description || 'Яндекс Карты',
+      latitude: Number(item.point.latitude),
+      longitude: Number(item.point.longitude)
+    })).filter(keepLocal)
+      .sort((a, b) => distanceKm(a.latitude, a.longitude) - distanceKm(b.latitude, b.longitude));
+  } catch (error) {
+    console.warn('LadyGo Yandex address search failed:', error?.message || error);
+  } finally {
+    if (yandexTimer) clearTimeout(yandexTimer);
+  }
+  if (yandexResults.length) return yandexResults.slice(0, 12);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(clean)
+      + '&lat=' + encodeURIComponent(originLat)
+      + '&lon=' + encodeURIComponent(originLon)
+      + '&limit=12&lang=ru';
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Photon HTTP ' + response.status);
+    const payload = await response.json();
+    const features = Array.isArray(payload?.features) ? payload.features : [];
+    return features.map((feature, index) => {
+      const coordinates = feature?.geometry?.coordinates || [];
+      const properties = feature?.properties || {};
+      const longitude = Number(coordinates[0]);
+      const latitude = Number(coordinates[1]);
+      const unique = values => [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
+      const addressParts = unique([properties.name, properties.street, properties.housenumber]);
+      const detailParts = unique([properties.city, properties.state, properties.country]);
+      return {
+        id: 'photon:' + String(properties.osm_type || 'place') + ':' + String(properties.osm_id || index) + ':' + index,
+        label: addressParts.join(', ') || properties.name || clean,
+        detail: detailParts.join(', ') || 'Резервный поиск адресов',
+        latitude,
+        longitude
+      };
+    }).filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude)
+      && Math.abs(item.latitude) <= 90 && Math.abs(item.longitude) <= 180
+      && item.label && keepLocal(item))
+      .sort((a, b) => distanceKm(a.latitude, a.longitude) - distanceKm(b.latitude, b.longitude))
+      .slice(0, 12);
+  } catch (error) {
+    console.warn('LadyGo Photon address fallback failed:', error?.message || error);
+    return [];
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
