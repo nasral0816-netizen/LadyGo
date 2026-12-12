@@ -31,6 +31,7 @@ assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow 
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
 assert.ok(app.includes('findRoutes') && app.includes('buildYandexDrivingRoute'), 'Passenger and driver road routes use the native Yandex MapKit full SDK');
+assert.ok(app.includes('withYandexReadRetry(() => findRoutes') && app.includes("match[2].replace(/\\.$/, '')"), 'Yandex routing has a bounded timeout/retry and correctly parses second/minute abbreviations');
 assert.ok(app.includes('route_distance_m') && app.includes('route_duration_s') && app.includes('route_points'), 'Passenger quote sends the native Yandex route summary to the authenticated pricing service');
 assert.ok(pricingService.includes('getValidatedYandexRoute') && pricingService.includes('if(action==="route")'), 'Pricing service validates native Yandex route geometry and metrics');
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
