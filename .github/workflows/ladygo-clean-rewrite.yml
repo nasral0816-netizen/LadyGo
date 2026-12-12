@@ -12,6 +12,8 @@ on:
 jobs:
   android-export:
     runs-on: ubuntu-latest
+    env:
+      YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
