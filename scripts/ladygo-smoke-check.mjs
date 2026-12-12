@@ -24,6 +24,11 @@ assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Not
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
 assert.ok(app.includes('Location.reverseGeocodeAsync(point)'), 'Pickup GPS coordinates are reverse-geocoded natively');
+assert.ok(app.includes("from '@maplibre/maplibre-react-native'"), 'MapLibre native fallback is included in the application');
+assert.ok(app.includes('onMapLoaded={({ nativeEvent }) => {'), 'Yandex MapKit map tile rendering is observed before accepting the map as loaded');
+assert.ok(app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'MapLibre style-load failures are surfaced to the user');
+assert.ok(app.includes("setMapProvider('maplibre')"), 'The app switches to the independent MapLibre fallback when Yandex map loading fails');
+assert.ok(app.includes('tiles.openfreemap.org/styles/liberty'), 'MapLibre fallback uses the configured OpenFreeMap style');
 assert.ok(app.includes('photon.komoot.io/reverse') && app.includes('nominatim.openstreetmap.org/reverse'), 'Pickup address has two independent network geocoding fallbacks');
 assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
