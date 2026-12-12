@@ -6,6 +6,8 @@ const require = createRequire(import.meta.url);
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
+const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
@@ -20,6 +22,11 @@ assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the th
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
+assert.ok(!app.includes('findDrivingRoutes([pickup, destination]'), 'Passenger route calculation no longer depends on Yandex client routing');
+assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
+assert.ok(pricingService.includes('geometries=geojson') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service returns server-calculated route geometry');
+assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
+assert.ok(supabaseConfig.includes('[functions.pricing-service]\\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
