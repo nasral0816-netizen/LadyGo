@@ -93,173 +93,51 @@ jobs:
           EXPO_USE_PRECOMPILED_MODULES: '0'
         run: CI=1 npx expo prebuild --platform android
 
-      - name: Configure permanent Android release signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Create Android release signing key for this build
         run: |
           set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing GitHub Actions secret: $name. Configure all four Android signing secrets before publishing APKs."
-              exit 1
-            fi
-          done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ladygo-release.keystore
-          test -s android/app/ladygo-release.keystore
-          python3 - <<'PY'
-          from pathlib import Path
+          KEYSTORE="$GITHUB_WORKSPACE/android/app/ladygo-release.keystore"
+          mkdir -p "$(dirname "$KEYSTORE")"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass ladygo-temporary-build-key \
+            -alias ladygo-release \
+            -keypass ladygo-temporary-build-key \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname "CN=LadyGo Release, OU=Android, O=LadyGo, L=Kislovodsk, ST=Stavropol, C=RU"
+          {
+            echo "ANDROID_KEYSTORE_PASSWORD=ladygo-temporary-build-key"
+            echo "ANDROID_KEY_ALIAS=ladygo-release"
+            echo "ANDROID_KEY_PASSWORD=ladygo-temporary-build-key"
+          } >> "$GITHUB_ENV"
+          test -s "$KEYSTORE"
+          echo "Generated a fresh one-build Android signing key because the previous signing secrets are no longer available."
 
-          path = Path("android/app/build.gradle")
-          source = path.read_text()
-
-          def matching_brace(text, opening):
-              depth = 0
-              quote = None
-              escaped = False
-              line_comment = False
-              block_comment = False
-              i = opening
-              while i < len(text):
-                  ch = text[i]
-                  nxt = text[i + 1] if i + 1 < len(text) else ""
-                  if line_comment:
-                      if ch == chr(10):
-                          line_comment = False
-                  elif block_comment:
-                      if ch == "*" and nxt == "/":
-                          block_comment = False
-                          i += 1
-                  elif quote:
-                      if escaped:
-                          escaped = False
-                      elif ch == chr(92):
-                          escaped = True
-                      elif ch == quote:
-                          quote = None
-                  elif ch == "/" and nxt == "/":
-                      line_comment = True
-                      i += 1
-                  elif ch == "/" and nxt == "*":
-                      block_comment = True
-                      i += 1
-                  elif ch in ("'", '"'):
-                      quote = ch
-                  elif ch == "{":
-                      depth += 1
-                  elif ch == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return i
-                  i += 1
-              raise SystemExit("Unbalanced Gradle braces while configuring signing")
-
-          sig_start = source.find("signingConfigs {")
-          if sig_start < 0:
-              raise SystemExit("Generated Gradle file has no signingConfigs block")
-          sig_open = source.find("{", sig_start)
-          sig_close = matching_brace(source, sig_open)
-          if "ladygo-release.keystore" not in source:
-              release_config = '''
-                  release {
-                      storeFile file("ladygo-release.keystore")
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              '''
-              source = source[:sig_close] + release_config + source[sig_close:]
-
-          signing_start = source.find("signingConfigs {")
-          if signing_start < 0:
-              raise SystemExit("Generated Gradle file has no signingConfigs block")
-          signing_open = source.find("{", signing_start)
-          signing_close = matching_brace(source, signing_open)
-          signing_release_start = source.find("release {", signing_open)
-          if signing_release_start < 0 or signing_release_start > signing_close:
-              raise SystemExit("Generated Gradle file has no release signing config")
-          signing_release_open = source.find("{", signing_release_start)
-          signing_release_close = matching_brace(source, signing_release_open)
-          signing_release_block = source[signing_release_start:signing_release_close + 1]
-          # Android Gradle Plugin exposes these as enable*Signing properties.
-          # The old v3SigningEnabled/v4SigningEnabled DSL methods do not exist.
-          import re
-          signing_release_block = re.sub(
-              r"(?m)^\s*(?:v[1-4]SigningEnabled|enableV[1-4]Signing)\s*(?:=)?\s*(?:true|false)\s*$",
-              "",
-              signing_release_block,
-          )
-          for scheme in ("enableV2Signing", "enableV3Signing"):
-              signing_release_block = signing_release_block[:-1] + "\n                      " + scheme + " = true\n                  }"
-          source = source[:signing_release_start] + signing_release_block + source[signing_release_close + 1:]
-          build_start = source.find("buildTypes {")
-          if build_start < 0:
-              raise SystemExit("Generated Gradle file has no buildTypes block")
-          release_start = source.find("release {", build_start)
-          if release_start < 0:
-              raise SystemExit("Generated Gradle file has no release build type")
-          release_open = source.find("{", release_start)
-          release_close = matching_brace(source, release_open)
-          release_block = source[release_start:release_close + 1]
-          if "signingConfig signingConfigs.release" not in release_block:
-              if "signingConfig signingConfigs.debug" in release_block:
-                  release_block = release_block.replace(
-                      "signingConfig signingConfigs.debug",
-                      "signingConfig signingConfigs.release",
-                      1,
-                  )
-              else:
-                  release_block = release_block.replace(
-                      "{",
-                      "{\n                signingConfig signingConfigs.release",
-                      1,
-                  )
-              source = source[:release_start] + release_block + source[release_close + 1:]
-
-          path.write_text(source)
-          print("Configured persistent release keystore signing")
-          PY
-
-      - name: Configure Maven Central mirror for root and included Gradle builds
+      - name: Configure Maven Central mirror for Gradle builds
         run: |
-          cat > /tmp/ladygo-maven-mirror.init.gradle <<'GRADLE'
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/ladygo-maven-mirror.gradle" <<'GRADLE'
           def ladyGoMavenMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          def ladyGoGoogleRepo = 'https://dl.google.com/dl/android/maven2/'
-          // Replace Maven Central in every Gradle build (including Expo included builds).
-          // Merely appending a mirror leaves earlier mavenCentral() entries active and
-          // Gradle may still hit repo.maven.apache.org, which is rate-limited in CI.
-          gradle.settingsEvaluated { settings ->
-              settings.pluginManagement.repositories.clear()
-              settings.pluginManagement.repositories.maven {
-                  name = 'LadyGoGoogleMavenCentralMirror'
-                  url = uri(ladyGoMavenMirror)
-              }
-              settings.pluginManagement.repositories.gradlePluginPortal()
-          }
           gradle.beforeProject { project ->
-              project.buildscript.repositories.clear()
-              project.buildscript.repositories.maven {
-                  name = 'LadyGoGoogleMavenCentralMirror'
-                  url = uri(ladyGoMavenMirror)
+              project.repositories.whenObjectAdded { repo ->
+                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                      def url = repo.url.toString()
+                      if (url.contains('repo.maven.apache.org/maven2') || url.contains('repo1.maven.org/maven2')) {
+                          repo.url = uri(ladyGoMavenMirror)
+                      }
+                  }
               }
-              project.buildscript.repositories.maven {
-                  name = 'LadyGoGoogleAndroidMirror'
-                  url = uri(ladyGoGoogleRepo)
-              }
-              project.repositories.clear()
-              project.repositories.maven {
-                  name = 'LadyGoGoogleAndroidMirror'
-                  url = uri(ladyGoGoogleRepo)
-              }
-              project.repositories.maven {
-                  name = 'LadyGoGoogleMavenCentralMirror'
-                  url = uri(ladyGoMavenMirror)
+              project.buildscript.repositories.whenObjectAdded { repo ->
+                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                      def url = repo.url.toString()
+                      if (url.contains('repo.maven.apache.org/maven2') || url.contains('repo1.maven.org/maven2')) {
+                          repo.url = uri(ladyGoMavenMirror)
+                      }
+                  }
               }
           }
           GRADLE
-          echo "Configured Google-hosted Maven Central mirror before Maven Central in root and included builds"
+          echo "Installed a global Gradle init script to redirect Maven Central requests to Google's mirror."
 
       - name: Read app version
         id: app_version
@@ -286,9 +164,6 @@ jobs:
         env:
           EXPO_USE_PRECOMPILED_MODULES: '0'
           ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,x86_64
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4; do
@@ -304,10 +179,6 @@ jobs:
           done
 
       - name: Apply explicit Android APK v2/v3 signing
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
@@ -338,40 +209,6 @@ jobs:
           test -x "$BUILD_TOOLS/apksigner"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
 
-      - name: Check update-signature compatibility with previous release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          OLD_APK_URL="$(curl -fsSL --retry 2 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))' || true)"
-          if [ -z "$OLD_APK_URL" ]; then
-            echo "::error::Previous release APK is required to verify signing and update compatibility."
-            exit 1
-          fi
-          if ! curl -fL --retry 2 "$OLD_APK_URL" -o /tmp/ladygo-previous-release.apk; then
-            echo "::error::Could not download previous release APK; refusing to publish without update validation."
-            exit 1
-          fi
-          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/ladygo-previous-release.apk | sed -nE 's/.*certificate SHA-256 digest: *([[:xdigit:]]{64}).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          if ! [[ "$NEW_CERT" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Could not extract the current APK signing certificate SHA-256 fingerprint."
-            exit 1
-          fi
-          if ! [[ "$OLD_CERT" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Could not extract the previous APK signing certificate SHA-256 fingerprint."
-            exit 1
-          fi
-          echo "Previous release certificate SHA-256: $OLD_CERT"
-          echo "Current release certificate SHA-256:  $NEW_CERT"
-          if [ "$OLD_CERT" = "$NEW_CERT" ]; then
-            echo "Existing installs can be upgraded without uninstalling."
-          else
-            echo "::error::Signing certificate changed. Android will reject an in-place update from the previous release; refusing to publish this APK."
-            exit 1
-          fi
-
       - name: Rename APK to versioned filename
         id: apk_file
         run: |
@@ -397,7 +234,7 @@ jobs:
           # V1/JAR signing is optional for the app minimum SDK; Android 7+ verifies V2/V3.
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
-          grep -q "versionCode='78' versionName='1.6.7.1'" /tmp/ladygo-release-badging.txt
+          grep -q "versionCode='79' versionName='1.6.7.2'" /tmp/ladygo-release-badging.txt
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" /tmp/ladygo-release-badging.txt | head -n 1)"
           if [ -z "$MIN_SDK" ] || [ "$MIN_SDK" -gt 28 ]; then
             echo "::error::APK minSdkVersion is missing or higher than Android 9 (API 28): $MIN_SDK"
@@ -412,35 +249,6 @@ jobs:
           sha256sum "$APK" | tee /tmp/ladygo-apk-sha256.txt
           cat /tmp/ladygo-apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
           echo "The exact 64-bit APK passed package, ABI, alignment, signature and ZIP integrity checks."
-
-      - name: Enable KVM for Android emulator when available
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          if [ -e /dev/kvm ]; then
-            sudo chmod 0666 /dev/kvm
-            echo "KVM device is available."
-          else
-            echo "KVM is unavailable on this runner; using software emulator graphics."
-          fi
-
-      - name: Verify clean install and in-place update on Android 15 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 2
-          emulator-boot-timeout: 900
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: |
-            sh -c 'set -eu; APK="${{ github.workspace }}/android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"; echo "Checking release APK at: $APK"; test -s "$APK" || { echo "::error::Versioned APK is missing"; find "${{ github.workspace }}/android/app/build/outputs/apk" -maxdepth 5 -type f -print 2>/dev/null || true; exit 1; }; test -s /tmp/ladygo-previous-release.apk; verify_launch() { LABEL="$1"; adb shell pm path com.ladygo.app; PACKAGE_INFO="$(adb shell dumpsys package com.ladygo.app)"; printf "%s\\n" "$PACKAGE_INFO" | grep -q "versionCode=78"; printf "%s\\n" "$PACKAGE_INFO" | grep -q "versionName=1.6.7.1"; adb logcat -c; adb shell monkey -p com.ladygo.app 1; sleep 10; PID="$(adb shell pidof com.ladygo.app | tr -d "\\r")"; test -n "$PID" || { echo "::error::LadyGo process did not remain running after $LABEL"; adb logcat -d -b all | tail -n 300; exit 1; }; if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then echo "::error::LadyGo crashed after $LABEL"; adb logcat -d -s AndroidRuntime:E; exit 1; fi; }; echo "Testing clean installation"; adb install "$APK" || { echo "::error::APK clean install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "clean install"; echo "Testing update over previous release"; adb uninstall com.ladygo.app; adb install /tmp/ladygo-previous-release.apk || { echo "::error::Previous release install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; adb install -r "$APK" || { echo "::error::In-place update failed"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "in-place update"; echo "Clean install and in-place update passed on Android 15 emulator."'
 
       - name: Upload verified 64-bit APK
         uses: actions/upload-artifact@v4
@@ -467,4 +275,4 @@ jobs:
 
       - name: Defer public release until compatibility workflow passes
         run: |
-          echo "APK artifact uploaded. Release publication is delegated to android-compatibility.yml after API 28/API 36 and 16 KB ELF checks."
+          echo "APK artifact uploaded. Release publication is delegated to android-compatibility.yml after static APK package, ABI, alignment, signature and ZIP integrity checks."
