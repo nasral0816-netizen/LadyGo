@@ -37,7 +37,7 @@ export function SurfaceCard({ children, style, inset = false }) {
 export function MetricCard({ label, value, detail, icon }) {
   return (
     <View style={styles.metricCard}>
-      {icon ? <View style={styles.metricIcon}><Text style={styles.metricIconText}>{icon}</Text></View> : null}
+      {icon ? <View style={styles.metricIcon}>{typeof icon === 'string' ? <Text style={styles.metricIconText}>{icon}</Text> : icon}</View> : null}
       <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
       {!!detail && <Text style={styles.metricDetail}>{detail}</Text>}
