@@ -36,6 +36,10 @@ assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(app.includes('LadyGo работает без VPN.'), 'Passenger UI clearly states VPN is not required');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
+assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
+assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
+assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
+assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
