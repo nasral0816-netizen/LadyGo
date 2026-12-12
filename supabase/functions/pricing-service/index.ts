@@ -6,39 +6,69 @@ const FREE = ["luggage_help","text_only","quiet_ride","wheelchair"];
 const PAID:Record<string,number>={child_seat:45,pet:35,bulky_luggage:35};
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
-// Routes are calculated by the native Yandex MapKit Full SDK on the device.
-// Validate the returned route geometry and metrics before using them for pricing.
-function getDrivingRoute(routeCoords:string, routeResult:any) {
+// Geoapify Routing API uses OpenStreetMap road data and supports commercial
+// production use on its no-card Free plan within the published daily quota.
+async function getDrivingRoute(routeCoords:string) {
+  const apiKey = Deno.env.get("GEOAPIFY_API_KEY");
+  if (!apiKey) throw new Error("GEOAPIFY_ROUTING: В Supabase не настроен бесплатный ключ Geoapify.");
   const waypoints = routeCoords.split(";").map((pair) => {
     const [longitude, latitude] = pair.split(",").map(Number);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error("Некорректные координаты маршрута.");
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude)>90 || Math.abs(longitude)>180) throw new Error("Некорректные координаты маршрута.");
     return { latitude, longitude };
   });
   if (waypoints.length < 2 || waypoints.length > 6) throw new Error("Для маршрута требуется от 2 до 6 точек.");
-  if (!routeResult || !Array.isArray(routeResult.coordinates)) throw new Error("Обнови LadyGo до версии 1.7.1: требуется маршрут Yandex MapKit.");
-  const coordinates = routeResult.coordinates.map((point:any) => ({ longitude: Number(point?.longitude), latitude: Number(point?.latitude) }));
-  if (coordinates.length < 2 || coordinates.length > 2000 || coordinates.some((point:any) => !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude) || Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180)) {
-    throw new Error("Яндекс.Карты вернули некорректную геометрию маршрута.");
+  const endpoint = new URL("https://api.geoapify.com/v1/routing");
+  endpoint.searchParams.set("waypoints",waypoints.map(point=>`${point.latitude},${point.longitude}`).join("|"));
+  endpoint.searchParams.set("mode","drive");
+  endpoint.searchParams.set("traffic","approximated");
+  endpoint.searchParams.set("lang","ru");
+  endpoint.searchParams.set("apiKey",apiKey);
+  let payload:any=null, lastError:unknown=null;
+  for(let attempt=0;attempt<2;attempt++){
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch(endpoint.toString(),{method:"GET",headers:{"Accept":"application/geo+json, application/json"},signal:controller.signal});
+      if(!response.ok){
+        if(attempt===0&&response.status>=500){await new Promise(resolve=>setTimeout(resolve,350));continue;}
+        const detail=response.status===401||response.status===403?"ключ Geoapify недействителен или не активирован"
+          :response.status===429?"достигнут бесплатный дневной лимит Geoapify"
+          :`HTTP ${response.status}`;
+        throw new Error(detail);
+      }
+      payload=await response.json();
+      break;
+    }catch(error){
+      lastError=error;
+      if(attempt===0&&(controller.signal.aborted||error instanceof TypeError)){await new Promise(resolve=>setTimeout(resolve,350));continue;}
+      throw new Error(`GEOAPIFY_ROUTING: ${controller.signal.aborted?"превышено время ожидания":error instanceof Error?error.message:"ошибка запроса"}`);
+    }finally{clearTimeout(timeout);}
   }
-  const distance = Number(routeResult.distance_m), duration = Number(routeResult.duration_s);
-  if (!Number.isFinite(distance) || distance < 30 || distance > 1000000 || !Number.isFinite(duration) || duration < 20 || duration > 86400) throw new Error("Яндекс.Карты вернули некорректное расстояние или время.");
-  const toRad = (value:number) => value * Math.PI / 180;
-  const distanceKm = (a:any,b:any) => {
-    const dLat=toRad(b.latitude-a.latitude), dLon=toRad(b.longitude-a.longitude);
-    const h=Math.sin(dLat/2)**2+Math.cos(toRad(a.latitude))*Math.cos(toRad(b.latitude))*Math.sin(dLon/2)**2;
-    return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+  if(!payload)throw new Error(`GEOAPIFY_ROUTING: ${lastError instanceof Error?lastError.message:"маршрутизатор не ответил"}`);
+  const feature=Array.isArray(payload?.features)?payload.features[0]:null;
+  const rawGeometry=feature?.geometry?.coordinates;
+  const lines=Array.isArray(rawGeometry?.[0]?.[0])?rawGeometry:[rawGeometry];
+  const coordinates=lines.flat().filter((point:any)=>Array.isArray(point)&&point.length>=2
+    &&Number.isFinite(Number(point[0]))&&Number.isFinite(Number(point[1]))
+    &&Math.abs(Number(point[1]))<=90&&Math.abs(Number(point[0]))<=180)
+    .map((point:any)=>[Number(point[0]),Number(point[1])]);
+  const distance=Number(feature?.properties?.distance);
+  const duration=Number(feature?.properties?.time);
+  if(!feature||coordinates.length<2||coordinates.length>100000||!Number.isFinite(distance)||distance<30||distance>1000000
+    ||!Number.isFinite(duration)||duration<20||duration>86400){
+    throw new Error("Geoapify не вернул корректный автомобильный маршрут. Проверь выбранные адреса.");
+  }
+  const toRad=(value:number)=>value*Math.PI/180;
+  const haversine=(a:any,b:any)=>{
+    const dLat=toRad(b[1]-a[1]),dLon=toRad(b[0]-a[0]);
+    const h=Math.sin(dLat/2)**2+Math.cos(toRad(a[1]))*Math.cos(toRad(b[1]))*Math.sin(dLon/2)**2;
+    return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
   };
-  const polylineDistance = coordinates.slice(1).reduce((sum:number,point:any,index:number) => sum + distanceKm(coordinates[index],point)*1000, 0);
-  if (!Number.isFinite(polylineDistance) || polylineDistance < 30 || distance/polylineDistance < 0.65 || distance/polylineDistance > 1.45) throw new Error("Геометрия маршрута не совпадает с заявленным расстоянием.");
-  const directDistance = distanceKm(waypoints[0], waypoints[waypoints.length-1])*1000;
-  if (distance < directDistance*0.97 || distance > directDistance*8+1000) throw new Error("Маршрут не соответствует выбранным адресам.");
-  for (const waypoint of waypoints) {
-    const nearest = Math.min(...coordinates.map((point:any)=>distanceKm(waypoint,point)));
-    if (nearest > 0.75) throw new Error("Маршрут не проходит через выбранные точки.");
-  }
-  const averageSpeed = distance/duration*3.6;
-  if (averageSpeed > 150 || averageSpeed < 0.5) throw new Error("Время маршрута не соответствует его расстоянию.");
-  return { distance, duration, estimated:false, coordinates:coordinates.map((point:any)=>[point.longitude,point.latitude]), hasTolls:false };
+  const directDistance=haversine(coordinates[0],coordinates[coordinates.length-1]);
+  if(distance<directDistance*0.97||distance>directDistance*8+1000)throw new Error("Построенный маршрут не соответствует выбранным адресам.");
+  const stride=Math.max(1,Math.ceil(coordinates.length/250));
+  const compactCoordinates=coordinates.filter((point:any,index:number)=>index===0||index===coordinates.length-1||index%stride===0);
+  return {distance,duration,estimated:false,coordinates:compactCoordinates,hasTolls:feature?.properties?.toll===true};
 }
 
 Deno.serve(async req=>{
@@ -154,7 +184,7 @@ Deno.serve(async req=>{
       return json({error:"Укажи от двух до шести корректных точек маршрута."},400);
     }
     const routeCoords=routeInput.map((point:any)=>`${n(point.longitude)},${n(point.latitude)}`).join(";");
-    const route=getDrivingRoute(routeCoords, body.route_result);
+    const route=await getDrivingRoute(routeCoords);
     const rawRoutePoints=Array.isArray(route.coordinates)?route.coordinates:[];
     const routeStride=Math.max(1,Math.ceil(rawRoutePoints.length/250));
     const routePoints=rawRoutePoints
@@ -209,7 +239,7 @@ Deno.serve(async req=>{
   const points=Array.isArray(body.points)?body.points:[];
   if(points.length<2||!points.every((p:any)=>Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude))))return json({error:"Сначала построй маршрут на карте."},400);
   const routeCoords=points.map((p:any)=>`${n(p.longitude)},${n(p.latitude)}`).join(";");
-  const route=getDrivingRoute(routeCoords, body.route_result);
+  const route=await getDrivingRoute(routeCoords);
   const routeKm=route.distance/1000,routeMin=route.duration/60,start=points[0],end=points[points.length-1];
   // Avoid city-specific coordinate polygons. Until a proper city-boundary dataset
   // is configured, apply the intercity rate band to long routes (>35 km).
@@ -294,7 +324,7 @@ Deno.serve(async req=>{
     .map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}))
     .filter((point:any)=>Math.abs(point.latitude)<=90&&Math.abs(point.longitude)<=180);
   const safeRoutePoints=routePoints.length>=2?routePoints:[{latitude:n(start.latitude),longitude:n(start.longitude)},{latitude:n(end.latitude),longitude:n(end.longitude)}];
-  const breakdown={tariff:t.name,city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"Детский тариф":tariffId==="comfort_plus"?"Доставка":"Без надбавки",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
+  const breakdown={tariff:t.name,route_provider:"Geoapify / OpenStreetMap",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"Детский тариф":tariffId==="comfort_plus"?"Доставка":"Без надбавки",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
   const {data:q,error:qe}=await db.from("price_quotes").insert({passenger_id:waitOrder?.passenger_id||who.user.id,city_id:pricingCity,tariff_id:tariffId,route_km:routeKm,route_min:routeMin,amount_rub:total,pickup_lat:n(start.latitude),pickup_lng:n(start.longitude),destination_lat:n(end.latitude),destination_lng:n(end.longitude),breakdown,expires_at:new Date(Date.now()+240000).toISOString()}).select("id,amount_rub,expires_at,breakdown").single();
   if(qe)throw qe;
   if(waitOrder){
