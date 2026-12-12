@@ -27,6 +27,7 @@ jobs:
     env:
       YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
       YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
+      SUPABASE_YANDEX_ROUTER_READY: ${{ secrets.SUPABASE_YANDEX_ROUTER_READY }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
 
@@ -163,15 +164,16 @@ jobs:
         shell: bash
         env:
           YANDEX_ROUTER_API_KEY: ${{ secrets.YANDEX_ROUTER_API_KEY }}
+          SUPABASE_YANDEX_ROUTER_READY: ${{ secrets.SUPABASE_YANDEX_ROUTER_READY }}
         run: |
           set -euo pipefail
           SOURCE="supabase/functions/pricing-service/index.ts"
-          if [ -n "$YANDEX_ROUTER_API_KEY" ] && grep -q "YANDEX_ROUTER_API_KEY" "$SOURCE" && grep -q "api.routing.yandex.net" "$SOURCE"; then
+          if [ -n "$YANDEX_ROUTER_API_KEY" ] && [ "$SUPABASE_YANDEX_ROUTER_READY" = "true" ] && grep -q "YANDEX_ROUTER_API_KEY" "$SOURCE" && grep -q "api.routing.yandex.net" "$SOURCE"; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Yandex server routing is configured."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::APK artifact can be built, but release publication is held until the server-side Yandex Router API migration and key are configured."
+            echo "::notice::APK artifact can be built, but release publication is held until the Router API key is configured in GitHub and Supabase and the deployed Edge Function is marked ready."
           fi
 
       - name: Publish public GitHub Release
