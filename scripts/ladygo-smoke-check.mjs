@@ -45,6 +45,7 @@ assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
 assert.ok(app.includes("replace(/\\D/g, '')"), 'Phone input strips formatting characters before normalization');
 assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
+assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180'), 'Saved place coordinates are validated before saving and use');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
