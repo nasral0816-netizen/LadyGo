@@ -43,7 +43,8 @@ assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supa
 assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && !pricingService.includes('GEOAPIFY_API_KEY') && !pricingService.includes('api.geoapify.com/v1/routing'), 'No external route-provider API key or endpoint is required');
 assert.ok(!pricingService.includes('router.project-osrm.org') && !pricingService.includes('routing.openstreetmap.de') && !pricingService.includes('estimatedRoadKm'), 'No alternative or straight-line route provider remains in pricing');
 assert.ok(!app.includes('geoapify.com') && !app.includes('OpenStreetMap contributors'), 'Passenger UI no longer attributes routes to external map providers');
-assert.ok(app.includes('unwrapFunctionError') && app.includes('response.clone().json()'), 'Edge Function JSON errors are surfaced instead of generic connectivity text');
+assert.ok(app.includes('unwrapFunctionError') && app.includes('response.clone().text()') && app.includes('JSON.parse(body)'), 'Edge Function response bodies are surfaced even when the response is not valid JSON');
+assert.ok(app.includes('Сервис расчёта стоимости временно недоступен') && app.includes('FunctionsRelayError') && app.includes('FunctionsFetchError'), 'Pricing failures distinguish server errors from connectivity errors');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
