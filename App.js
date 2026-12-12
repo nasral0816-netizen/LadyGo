@@ -20,13 +20,13 @@ class LadyGoErrorBoundary extends React.Component {
     if (this.state.error) {
       const details = String(this.state.error?.stack || this.state.error?.message || this.state.error);
       return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#F6F0E4', padding: 22 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#F5F8F6', padding: 22 }}>
           <View style={{ flex: 1, justifyContent: 'center', gap: 12 }}>
-            <Text style={{ color: '#176344', fontSize: 30, fontWeight: '900' }}>LadyGo</Text>
-            <Text style={{ color: '#1F2923', fontSize: 20, fontWeight: '800' }}>Не удалось открыть экран</Text>
-            <Text style={{ color: '#756F63', fontSize: 13 }}>Ошибка отображена ниже. Передай этот текст разработчику для точного исправления.</Text>
-            <ScrollView style={{ maxHeight: '55%', backgroundColor: '#FFFCF6', borderRadius: 12, padding: 12 }}>
-              <Text selectable style={{ color: '#1F2923', fontSize: 12 }}>{details}</Text>
+            <Text style={{ color: '#16834B', fontSize: 30, fontWeight: '900' }}>LadyGo</Text>
+            <Text style={{ color: '#17231C', fontSize: 20, fontWeight: '800' }}>Не удалось открыть экран</Text>
+            <Text style={{ color: '#68756D', fontSize: 13 }}>Ошибка отображена ниже. Передай этот текст разработчику для точного исправления.</Text>
+            <ScrollView style={{ maxHeight: '55%', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12 }}>
+              <Text selectable style={{ color: '#17231C', fontSize: 12 }}>{details}</Text>
             </ScrollView>
           </View>
         </SafeAreaView>
