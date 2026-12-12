@@ -24,6 +24,7 @@ assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the th
 
 assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application id is preserved');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
+assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
 assert.ok(!app.includes('findDrivingRoutes'), 'Passenger and driver route calculation no longer depends on Yandex client routing');
 assert.ok(app.includes("action: 'route'") && app.includes('driverRouteError'), 'Driver navigation uses server routing and surfaces a real route failure');
 assert.ok(pricingService.includes('if(action==="route")') && pricingService.includes('distance_km'), 'Pricing service exposes authenticated server route calculation for driver navigation');
@@ -45,7 +46,8 @@ assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup d
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
-assert.ok(app.includes('LadyGo работает без VPN.'), 'Passenger UI clearly states VPN is not required');
+assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
+assert.ok(app.includes('Доступность карты зависит от сети.'), 'Passenger UI explains map connectivity accurately');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
