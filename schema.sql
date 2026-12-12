@@ -100,7 +100,20 @@ for each row execute procedure public.guard_order_update();
 
 -- LadyGo 1.1 additions: passenger contact and safe cancellation of unaccepted orders.
 alter table public.profiles add column if not exists phone text;
-alter table public.orders add column if not exists passenger_phone text;
+create table if not exists public.order_contact_details (
+  order_id uuid primary key references public.orders(id) on delete cascade,
+  passenger_id uuid not null references auth.users(id) on delete cascade,
+  phone text,
+  created_at timestamptz not null default now()
+);
+alter table public.order_contact_details enable row level security;
+revoke all on table public.order_contact_details from public, anon, authenticated, service_role;
+create index if not exists idx_order_contact_details_passenger_id
+  on public.order_contact_details(passenger_id);
+drop policy if exists order_contact_details_deny_client_access on public.order_contact_details;
+create policy order_contact_details_deny_client_access
+on public.order_contact_details for all to anon, authenticated
+using (false) with check (false);
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -118,7 +131,6 @@ declare actor_role text;
 begin
   select p.role into actor_role from public.profiles p where p.id = auth.uid();
   if new.passenger_id is distinct from old.passenger_id
-     or new.passenger_phone is distinct from old.passenger_phone
      or new.pickup_lat is distinct from old.pickup_lat
      or new.pickup_lng is distinct from old.pickup_lng
      or new.pickup_address is distinct from old.pickup_address

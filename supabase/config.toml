@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.pricing-service]
 verify_jwt = false
+
+[functions.ladygo-apk-download]
+verify_jwt = false
