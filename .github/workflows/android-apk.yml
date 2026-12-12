@@ -225,11 +225,16 @@ jobs:
           cat > /tmp/ladygo-maven-mirror.init.gradle <<'GRADLE'
           def ladyGoMavenMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           def ladyGoGoogleRepo = 'https://dl.google.com/dl/android/maven2/'
+          def ladyGoExpoRepo = 'https://maven.expo.dev/'
           // Replace Maven Central in every Gradle build (including Expo included builds).
           // Merely appending a mirror leaves earlier mavenCentral() entries active and
           // Gradle may still hit repo.maven.apache.org, which is rate-limited in CI.
           gradle.settingsEvaluated { settings ->
               settings.pluginManagement.repositories.clear()
+              settings.pluginManagement.repositories.maven {
+                  name = 'LadyGoExpoMaven'
+                  url = uri(ladyGoExpoRepo)
+              }
               settings.pluginManagement.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
                   url = uri(ladyGoMavenMirror)
@@ -238,6 +243,10 @@ jobs:
           }
           gradle.beforeProject { project ->
               project.buildscript.repositories.clear()
+              project.buildscript.repositories.maven {
+                  name = 'LadyGoExpoMaven'
+                  url = uri(ladyGoExpoRepo)
+              }
               project.buildscript.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
                   url = uri(ladyGoMavenMirror)
@@ -250,6 +259,10 @@ jobs:
               project.repositories.maven {
                   name = 'LadyGoGoogleAndroidMirror'
                   url = uri(ladyGoGoogleRepo)
+              }
+              project.repositories.maven {
+                  name = 'LadyGoExpoMaven'
+                  url = uri(ladyGoExpoRepo)
               }
               project.repositories.maven {
                   name = 'LadyGoGoogleMavenCentralMirror'
