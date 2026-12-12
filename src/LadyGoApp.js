@@ -1778,7 +1778,7 @@ export default function LadyGoApp() {
       : { point: destination, address: destinationText };
     const label = savedPlaceLabel.trim().slice(0, 40);
     if (!session?.user?.id || !supabase) return;
-    if (!source.point || !source.address || !label) {
+    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) || !label) {
       return Alert.alert('Не удалось сохранить адрес', 'Проверь выбранную точку и название адреса.');
     }
     const existing = savedPlaces.find(place => place.label.trim().toLowerCase() === label.toLowerCase());
@@ -2122,7 +2122,7 @@ export default function LadyGoApp() {
       {savedPlaces.length > 0 && <View style={{ padding: 14, gap: 10 }}>
         <Text style={st.sectionTitle}>Избранные адреса</Text>
         {savedPlaces.map(place => <View key={place.id} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, borderRadius: 14, padding: 11, gap: 8 }}>
-          <TouchableOpacity onPress={() => chooseSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
+          <TouchableOpacity onPress={() => chooseSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
             <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>{place.label}</Text>
             <Text style={{ color: P.muted, fontSize: 11, marginTop: 3 }}>{place.address}</Text>
           </TouchableOpacity>
@@ -2132,12 +2132,12 @@ export default function LadyGoApp() {
               onChangeText={value => setSavedPlaceDrafts(current => ({ ...current, [place.id]: value }))}
               placeholder="Название адреса"
               maxLength={40}
-              style={{ flex: 1, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: P.line, color: P.ink, fontSize: 12 }}
+              style={{ flex: 1, minHeight: 48, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: P.line, color: P.ink, fontSize: 12 }}
             />
-            <TouchableOpacity onPress={() => saveSavedPlaceLabel(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 }}>
+            <TouchableOpacity onPress={() => saveSavedPlaceLabel(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: P.green, fontWeight: '900', fontSize: 11 }}>Сохранить</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => deleteSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 5 }}>
+            <TouchableOpacity onPress={() => deleteSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 5 }}>
               <Text style={{ color: P.muted, fontWeight: '800', fontSize: 11 }}>Удалить</Text>
             </TouchableOpacity>
           </View>
@@ -2171,22 +2171,22 @@ export default function LadyGoApp() {
           <TouchableOpacity
             disabled={!pickup}
             onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }}
-            style={{ flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.45 }}
+            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.45 }}
           ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить подачу</Text></TouchableOpacity>
           <TouchableOpacity
             disabled={!destination}
             onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }}
-            style={{ flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.45 }}
+            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.45 }}
           ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить адрес</Text></TouchableOpacity>
         </View>
         {pendingSavePlace && <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 8 }}>
           <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>Название избранного адреса</Text>
           <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
+            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{ flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
               {savedPlaceSaving ? <ActivityIndicator color="#FFFFFF"/> : <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Сохранить</Text>}
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setPendingSavePlace('')} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: P.line, justifyContent: 'center' }}>
+            <TouchableOpacity onPress={() => setPendingSavePlace('')} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: P.line, justifyContent: 'center' }}>
               <Text style={{ color: P.ink, fontWeight: '800' }}>Отмена</Text>
             </TouchableOpacity>
           </View>
