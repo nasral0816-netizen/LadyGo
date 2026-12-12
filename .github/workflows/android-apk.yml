@@ -500,7 +500,7 @@ jobs:
           retention-days: 14
 
 
-      - name: Confirm build commit is still current before release
+      - name: Record current build commit before compatibility verification
         id: latest_commit_guard
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -514,12 +514,6 @@ jobs:
             echo "Not publishing stale APK from $GITHUB_SHA; main advanced to $CURRENT_SHA"
           fi
 
-      - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_guard.outputs.publish == 'true' && steps.latest_commit_guard.outputs.publish == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.app_version.outputs.version }}
-          name: LadyGo ${{ steps.app_version.outputs.version }}
-          files: android/app/build/outputs/apk/release/LadyGo.*.apk
-          generate_release_notes: true
-          make_latest: true
+      - name: Defer public release until compatibility workflow passes
+        run: |
+          echo "APK artifact uploaded. Release publication is delegated to android-compatibility.yml after API 28/API 36 and 16 KB ELF checks."

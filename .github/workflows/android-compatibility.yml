@@ -11,6 +11,26 @@ permissions:
   contents: write
 
 jobs:
+  current-build:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Confirm build commit is still current
+        env:
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          CURRENT_SHA="$(git rev-parse HEAD)"
+          if [ "$CURRENT_SHA" != "$BUILD_SHA" ]; then
+            echo "::error::Build commit $BUILD_SHA was superseded by main $CURRENT_SHA; refusing to publish a stale APK."
+            exit 1
+          fi
+
   apk-integrity:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
@@ -238,8 +258,8 @@ jobs:
           echo "Android 17 API 37 test outcome: \${{ steps.api37_test.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    needs: [apk-integrity, api28-36, api37]
-    if: always() && needs['apk-integrity'].result == 'success' && needs['api28-36'].result == 'success'
+    needs: [current-build, apk-integrity, api28-36, api37]
+    if: always() && needs['current-build'].result == 'success' && needs['apk-integrity'].result == 'success' && needs['api28-36'].result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - name: Download verified APK
