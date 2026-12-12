@@ -2,7 +2,7 @@
   "expo": {
     "name": "LadyGo",
     "slug": "guga",
-    "version": "1.6.7.3",
+    "version": "1.6.7.4",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "ladygo",
@@ -12,7 +12,7 @@
     "icon": "./icon.png",
     "android": {
       "package": "com.ladygo.app",
-      "versionCode": 80,
+      "versionCode": 81,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
         "backgroundColor": "#F6F0E4"
@@ -57,7 +57,6 @@
       [
         "expo-yandex-mapkit",
         {
-          "apiKey": "8db386a3-aa8a-4527-a507-3ad5ab6fd77b",
           "locale": "ru_RU",
           "flavor": "full",
           "version": "4.42.0"
