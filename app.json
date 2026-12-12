@@ -28,6 +28,14 @@
     },
     "plugins": [
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 28
+          }
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "LadyGo использует геолокацию для подачи автомобиля, построения маршрута и сопровождения поездки.",
