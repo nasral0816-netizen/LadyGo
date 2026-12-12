@@ -440,64 +440,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            # android-emulator-runner executes this script with /bin/sh, not bash.
-            set -eu
-            APK="${{ github.workspace }}/android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"
-            echo "Workspace: ${{ github.workspace }}"
-            echo "Checking release APK at: $APK"
-            if [ ! -s "$APK" ]; then
-              echo "::error::Versioned APK is missing at the expected path."
-              echo "Current directory: $(pwd)"
-              echo "Release output files:"
-              find "${{ github.workspace }}/android/app/build/outputs/apk" -maxdepth 5 -type f -print 2>/dev/null || true
-              exit 1
-            fi
-            test -s /tmp/ladygo-previous-release.apk
-
-            verify_launch() {
-              LABEL="$1"
-              adb shell pm path com.ladygo.app
-              PACKAGE_INFO="$(adb shell dumpsys package com.ladygo.app)"
-              printf '%s\n' "$PACKAGE_INFO" | grep -q 'versionCode=78'
-              printf '%s\n' "$PACKAGE_INFO" | grep -q 'versionName=1.6.7.1'
-              adb logcat -c
-              adb shell monkey -p com.ladygo.app 1
-              sleep 10
-              PID="$(adb shell pidof com.ladygo.app | tr -d '\r')"
-              if [ -z "$PID" ]; then
-                echo "::error::LadyGo process did not remain running after $LABEL."
-                adb logcat -d -b all | tail -n 300
-                exit 1
-              fi
-              if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-                echo "::error::LadyGo crashed after $LABEL."
-                adb logcat -d -s AndroidRuntime:E
-                exit 1
-              fi
-            }
-
-            echo "Testing clean installation of the release APK"
-            if ! adb install "$APK"; then
-              echo "::error::APK clean install failed."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "clean install"
-
-            echo "Testing update over the previous published release"
-            adb uninstall com.ladygo.app
-            if ! adb install /tmp/ladygo-previous-release.apk; then
-              echo "::error::Previous release could not be installed for update test."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            if ! adb install -r "$APK"; then
-              echo "::error::In-place update from the previous release failed."
-              adb logcat -d -b all | tail -n 300
-              exit 1
-            fi
-            verify_launch "in-place update"
-            echo "Clean install and in-place update both passed on Android 15 emulator."
+            sh -c 'set -eu; APK="${{ github.workspace }}/android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk"; echo "Checking release APK at: $APK"; test -s "$APK" || { echo "::error::Versioned APK is missing"; find "${{ github.workspace }}/android/app/build/outputs/apk" -maxdepth 5 -type f -print 2>/dev/null || true; exit 1; }; test -s /tmp/ladygo-previous-release.apk; verify_launch() { LABEL="$1"; adb shell pm path com.ladygo.app; PACKAGE_INFO="$(adb shell dumpsys package com.ladygo.app)"; printf "%s\\n" "$PACKAGE_INFO" | grep -q "versionCode=78"; printf "%s\\n" "$PACKAGE_INFO" | grep -q "versionName=1.6.7.1"; adb logcat -c; adb shell monkey -p com.ladygo.app 1; sleep 10; PID="$(adb shell pidof com.ladygo.app | tr -d "\\r")"; test -n "$PID" || { echo "::error::LadyGo process did not remain running after $LABEL"; adb logcat -d -b all | tail -n 300; exit 1; }; if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then echo "::error::LadyGo crashed after $LABEL"; adb logcat -d -s AndroidRuntime:E; exit 1; fi; }; echo "Testing clean installation"; adb install "$APK" || { echo "::error::APK clean install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "clean install"; echo "Testing update over previous release"; adb uninstall com.ladygo.app; adb install /tmp/ladygo-previous-release.apk || { echo "::error::Previous release install failed"; adb logcat -d -b all | tail -n 300; exit 1; }; adb install -r "$APK" || { echo "::error::In-place update failed"; adb logcat -d -b all | tail -n 300; exit 1; }; verify_launch "in-place update"; echo "Clean install and in-place update passed on Android 15 emulator."'
 
       - name: Upload verified 64-bit APK
         uses: actions/upload-artifact@v4
