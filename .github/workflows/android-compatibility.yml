@@ -97,12 +97,12 @@ jobs:
               LABEL="$1"
               adb shell pm path com.ladygo.app
               INFO="$(adb shell dumpsys package com.ladygo.app)"
-              printf '%s\\n' "$INFO" | grep -q 'versionCode=78'
-              printf '%s\\n' "$INFO" | grep -q 'versionName=1.6.7.1'
+              printf '%s\n' "$INFO" | grep -q 'versionCode=78'
+              printf '%s\n' "$INFO" | grep -q 'versionName=1.6.7.1'
               adb logcat -c
               adb shell monkey -p com.ladygo.app 1
               sleep 10
-              PID="$(adb shell pidof com.ladygo.app | tr -d '\\r')"
+              PID="$(adb shell pidof com.ladygo.app | tr -d '\r')"
               if [ -z "$PID" ]; then
                 echo "::error::LadyGo did not remain running after $LABEL."
                 adb logcat -d -b all | tail -n 300
