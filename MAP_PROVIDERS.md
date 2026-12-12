@@ -7,12 +7,13 @@
 - Address lookup is biased to the KMV bounding box unless the user explicitly names another city.
 - If Yandex MapKit fails to load, the app shows a retry state and keeps manual address entry available. It does not silently switch to another provider.
 
-## Server routing — migration still required
-- Passenger price quotes and driver route geometry remain server-authoritative through the authenticated `pricing-service` Edge Function.
-- That function still calls public OSRM-compatible routing services. This is not yet a Yandex-only routing stack.
-- Yandex's server-side Router API is a separate product: it requires a key for the “API Получения деталей маршрута” package and an enabled tariff. Official quick start: https://yandex.ru/maps-api/docs/router-api/quickstart.html; tariff page: https://yandex.ru/maps-api/products/router-api. Before replacing the server router, provision and validate a dedicated Router API key. Do not assume the mobile MapKit key authorizes Router API requests.
-- The mobile MapKit Full SDK also exposes native route-building methods, but client-only route data cannot replace server-authoritative price calculation. Confirm the MapKit license terms before enabling driver route guidance; Yandex documents restrictions for free tariffs at https://yandex.ru/routing/mapsapi/mapkit.
-- Preserve quote ownership, expiry, route matching, server-side price calculation and atomic order creation when migrating routing. Do not replace server-authoritative pricing with client-only route results.
+## Server routing
+- The pricing-service source now uses only the official Yandex Router API endpoint `https://api.routing.yandex.net/v2/route` for server-authoritative route distance, duration and geometry.
+- The service reads the secret `YANDEX_ROUTER_API_KEY`; it does not fall back to OSRM, OpenStreetMap or straight-line estimates. If the key is absent or the service is unavailable, quote calculation returns a clear service error instead of fabricating a route.
+- The deployed Supabase Edge Function must be redeployed after `YANDEX_ROUTER_API_KEY` is added to Supabase Edge Function Secrets. The same key must be added to GitHub Actions Secrets for the release gate.
+- Yandex Router API key setup and request format: https://yandex.ru/maps-api/docs/router-api/quickstart.html and https://yandex.ru/maps-api/docs/router-api/request.html. The route details product has its own tariff: https://yandex.ru/maps-api/products/router-api.
+- The Android release workflow deliberately withholds public release publication until the Router API key and Yandex-only server route implementation are both present.
+- The client cannot be the authority for fare calculation: price quotes continue to be calculated by the server, with existing quote ownership, expiry, route matching and atomic order creation preserved.
 
 ## Camera permissions
 - Camera permission is requested only inside the user-triggered `uploadApplicationPhoto` action after the user presses the photo button.
