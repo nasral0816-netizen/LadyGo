@@ -66,7 +66,7 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
-assert.ok(app.includes('boundingBox: explicitlyNamedCity ? undefined : kmvBounds'), 'Default address search is biased to the KMV region');
+assert.ok(app.includes('boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds'), 'Default address search, including named KMV cities, is biased to the KMV region');
 assert.ok(app.includes('searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }'), 'Reverse geocoding uses the Yandex MapKit search API');
 assert.ok(app.includes('async function withYandexReadRetry') && app.includes('attempt < 2'), 'Yandex address reads use a bounded retry');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
