@@ -36,3 +36,9 @@
 - The server-side `pricing-service` still uses OSRM-compatible route providers. A Yandex Router API key is a separate product credential from the MapKit key; the server routing migration must wait until that credential and plan are confirmed.
 - VPN-free behavior cannot be certified without physical-device tests on Russian mobile carriers and home Wi-Fi.
 - End-to-end passenger/driver/admin flows, installation/update and the Render download site still require verification.
+
+
+- Replaced the pricing-service source's OSRM/OpenStreetMap route providers and straight-line estimate with the official Yandex Router API. Server-side fare calculation and quote validation remain authoritative.
+- Public release is intentionally gated until `YANDEX_ROUTER_API_KEY` is set in GitHub and Supabase, the Edge Function is redeployed, and `SUPABASE_YANDEX_ROUTER_READY=true` is confirmed.
+- Added bounded timeout and one retry for safe Supabase reads; mutation requests are never automatically replayed.
+- Removed the passenger client's direct call to the service-role-only dispatch RPC; database triggers remain responsible for dispatch.
