@@ -2155,7 +2155,7 @@ export default function LadyGoApp() {
         </View>)}
       </View>}
       {suggestions.map(item => <TouchableOpacity key={item.id} style={st.suggestion} onPress={() => chooseSuggestion(item)}>
-        <View style={st.suggestionIcon}><Text>⌖</Text></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
+        <View style={st.suggestionIcon}><LineIcon name="pin" size={19}/></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
       </TouchableOpacity>)}
       {!searching && query.length > 1 && suggestions.length === 0 && <Text style={st.empty}>Не получилось найти адрес. Проверь написание или попробуй указать улицу и номер дома.</Text>}
     </ScrollView>
@@ -2272,7 +2272,7 @@ export default function LadyGoApp() {
         </View>
         {renderTripChat()}
       </>}
-      {!activeOrder && orders.length === 0 ? <View style={st.emptyCard}><Text style={st.emptyIcon}>⌁</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={st.muted}>Здесь появятся реальные завершённые и отменённые заказы.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
+      {!activeOrder && orders.length === 0 ? <View style={st.emptyCard}><IconTile size={58}><LineIcon name="car" size={28}/></IconTile><Text style={st.heading}>История поездок пока пуста</Text><Text style={st.muted}>Здесь появятся реальные завершённые и отменённые заказы.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
         orders.map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
@@ -2324,7 +2324,7 @@ export default function LadyGoApp() {
       </>}
       {adminSection==='applications' && <>
         <View style={st.rowBetween}><Text style={st.heading}>Заявки на подключение</Text>{adminLoading&&<ActivityIndicator color={P.green}/>}</View>
-        {adminApplications.length===0 ? <View style={st.emptyCard}><Text style={st.emptyIcon}>▤</Text><Text style={st.heading}>Заявок пока нет</Text><Text style={st.muted}>Новые анкеты кандидатов появятся здесь.</Text></View> :
+        {adminApplications.length===0 ? <View style={st.emptyCard}><IconTile size={56}><LineIcon name="user" size={25}/></IconTile><Text style={st.heading}>Заявок пока нет</Text><Text style={st.muted}>Новые анкеты кандидатов появятся здесь.</Text></View> :
           adminApplications.map(item=><View key={item.id} style={st.adminApplicationCard}>
             <View style={st.rowBetween}><Text style={st.adminApplicantName}>{item.full_name||'Без имени'}</Text><Text style={[st.adminStatus,item.status==='pending'?st.adminStatusPending:item.status==='approved'?st.adminStatusApproved:st.adminStatusRejected]}>{item.status==='pending'?'На проверке':item.status==='approved'?'Одобрена':'Отклонена'}</Text></View>
             <Text style={st.adminDetail}>Стаж: {item.experience||'Не указан'}</Text>
@@ -2414,7 +2414,7 @@ export default function LadyGoApp() {
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
       <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки" action={<TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading} style={st.adminRefresh}>{notificationsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
       {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
-      {notificationsLoading ? <ActivityIndicator color={P.green}/> : notifications.length === 0 ? <View style={st.emptyCard}><Text style={st.heading}>Пока нет уведомлений</Text><Text style={st.muted}>Здесь появятся обновления по заказам и ответы поддержки.</Text></View> : notifications.map(item => <TouchableOpacity key={item.id} activeOpacity={0.8} onPress={() => markNotificationRead(item)} style={[st.notificationCard, !item.read_at && st.notificationUnread]}>
+      {notificationsLoading ? <ActivityIndicator color={P.green}/> : notifications.length === 0 ? <View style={st.emptyCard}><IconTile size={56}><LineIcon name="bell" size={25}/></IconTile><Text style={st.heading}>Пока нет уведомлений</Text><Text style={st.muted}>Здесь появятся обновления по заказам и ответы поддержки.</Text></View> : notifications.map(item => <TouchableOpacity key={item.id} activeOpacity={0.8} onPress={() => markNotificationRead(item)} style={[st.notificationCard, !item.read_at && st.notificationUnread]}>
         <View style={st.rowBetween}><Text style={st.notificationTitle}>{item.title || 'Уведомление LadyGo'}</Text>{!item.read_at && <View style={st.notificationUnreadDot}/>}</View>
         <Text style={st.notificationBody}>{item.body || ''}</Text>
         <Text style={st.notificationDate}>{item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : ''}</Text>
@@ -2477,6 +2477,7 @@ export default function LadyGoApp() {
           </TouchableOpacity>)}
         </View>
         {shown.length===0 ? <View style={st.emptyCard}>
+          <IconTile size={56}><LineIcon name="car" size={26}/></IconTile>
           <Text style={st.heading}>{driverSection==='available'?'Пока нет предложений':driverSection==='active'?'Нет активных поездок':driverSection==='history'?'История пока пуста':'Ожидаем заказы'}</Text>
           <Text style={st.muted}>{driverOnline?'Когда рядом появится заказ, предложение отобразится здесь.':'Выйдите на линию, чтобы начать получать заказы.'}</Text>
         </View> : shown.map(order=><View key={order.id} style={st.orderCard}>
