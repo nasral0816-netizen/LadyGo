@@ -452,6 +452,12 @@ export default function LadyGoApp() {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [savedPlaces, setSavedPlaces] = useState([]);
+  const [savedPlacesLoading, setSavedPlacesLoading] = useState(false);
+  const [savedPlaceDrafts, setSavedPlaceDrafts] = useState({});
+  const [pendingSavePlace, setPendingSavePlace] = useState('');
+  const [savedPlaceLabel, setSavedPlaceLabel] = useState('');
+  const [savedPlaceSaving, setSavedPlaceSaving] = useState(false);
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
@@ -596,6 +602,33 @@ export default function LadyGoApp() {
       setDriverLocation(null);
     }
   }, [session?.user?.id]);
+
+  const loadSavedPlaces = useCallback(async () => {
+    if (!session?.user?.id || !supabase) {
+      setSavedPlaces([]);
+      return;
+    }
+    setSavedPlacesLoading(true);
+    try {
+      const { data, error } = await supabase.from('saved_places')
+        .select('id,label,address,latitude,longitude,created_at')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: true })
+        .limit(30);
+      if (error) throw error;
+      setSavedPlaces(data || []);
+      setSavedPlaceDrafts(Object.fromEntries((data || []).map(place => [place.id, place.label])));
+    } catch (error) {
+      console.warn('LadyGo saved places load failed:', error.message);
+    } finally {
+      setSavedPlacesLoading(false);
+    }
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (session?.user?.id) loadSavedPlaces();
+    else setSavedPlaces([]);
+  }, [session?.user?.id, loadSavedPlaces]);
 
   useEffect(() => {
     let alive = true;
@@ -1731,6 +1764,85 @@ export default function LadyGoApp() {
     setSuggestions([]); setSearchField(''); setQuery(''); Keyboard.dismiss();
   };
 
+  const chooseSavedPlace = place => chooseSuggestion({
+    id: place.id,
+    latitude: Number(place.latitude),
+    longitude: Number(place.longitude),
+    label: place.address,
+    detail: place.label
+  });
+
+  const saveCurrentPlace = async () => {
+    const source = pendingSavePlace === 'pickup'
+      ? { point: pickup, address: pickupText }
+      : { point: destination, address: destinationText };
+    const label = savedPlaceLabel.trim().slice(0, 40);
+    if (!session?.user?.id || !supabase) return;
+    if (!source.point || !source.address || !label) {
+      return Alert.alert('Не удалось сохранить адрес', 'Проверь выбранную точку и название адреса.');
+    }
+    const existing = savedPlaces.find(place => place.label.trim().toLowerCase() === label.toLowerCase());
+    if (!existing && savedPlaces.length >= 30) {
+      return Alert.alert('Лимит избранного', 'Можно сохранить не более 30 адресов. Удали ненужный адрес и попробуй снова.');
+    }
+    setSavedPlaceSaving(true);
+    try {
+      const payload = {
+        label,
+        address: source.address.trim(),
+        latitude: Number(source.point.latitude),
+        longitude: Number(source.point.longitude)
+      };
+      const result = existing
+        ? await supabase.from('saved_places').update(payload)
+            .eq('id', existing.id).eq('user_id', session.user.id)
+            .select('id,label,address,latitude,longitude,created_at').single()
+        : await supabase.from('saved_places').insert({ ...payload, user_id: session.user.id })
+            .select('id,label,address,latitude,longitude,created_at').single();
+      if (result.error) throw result.error;
+      setSavedPlaces(current => existing
+        ? current.map(place => place.id === existing.id ? result.data : place)
+        : [result.data, ...current]);
+      setSavedPlaceDrafts(current => ({ ...current, [result.data.id]: result.data.label }));
+      setPendingSavePlace('');
+      setSavedPlaceLabel('');
+      Alert.alert('Адрес сохранён', 'Он появится в избранном при выборе точки маршрута.');
+    } catch (error) {
+      Alert.alert('Не удалось сохранить адрес', translateError(error));
+    } finally {
+      setSavedPlaceSaving(false);
+    }
+  };
+
+  const saveSavedPlaceLabel = async place => {
+    const label = String(savedPlaceDrafts[place.id] ?? place.label).trim().slice(0, 40);
+    if (!label) return Alert.alert('Название не заполнено', 'Укажи название избранного адреса.');
+    try {
+      const { data, error } = await supabase.from('saved_places')
+        .update({ label })
+        .eq('id', place.id).eq('user_id', session.user.id)
+        .select('id,label,address,latitude,longitude,created_at').single();
+      if (error) throw error;
+      setSavedPlaces(current => current.map(item => item.id === place.id ? data : item));
+      setSavedPlaceDrafts(current => ({ ...current, [place.id]: data.label }));
+    } catch (error) {
+      Alert.alert('Не удалось переименовать адрес', translateError(error));
+    }
+  };
+
+  const deleteSavedPlace = place => {
+    Alert.alert('Удалить избранный адрес?', place.address, [
+      { text: 'Оставить', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: async () => {
+        const { error } = await supabase.from('saved_places')
+          .delete().eq('id', place.id).eq('user_id', session.user.id);
+        if (error) return Alert.alert('Не удалось удалить адрес', translateError(error));
+        setSavedPlaces(current => current.filter(item => item.id !== place.id));
+        setSavedPlaceDrafts(current => { const next = { ...current }; delete next[place.id]; return next; });
+      }}
+    ]);
+  };
+
   useEffect(() => {
     let alive = true;
     const build = async () => {
@@ -2006,6 +2118,31 @@ export default function LadyGoApp() {
     </View>
     {searching && <ActivityIndicator color={P.green} style={{ marginTop: 20 }}/>}
     <ScrollView keyboardShouldPersistTaps="handled">
+      {savedPlacesLoading && <ActivityIndicator color={P.green} style={{ marginTop: 12 }}/>}
+      {savedPlaces.length > 0 && <View style={{ padding: 14, gap: 10 }}>
+        <Text style={st.sectionTitle}>Избранные адреса</Text>
+        {savedPlaces.map(place => <View key={place.id} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, borderRadius: 14, padding: 11, gap: 8 }}>
+          <TouchableOpacity onPress={() => chooseSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>{place.label}</Text>
+            <Text style={{ color: P.muted, fontSize: 11, marginTop: 3 }}>{place.address}</Text>
+          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <TextInput
+              value={savedPlaceDrafts[place.id] ?? place.label}
+              onChangeText={value => setSavedPlaceDrafts(current => ({ ...current, [place.id]: value }))}
+              placeholder="Название адреса"
+              maxLength={40}
+              style={{ flex: 1, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: P.line, color: P.ink, fontSize: 12 }}
+            />
+            <TouchableOpacity onPress={() => saveSavedPlaceLabel(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ color: P.green, fontWeight: '900', fontSize: 11 }}>Сохранить</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => deleteSavedPlace(place)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 5 }}>
+              <Text style={{ color: P.muted, fontWeight: '800', fontSize: 11 }}>Удалить</Text>
+            </TouchableOpacity>
+          </View>
+        </View>)}
+      </View>}
       {suggestions.map(item => <TouchableOpacity key={item.id} style={st.suggestion} onPress={() => chooseSuggestion(item)}>
         <View style={st.suggestionIcon}><Text>⌖</Text></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
       </TouchableOpacity>)}
@@ -2030,6 +2167,30 @@ export default function LadyGoApp() {
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+          <TouchableOpacity
+            disabled={!pickup}
+            onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }}
+            style={{ flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.45 }}
+          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить подачу</Text></TouchableOpacity>
+          <TouchableOpacity
+            disabled={!destination}
+            onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }}
+            style={{ flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.45 }}
+          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить адрес</Text></TouchableOpacity>
+        </View>
+        {pendingSavePlace && <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 8 }}>
+          <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>Название избранного адреса</Text>
+          <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
+              {savedPlaceSaving ? <ActivityIndicator color="#FFFFFF"/> : <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Сохранить</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPendingSavePlace('')} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: P.line, justifyContent: 'center' }}>
+              <Text style={{ color: P.ink, fontWeight: '800' }}>Отмена</Text>
+            </TouchableOpacity>
+          </View>
+        </View>}
         {routeInfo && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
@@ -2047,7 +2208,7 @@ export default function LadyGoApp() {
         <TouchableOpacity style={st.phoneOrderBtn} onPress={() => Linking.openURL('mailto:ladygosupport@gmail.com?subject=Поддержка%20LadyGo')}>
           <Text style={st.phoneOrderText}>✉  Написать в поддержку</Text>
         </TouchableOpacity>
-        <Text style={st.footnote}>Создано независимым автором @acyma</Text>
+        <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
       </ScrollView>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent}>
