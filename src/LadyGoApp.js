@@ -162,8 +162,7 @@ const translateError = error => {
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
   if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
-  // Preserve unknown server errors instead of falsely reporting every failure as a network problem.
-  return raw.length > 220 ? raw.slice(0, 217) + '…' : raw;
+  return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
 };
 
 async function findAddresses(q, userPosition = null) {
@@ -173,32 +172,16 @@ async function findAddresses(q, userPosition = null) {
     userPosition: userPosition || { latitude: 43.9052, longitude: 42.7168 },
     resultPageSize: 12
   });
-  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
-  const toRad = value => value * Math.PI / 180;
-  const distanceKm = point => {
-    const lat1 = Number(origin.latitude), lon1 = Number(origin.longitude);
-    const lat2 = Number(point.latitude), lon2 = Number(point.longitude);
-    if (![lat1, lon1, lat2, lon2].every(Number.isFinite)) return Number.POSITIVE_INFINITY;
-    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-    const h = Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  };
   return (results || []).filter(item => item.point &&
     Number.isFinite(Number(item.point.latitude)) &&
     Number.isFinite(Number(item.point.longitude))
-  ).map(item => ({
+  ).map((item, index) => ({
+    id: String(item.name || clean) + ':' + index + ':' + item.point.latitude + ':' + item.point.longitude,
     label: item.formattedAddress || item.name || clean,
     detail: item.description || 'Яндекс Карты',
     latitude: Number(item.point.latitude),
-    longitude: Number(item.point.longitude),
-    distanceKm: distanceKm(item.point)
-  })).sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, 12)
-    .map((item, index) => ({
-      ...item,
-      id: String(item.label || clean) + ':' + index + ':' + item.latitude + ':' + item.longitude
-    }));
+    longitude: Number(item.point.longitude)
+  }));
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
@@ -291,9 +274,7 @@ function formatRussianPhone(value) {
   const raw = String(value || '');
   if (raw.includes('@')) return raw;
   let digits = raw.replace(/\D/g, '');
-  // Keep the country prefix when the user types only 7/8; don't erase the first keystroke.
-  if (digits === '7' || digits === '8') return '+7';
-  if ((digits.startsWith('7') || digits.startsWith('8')) && digits.length > 1) digits = digits.slice(1);
+  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
   digits = digits.slice(0, 10);
   if (!digits) return raw.trim().startsWith('+') ? '+7' : '';
   let result = '+7-(' + digits.slice(0, 3);
@@ -302,15 +283,6 @@ function formatRussianPhone(value) {
   if (digits.length > 6) result += '-' + digits.slice(6, 8);
   if (digits.length > 8) result += '-' + digits.slice(8, 10);
   return result;
-}
-
-function normalizeRussianPlate(value) {
-  const latin = { 'А':'A', 'В':'B', 'Е':'E', 'К':'K', 'М':'M', 'Н':'H', 'О':'O', 'Р':'P', 'С':'C', 'Т':'T', 'У':'Y', 'Х':'X' };
-  return String(value || '')
-    .toUpperCase()
-    .replace(/[АВЕКМНОРСТУХ]/g, letter => latin[letter] || letter)
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 9);
 }
 
 function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCapitalize = 'sentences' }) {
@@ -364,8 +336,6 @@ export default function LadyGoApp() {
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const [quote, setQuote] = useState(null);
-  const [quoteError, setQuoteError] = useState('');
-  const [quoteRetry, setQuoteRetry] = useState(0);
   const [orders, setOrders] = useState([]);
   const [presentationOrders, setPresentationOrders] = useState([]);
   const [demoOrders, setDemoOrders] = useState([]);
@@ -374,7 +344,7 @@ export default function LadyGoApp() {
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [incomingOffer, setIncomingOffer] = useState(null);
-  const [offerSecondsLeft, setOfferSecondsLeft] = useState(30);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
@@ -575,8 +545,23 @@ export default function LadyGoApp() {
     }
   }, [activeOrder?.driver_id, activeOrder?.status]);
 
-  // Driver matching is server-owned: order/offer triggers and the expiry cron
-  // advance dispatch. The mobile client must not call the service-only RPC.
+  useEffect(() => {
+    if (!activeOrder?.id || activeOrder.status !== 'new' || !supabase) return;
+    let running = false;
+    const dispatch = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await supabase.rpc('ladygo_dispatch_next_driver', { p_order_id: activeOrder.id });
+        await loadOrders();
+      } catch (_) {
+        // Server owns matching; next poll retries safely.
+      } finally { running = false; }
+    };
+    dispatch();
+    const timer = setInterval(dispatch, 12000);
+    return () => clearInterval(timer);
+  }, [activeOrder?.id, activeOrder?.status, loadOrders]);
 
   useEffect(() => {
     if (!activeOrder?.driver_id || !['accepted','arrived','in_progress'].includes(activeOrder.status) || !supabase) return;
@@ -734,10 +719,12 @@ export default function LadyGoApp() {
           projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
         });
         if (!alive || !tokenResult?.data) return;
-        const { error } = await supabase.rpc('ladygo_register_push_token', {
-          p_expo_push_token: tokenResult.data,
-          p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
-        });
+        const { error } = await supabase.from('driver_push_tokens').upsert({
+          driver_id: session.user.id,
+          expo_push_token: tokenResult.data,
+          device_platform: Platform.OS === 'ios' ? 'ios' : 'android',
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'driver_id,expo_push_token' });
         if (error) console.warn('LadyGo push token registration failed:', error.message);
       } catch (error) {
         console.warn('LadyGo push registration unavailable:', error?.message);
@@ -752,38 +739,6 @@ export default function LadyGoApp() {
       responseSubscription?.remove?.();
     };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
-
-  useEffect(() => {
-    if (!session?.user?.id || !['passenger', 'admin'].includes(profile?.role) || !supabase || !Device.isDevice) return;
-    let alive = true;
-    (async () => {
-      try {
-        if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('trip-updates', {
-            name: 'Поездки и уведомления',
-            description: 'Изменения статуса поездки и сообщения LadyGo',
-            importance: Notifications.AndroidImportance.DEFAULT,
-            sound: 'default'
-          });
-        }
-        let permission = await Notifications.getPermissionsAsync();
-        if (permission.status !== 'granted') permission = await Notifications.requestPermissionsAsync();
-        if (!alive || permission.status !== 'granted') return;
-        const tokenResult = await Notifications.getExpoPushTokenAsync({
-          projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
-        });
-        if (!alive || !tokenResult?.data) return;
-        const { error } = await supabase.rpc('ladygo_register_push_token', {
-          p_expo_push_token: tokenResult.data,
-          p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
-        });
-        if (error) console.warn('LadyGo passenger push token registration failed:', error.message);
-      } catch (error) {
-        console.warn('LadyGo passenger push registration unavailable:', error?.message);
-      }
-    })();
-    return () => { alive = false; };
-  }, [profile?.role, session?.user?.id]);
 
   useEffect(() => { if (session?.user) { loadOrders(); loadDemoOrders(); } }, [session, loadOrders, loadDemoOrders]);
 
@@ -1176,7 +1131,7 @@ export default function LadyGoApp() {
     (async () => {
       const { data } = await supabase.from('driver_profiles').select('display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year,vehicle_photo_url').eq('driver_id', session.user.id).maybeSingle();
       if (!alive) return;
-      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: normalizeRussianPlate(data?.vehicle_plate || ''), vehicle_year: data?.vehicle_year ? String(data.vehicle_year) : '' });
+      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: data?.vehicle_plate || '', vehicle_year: data?.vehicle_year ? String(data.vehicle_year) : '' });
       setVehiclePhotoPath(data?.vehicle_photo_url || '');
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
@@ -1414,7 +1369,7 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
-      setOfferSecondsLeft(30);
+      setOfferSecondsLeft(15);
       Vibration.cancel();
       return;
     }
@@ -1441,7 +1396,7 @@ export default function LadyGoApp() {
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
 
-  // Loop the bundled offer tone continuously while the 30-second offer is active.
+  // Loop the bundled offer tone continuously while the 15-second offer is active.
   // The player is stopped and rewound immediately when the offer ends or is handled.
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
@@ -1700,30 +1655,19 @@ export default function LadyGoApp() {
   useEffect(() => {
     let alive = true;
     const getQuote = async () => {
-      if (!pickup || !destination || !routeInfo || !supabase) {
-        setQuote(null);
-        setQuoteError('');
-        return;
-      }
+      if (!pickup || !destination || !routeInfo || !supabase) { setQuote(null); return; }
       setQuote(null);
-      setQuoteError('');
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', city_id: 'russia_default', tariff_id: tariff, points: [pickup, destination], options: [] }
+          body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
-        if (!data?.price_token) throw new Error(data?.error || 'Сервер не вернул подтверждённую стоимость.');
-        if (alive) setQuote(data);
-      } catch (error) {
-        if (alive) {
-          setQuote(null);
-          setQuoteError(translateError(error));
-        }
-      }
+        if (alive && data?.price_token) setQuote(data); else if (alive) setQuote(null);
+      } catch (_) { if (alive) setQuote(null); }
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, routeInfo, tariff, quoteRetry]);
+  }, [pickup, destination, routeInfo, tariff]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
@@ -1860,20 +1804,11 @@ export default function LadyGoApp() {
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
         <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
-        <TouchableOpacity
-          style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy || (quoteExpanded && !quoteReady && !quoteError)) && st.disabled]}
-          onPress={() => {
-            if (quoteError) { setQuoteRetry(value => value + 1); return; }
-            if (quoteExpanded) createOrder();
-            else setQuoteExpanded(true);
-          }}
-          disabled={!pickup || !destination || !routeInfo || busy || (quoteExpanded && !quoteReady && !quoteError)}
-        >
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteError ? 'Повторить расчёт' : quoteExpanded ? (quoteReady ? 'Заказать поездку' : 'Рассчитываем стоимость…') : 'Рассчитать стоимость'}</Text>}
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
-        {quoteError ? <Text style={{ color: '#A34B32', fontSize: 12, lineHeight: 18, marginTop: 8 }}>{quoteError}</Text> : null}
         {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : quoteError ? '—' : 'Рассчитываем…'}</Text></View>
+          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Предварительная стоимость</Text><Text style={st.priceHint}>Расчёт по длине и времени маршрута</Text></View><Text style={st.priceValue}>{quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
           <Text style={st.sectionTitle}>Способ оплаты</Text>
           <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
           <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
@@ -2276,8 +2211,7 @@ export default function LadyGoApp() {
             <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_color} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_color:v}))} placeholder="Цвет" maxLength={40}/>
             <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_year} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} placeholder="Год выпуска" keyboardType="number-pad" maxLength={4}/>
           </View>
-          <Text style={st.vehicleEditorHint}>Государственный номер</Text>
-          <TextInput style={st.phoneInput} value={vehicleForm.vehicle_plate} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_plate:normalizeRussianPlate(v)}))} placeholder="Например: A123BC12" maxLength={9} autoCapitalize="characters"/>
+          <TextInput style={st.phoneInput} value={vehicleForm.vehicle_plate} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_plate:v.toUpperCase()}))} placeholder="Государственный номер" maxLength={24} autoCapitalize="characters"/>
           <TouchableOpacity style={st.vehicleSaveButton} onPress={saveVehicleProfile} disabled={vehicleSaving || vehicleUploading}>
             {vehicleSaving ? <ActivityIndicator color={P.white}/> : <Text style={st.vehicleSaveText}>Сохранить данные автомобиля</Text>}
           </TouchableOpacity>
@@ -2302,7 +2236,7 @@ export default function LadyGoApp() {
       <Text style={st.formLabel}>Цвет автомобиля</Text>
       <TextInput style={st.authInput} placeholder="Например: белый" placeholderTextColor="#8A8377" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
       <Text style={st.formLabel}>Государственный номер</Text>
-      <TextInput style={st.authInput} placeholder="Например: A123BC12" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:normalizeRussianPlate(v)}))} autoCapitalize="characters" maxLength={9}/>
+      <TextInput style={st.authInput} placeholder="Например: А123ВС 26" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
       <Text style={st.formLabel}>Год выпуска</Text>
       <TextInput style={st.authInput} placeholder="Например: 2020" placeholderTextColor="#8A8377" keyboardType="number-pad" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
       <Text style={st.formLabel}>Водительские документы</Text>

@@ -165,8 +165,8 @@ Deno.serve(async (req: Request) => {
       body: `Подача: ${order.pickup_address || "Адрес не указан"}`,
       sound: "default",
       priority: "high",
-      channelId: "driver-order-offers-v2",
-      ttl: 30,
+      channelId: "driver-orders",
+      ttl: 25,
       data: { orderId: offer.order_id, offerId: offer.id },
     }));
     const delivery = await sendExpoPush(messages);

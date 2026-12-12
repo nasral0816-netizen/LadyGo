@@ -1,4 +1,7 @@
-name: LadyGo EAS APK Build
+name: Android APK Build
+# Build green-design APK with current driver admin controls
+# Successful release/green-design builds are published by the main-branch latest-release workflow.
+# Native map renderer: MapLibre
 
 on:
   workflow_dispatch:
@@ -6,114 +9,151 @@ on:
     branches:
       - main
     paths:
-      - '.github/workflows/android-apk.yml'
+      - '**'
+      - '!README.md'
 
 permissions:
-  contents: read
-
-concurrency:
-  group: ladygo-eas-apk-main
-  cancel-in-progress: false
+  contents: write
 
 jobs:
   build:
-    name: Build and verify signed LadyGo APK
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    name: Build LadyGo APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+      EXPO_PUBLIC_PROTOMAPS_STYLE_URL: ${{ secrets.PROTOMAPS_STYLE_URL }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v5
-        with:
-          ref: main
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
 
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
-      - name: Check required Expo token
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Run LadyGo source smoke tests
+        run: npm run test:smoke
+
+      - name: Render LadyGo launcher and adaptive icons
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Missing EXPO_TOKEN. Add an Expo access token as a GitHub Actions secret; do not paste it into chat."
-            exit 1
-          fi
+          python3 -m pip install --quiet cairosvg pillow
+          python3 - <<'PY'
+          import cairosvg
+          from PIL import Image
+          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='icon.png', output_width=1024, output_height=1024)
+          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='/tmp/ladygo-adaptive.png', output_width=720, output_height=720)
+          foreground = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+          emblem = Image.open('/tmp/ladygo-adaptive.png').convert('RGBA')
+          foreground.alpha_composite(emblem, ((1024-emblem.width)//2, (1024-emblem.height)//2))
+          foreground.save('adaptive-icon.png')
+          print('LadyGo launcher/adaptive icons rendered')
+          PY
 
-      - name: Confirm app version and project
-        id: app
+      - name: Generate Android project
+        run: CI=1 npx expo prebuild --platform android
+
+      - name: Configure reliable Maven Central mirror for every Gradle repository
         run: |
-          node - <<'NODE' >> "$GITHUB_OUTPUT"
-          const app = require('./app.json').expo;
-          if (app.version !== '1.6.7.2' || app.android.versionCode !== 79) {
-            throw new Error(`Unexpected app version: ${app.version} (${app.android.versionCode})`);
-          }
-          console.log('version=' + app.version);
-          console.log('version_code=' + app.android.versionCode);
-          console.log('package=' + app.android.package);
-          NODE
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-      - name: Build with Expo using the saved remote Android keystore
-        id: eas
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          android = Path("android")
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          changed = []
+          for path in android.rglob("*"):
+              if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
+                  continue
+              content = path.read_text()
+              lines = [line for line in content.splitlines() if mirror not in line]
+              content = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
+              content, count = re.subn(
+                  r"(?m)^(\s*)mavenCentral\(\s*\)",
+                  lambda match: match.group(1) + mirror + "\n" + match.group(0),
+                  content,
+              )
+              if count:
+                  path.write_text(content)
+                  changed.append(f"{path} ({count})")
+          if not changed:
+              raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
+          print("Maven Central mirror added to: " + ", ".join(changed))
+          PY
+
+      - name: Read app version
+        id: app_version
+        run: node -e "console.log('version=' + require('./app.json').expo.version)" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
+        shell: bash
         run: |
           set -euo pipefail
-          npx eas-cli@latest build --platform android --profile apk --non-interactive --freeze-credentials --wait --json > eas-build.json
-          BUILD_ID="$(node -e "const x=require('./eas-build.json'); const b=Array.isArray(x)?x[0]:x; if(!b?.id) process.exit(2); console.log(b.id)")"
-          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
-          echo "EAS build completed: $BUILD_ID"
-
-      - name: Download the exact EAS build artifact
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          BUILD_ID: ${{ steps.eas.outputs.build_id }}
-        run: |
-          set -euo pipefail
-          npx eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          APK="$(find . /tmp/runner/eas-cli-nodejs/eas-build-run-cache -type f -name '*.apk' -not -path './node_modules/*' -print -quit 2>/dev/null || true)"
-          test -n "$APK"
-          mkdir -p dist
-          cp "$APK" "dist/LadyGo.${{ steps.app.outputs.version }}.apk"
-          test -s "dist/LadyGo.${{ steps.app.outputs.version }}.apk"
-
-      - name: Verify package, Android 9 minimum, 64-bit ABIs and APK integrity
-        id: verify
-        run: |
-          set -euo pipefail
-          APK="dist/LadyGo.${{ steps.app.outputs.version }}.apk"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee dist/badging.txt
-          grep -q "package: name='com.ladygo.app'" dist/badging.txt
-          grep -q "versionCode='79' versionName='1.6.7.2'" dist/badging.txt
-          MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" dist/badging.txt | head -n 1)"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-badging.txt
+          grep -q "package: name='com.ladygo.app'" /tmp/ladygo-badging.txt
+          grep -q "versionCode='80' versionName='1.6.7.3'" /tmp/ladygo-badging.txt
+          MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\\1/p" /tmp/ladygo-badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -le 28
-          grep -q "native-code:.*arm64-v8a" dist/badging.txt
+          grep -q "native-code:.*arm64-v8a" /tmp/ladygo-badging.txt
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           unzip -t "$APK" >/dev/null
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf '%s\\n' "$VERIFY_OUTPUT"
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           ACTUAL_CERT="$(printf '%s\\n' "$VERIFY_OUTPUT" | grep -Eo 'certificate SHA-256 digest: [0-9a-fA-F:]+' | head -n 1 | awk '{print $NF}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          EXPECTED_CERT="F914CDDC46838E17BABA9E757A846F02F12D8C50C36AAB781AF75E3DE8FAE9C2"
+          EXPECTED_CERT="FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
-            echo "::error::APK signing certificate does not match the confirmed Expo keystore. Refusing publication."
+            echo "::error::APK signing identity differs from the previously working LadyGo APK. Refusing to publish."
             echo "Expected SHA-256: $EXPECTED_CERT"
             echo "Actual SHA-256: ${ACTUAL_CERT:-not found}"
             exit 1
           fi
-          sha256sum "$APK" | tee dist/SHA256SUMS.txt
-          echo "APK verified with the expected Expo signing certificate."
+          sha256sum "$APK"
+          echo "APK matches the previous working signing identity."
+          
+      - name: Rename APK to versioned filename
+        id: apk_file
+        run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          OUTPUT="android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk"
+          test -f "$APK"
+          mv "$APK" "$OUTPUT"
+          echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Upload verified APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LadyGo-1.6.7.2-Android-APK
-          path: |
-            dist/LadyGo.1.6.7.2.apk
-            dist/SHA256SUMS.txt
+          name: LadyGo-${{ steps.app_version.outputs.version }}-Android-APK
+          path: android/app/build/outputs/apk/release/LadyGo.*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish public GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: LadyGo ${{ steps.app_version.outputs.version }}
+          files: android/app/build/outputs/apk/release/LadyGo.*.apk
+          generate_release_notes: true
+          make_latest: true

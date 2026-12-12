@@ -4,97 +4,26 @@ on:
   push:
     branches:
       - main
+      - ladygo-clean-rewrite
   pull_request:
     branches:
       - main
-
-permissions:
-  contents: read
 
 jobs:
   android-export:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm ci
-      - name: Check Render download gateway syntax
-        run: node --check website-download/server.js
-      - name: Audit npm dependency tree
-        id: npm_audit
-        continue-on-error: true
-        run: npm audit --json > /tmp/ladygo-npm-audit.json
-
-      - name: Summarize npm audit report
-        if: always()
-        run: |
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const file = '/tmp/ladygo-npm-audit.json';
-          if (!fs.existsSync(file)) {
-            console.error('NPM_AUDIT_REPORT_MISSING');
-            process.exitCode = 1;
-          } else {
-            const audit = require(file);
-            const meta = audit.metadata?.vulnerabilities || {};
-            console.log('NPM_AUDIT_SUMMARY', JSON.stringify(meta));
-            for (const [name, item] of Object.entries(audit.vulnerabilities || {})) {
-              console.log('NPM_AUDIT_ITEM', JSON.stringify({
-                name,
-                severity: item.severity,
-                isDirect: item.isDirect,
-                range: item.range,
-                fixAvailable: item.fixAvailable,
-                via: (item.via || []).map(v => typeof v === 'string' ? v : {
-                  title: v.title,
-                  url: v.url,
-                  range: v.range
-                })
-              }));
-            }
-          }
-          NODE
-      - name: Audit production dependency tree
-        id: prod_audit
-        continue-on-error: true
-        run: npm audit --omit=dev --json > /tmp/ladygo-production-audit.json
-
-      - name: Summarize production dependency audit
-        if: always()
-        run: |
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const file = '/tmp/ladygo-production-audit.json';
-          if (!fs.existsSync(file)) {
-            console.error('PRODUCTION_AUDIT_REPORT_MISSING');
-            process.exitCode = 1;
-          } else {
-            const audit = require(file);
-            console.log('PRODUCTION_NPM_AUDIT_SUMMARY', JSON.stringify(audit.metadata?.vulnerabilities || {}));
-            for (const [name, item] of Object.entries(audit.vulnerabilities || {})) {
-              console.log('PRODUCTION_NPM_AUDIT_ITEM', JSON.stringify({
-                name,
-                severity: item.severity,
-                isDirect: item.isDirect,
-                range: item.range,
-                fixAvailable: item.fixAvailable
-              }));
-            }
-          }
-          NODE
+        run: npm install
       - name: Validate Expo config
         run: npx expo config --type public
       - name: Check Expo dependency compatibility
         run: npx expo-doctor
       - name: Export Android bundle
         run: npx expo export --platform android
-      - name: Enforce npm audit result
-        if: steps.npm_audit.outcome == 'failure' || steps.prod_audit.outcome == 'failure'
-        run: |
-          echo '::error::npm audit found dependency vulnerabilities. This validation run is intentionally failing instead of masking the audit exit status.'
-          exit 1

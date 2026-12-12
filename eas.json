@@ -1,13 +1,12 @@
 {
   "cli": {
     "version": ">= 15.0.0",
-    "appVersionSource": "local"
+    "appVersionSource": "remote"
   },
   "build": {
     "apk": {
       "distribution": "internal",
       "node": "22.23.3",
-      "credentialsSource": "remote",
       "android": {
         "buildType": "apk"
       }
@@ -15,7 +14,6 @@
     "production": {
       "distribution": "internal",
       "node": "22.23.3",
-      "credentialsSource": "remote",
       "android": {
         "buildType": "apk"
       }

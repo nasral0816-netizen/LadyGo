@@ -2,7 +2,7 @@
   "expo": {
     "name": "LadyGo",
     "slug": "guga",
-    "version": "1.6.7.2",
+    "version": "1.6.7.3",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "ladygo",
@@ -12,7 +12,7 @@
     "icon": "./icon.png",
     "android": {
       "package": "com.ladygo.app",
-      "versionCode": 79,
+      "versionCode": 80,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
         "backgroundColor": "#F6F0E4"
@@ -49,7 +49,7 @@
         "expo-image-picker",
         {
           "photosPermission": "LadyGo использует выбранные фотографии для карточки водителя и автомобиля.",
-          "cameraPermission": "LadyGo использует камеру для фотографий профиля водителя и автомобиля.",
+          "cameraPermission": false,
           "microphonePermission": false
         }
       ],
