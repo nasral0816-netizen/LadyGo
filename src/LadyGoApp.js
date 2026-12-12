@@ -335,6 +335,7 @@ export default function LadyGoApp() {
   const [driverRouteInfo, setDriverRouteInfo] = useState(null);
   const [driverRouteError, setDriverRouteError] = useState('');
   const [driverRouteRefresh, setDriverRouteRefresh] = useState(0);
+  const driverRouteRequestRef = useRef({ key: '', at: 0, latitude: null, longitude: null });
   const [driverVehicle, setDriverVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
@@ -690,6 +691,7 @@ export default function LadyGoApp() {
       setDriverRoute([]);
       setDriverRouteInfo(null);
       setDriverRouteError('');
+      driverRouteRequestRef.current = { key: '', at: 0, latitude: null, longitude: null };
       return;
     }
     const active = driverOrders.find(order => order.driver_id === session?.user?.id && ['accepted','arrived','in_progress'].includes(order.status));
@@ -697,6 +699,7 @@ export default function LadyGoApp() {
       setDriverRoute([]);
       setDriverRouteInfo(null);
       setDriverRouteError('');
+      driverRouteRequestRef.current = { key: '', at: 0, latitude: null, longitude: null };
       return;
     }
     let alive = true;
@@ -713,6 +716,15 @@ export default function LadyGoApp() {
         return;
       }
       setDriverRouteError('');
+      const routeKey = `${active.id}:${active.status}:${target.latitude.toFixed(5)}:${target.longitude.toFixed(5)}`;
+      const previousRequest = driverRouteRequestRef.current;
+      const elapsedMs = Date.now() - previousRequest.at;
+      const movedKm = previousRequest.latitude == null ? Number.POSITIVE_INFINITY
+        : Math.hypot((origin.latitude - previousRequest.latitude) * 111, (origin.longitude - previousRequest.longitude) * 70);
+      const shouldRefreshRoute = previousRequest.key !== routeKey
+        || (toPickup && (elapsedMs >= 5 * 60 * 1000 || movedKm >= 0.5));
+      if (!shouldRefreshRoute) return;
+      driverRouteRequestRef.current = { key: routeKey, at: Date.now(), latitude: origin.latitude, longitude: origin.longitude };
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
           body: { action: 'route', points: [origin, target] }
