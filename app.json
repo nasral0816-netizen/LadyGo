@@ -62,7 +62,6 @@
           "microphonePermission": false
         }
       ],
-      "@maplibre/maplibre-react-native",
       [
         "expo-yandex-mapkit",
         {
