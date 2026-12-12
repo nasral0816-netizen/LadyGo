@@ -1760,13 +1760,22 @@ export default function LadyGoApp() {
     setSuggestions([]); setSearchField(''); setQuery(''); Keyboard.dismiss();
   };
 
-  const chooseSavedPlace = place => chooseSuggestion({
-    id: place.id,
-    latitude: Number(place.latitude),
-    longitude: Number(place.longitude),
-    label: place.address,
-    detail: place.label
-  });
+  const chooseSavedPlace = place => {
+    const latitude = Number(place.latitude);
+    const longitude = Number(place.longitude);
+    if (place.latitude == null || place.longitude == null ||
+        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return Alert.alert('Адрес без координат', 'Открой адрес на карте и сохрани его заново, чтобы использовать в маршруте.');
+    }
+    chooseSuggestion({
+      id: place.id,
+      latitude,
+      longitude,
+      label: place.address,
+      detail: place.label
+    });
+  };
 
   const saveCurrentPlace = async () => {
     const source = pendingSavePlace === 'pickup'
@@ -1774,7 +1783,11 @@ export default function LadyGoApp() {
       : { point: destination, address: destinationText };
     const label = savedPlaceLabel.trim().slice(0, 40);
     if (!session?.user?.id || !supabase) return;
-    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) || !label) {
+    const latitude = Number(source.point?.latitude);
+    const longitude = Number(source.point?.longitude);
+    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) ||
+        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || !label) {
       return Alert.alert('Не удалось сохранить адрес', 'Проверь выбранную точку и название адреса.');
     }
     const existing = savedPlaces.find(place => place.label.trim().toLowerCase() === label.toLowerCase());
@@ -1786,8 +1799,8 @@ export default function LadyGoApp() {
       const payload = {
         label,
         address: source.address.trim(),
-        latitude: Number(source.point.latitude),
-        longitude: Number(source.point.longitude)
+        latitude,
+        longitude
       };
       const result = existing
         ? await supabase.from('saved_places').update(payload)
