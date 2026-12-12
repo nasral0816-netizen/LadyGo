@@ -434,6 +434,7 @@ export default function LadyGoApp() {
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [appSettings, setAppSettings] = useState({ notifications: null, location: null, camera: null });
   const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsRefresh, setSettingsRefresh] = useState(0);
 
   useEffect(() => {
     if (tab !== 'settings') return;
@@ -456,7 +457,7 @@ export default function LadyGoApp() {
       if (alive) setSettingsLoading(false);
     });
     return () => { alive = false; };
-  }, [tab]);
+  }, [tab, settingsRefresh]);
 
   const requestNotificationPermission = async () => {
     try {
@@ -2569,7 +2570,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>К работе допускаются только совершеннолетние кандидаты после проверки документов администратором.</Text>
     </ScrollView>}
     {tab === 'settings' && <ScrollView contentContainerStyle={st.pageContent}>
-      <ScreenHeader eyebrow="Настройки LadyGo" title="Настройки" subtitle="Разрешения и работа приложения на этом устройстве" action={<TouchableOpacity style={st.adminRefresh} onPress={() => setTab('profile')}><Text style={st.adminRefreshText}>‹</Text></TouchableOpacity>}/>
+      <ScreenHeader eyebrow="Настройки LadyGo" title="Настройки" subtitle="Разрешения и работа приложения на этом устройстве" action={<TouchableOpacity style={st.adminRefresh} onPress={() => setSettingsRefresh(value => value + 1)} disabled={settingsLoading}>{settingsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
       {settingsLoading && <ActivityIndicator color={P.green}/>}
       <SurfaceCard style={st.settingsCard}>
         <View style={st.settingsRow}>
