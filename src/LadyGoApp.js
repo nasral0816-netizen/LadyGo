@@ -344,7 +344,7 @@ export default function LadyGoApp() {
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [incomingOffer, setIncomingOffer] = useState(null);
-  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(30);
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
@@ -1369,7 +1369,7 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
-      setOfferSecondsLeft(15);
+      setOfferSecondsLeft(30);
       Vibration.cancel();
       return;
     }
@@ -1659,7 +1659,7 @@ export default function LadyGoApp() {
       setQuote(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', city_id: 'kislovodsk', tariff_id: tariff, points: [pickup, destination], options: [] }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
         if (alive && data?.price_token) setQuote(data); else if (alive) setQuote(null);
@@ -1803,7 +1803,7 @@ export default function LadyGoApp() {
         <View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={st.tariffIcon}><LineIcon name={t.icon} size={27} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteReady ? fmt(quotedFare) : routeInfo ? 'Расчёт…' : 'Выберите маршрут'}</Text> : null}
         </TouchableOpacity>)}</View>
-        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Если карта или другие сервисы не загружаются, проверьте интернет. Если вы находитесь в сети с ограничениями, попробуйте включить VPN.</Text></View>
+        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>LadyGo работает без VPN. Для загрузки карты разрешите доступ к геолокации и проверьте подключение к интернету.</Text></View>
         <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !routeInfo || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !routeInfo || !quoteReady || busy}>
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{!quote?.price_token && routeInfo ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
