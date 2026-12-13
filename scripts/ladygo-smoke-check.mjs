@@ -41,6 +41,7 @@ assert.ok(pricingService.includes('route_provider:"Yandex MapKit"') && pricingSe
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
+assert.ok(supabaseClient.includes('getSupabaseFallbackUrl') && supabaseClient.includes('requestOnce(fallbackUrl)') && supabaseClient.includes('Mutations') && supabaseClient.includes('replay'), 'Supabase reads and password login can fail over between the gateway and direct origin without replaying writes');
 assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase Auth, REST, Storage and Functions use the existing Render gateway');
 assert.ok(workflow.includes('Verify VPN-resilient Supabase gateway before publishing') && workflow.includes('/supabase/auth/v1/settings'), 'APK release is blocked until the live Auth proxy responds successfully');
 assert.ok(supabaseClient.includes('/api/health'), 'Render gateway is warmed up before the first interactive Auth request');
