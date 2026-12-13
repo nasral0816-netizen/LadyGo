@@ -327,21 +327,44 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   const [mapAttempt, setMapAttempt] = useState(0);
 
   useEffect(() => {
-    const target = driverLocation || pickup || destination;
+    let target = driverLocation || pickup || destination;
+    let routeZoom = 16;
+    // When no live vehicle position is available, frame the complete route
+    // instead of centering only on the pickup and hiding the destination.
+    if (!driverLocation && Array.isArray(route) && route.length > 1) {
+      const valid = route.map(point => ({ latitude: Number(point?.latitude), longitude: Number(point?.longitude) }))
+        .filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+          && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180);
+      if (valid.length > 1) {
+        const latitudes = valid.map(point => point.latitude);
+        const longitudes = valid.map(point => point.longitude);
+        const latSpan = Math.max(...latitudes) - Math.min(...latitudes);
+        const lonSpan = Math.max(...longitudes) - Math.min(...longitudes);
+        const span = Math.max(latSpan, lonSpan);
+        target = {
+          latitude: (Math.max(...latitudes) + Math.min(...latitudes)) / 2,
+          longitude: (Math.max(...longitudes) + Math.min(...longitudes)) / 2
+        };
+        routeZoom = span > 1.2 ? 8 : span > 0.6 ? 9 : span > 0.3 ? 10
+          : span > 0.15 ? 11 : span > 0.08 ? 12 : span > 0.04 ? 13
+          : span > 0.02 ? 14 : span > 0.01 ? 15 : 16;
+      }
+    }
     if (target) setCameraPosition(current => {
       const latitude = Number(target.latitude);
       const longitude = Number(target.longitude);
-      // Avoid moving the native map camera for every small GPS heartbeat.
-      // This prevents visible map jitter while the driver marker keeps updating.
-      if (Math.abs(current.latitude - latitude) < 0.0012 &&
-          Math.abs(current.longitude - longitude) < 0.0012 &&
+      // Follow meaningful GPS movement without recentering on every heartbeat.
+      if (Math.abs(current.latitude - latitude) < 0.0005 &&
+          Math.abs(current.longitude - longitude) < 0.0005 &&
+          Math.abs((current.zoom || 16) - routeZoom) < 0.1 &&
           current.tilt === (is3D ? 45 : 0)) return current;
-      return {
-        ...current, latitude, longitude,
-        zoom: Math.max(current.zoom || 0, 16), tilt: is3D ? 45 : 0
-      };
+      setZoom(routeZoom);
+      return { ...current, latitude, longitude, zoom: routeZoom, tilt: is3D ? 45 : 0 };
     });
-  }, [pickup?.latitude, pickup?.longitude, destination?.latitude, destination?.longitude, driverLocation?.latitude, driverLocation?.longitude, is3D]);
+  }, [pickup?.latitude, pickup?.longitude, destination?.latitude, destination?.longitude,
+    driverLocation?.latitude, driverLocation?.longitude, route?.length,
+    route?.[0]?.latitude, route?.[0]?.longitude, route?.[route.length - 1]?.latitude,
+    route?.[route.length - 1]?.longitude, is3D]);
 
   useEffect(() => {
     if (mapLoadState === 'loaded' || mapLoadState === 'failed') return;
@@ -952,13 +975,22 @@ export default function LadyGoApp() {
     const buildDriverRoute = async () => {
       const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
       const destinationPoint = active.destination_lat != null && active.destination_lng != null ? { latitude: Number(active.destination_lat), longitude: Number(active.destination_lng) } : null;
-      const toPickup = active.status === 'accepted' && driverLocation && pickupPoint;
-      const origin = toPickup ? driverLocation : pickupPoint;
+      const toPickup = active.status === 'accepted';
       const target = toPickup ? pickupPoint : destinationPoint;
+      const liveNavigation = active.status === 'accepted' || active.status === 'in_progress';
+      const origin = liveNavigation && driverLocation ? driverLocation : pickupPoint;
       if (!origin || !target || !supabase) {
         setDriverRoute([]);
         setDriverRouteInfo(null);
-        setDriverRouteError('Не удалось определить точки маршрута.');
+        setDriverRouteError(active.status === 'accepted' && !driverLocation
+          ? 'Получаем GPS водителя для построения маршрута…'
+          : 'Не удалось определить точки маршрута.');
+        return;
+      }
+      if (Math.hypot((origin.latitude - target.latitude) * 111, (origin.longitude - target.longitude) * 70) < 0.03) {
+        setDriverRoute([]);
+        setDriverRouteInfo({ km: '0.0', minutes: 0, label: toPickup ? 'Вы у пассажира' : 'Пункт назначения рядом' });
+        setDriverRouteError('');
         return;
       }
       setDriverRouteError('');
@@ -967,8 +999,10 @@ export default function LadyGoApp() {
       const elapsedMs = Date.now() - previousRequest.at;
       const movedKm = previousRequest.latitude == null ? Number.POSITIVE_INFINITY
         : Math.hypot((origin.latitude - previousRequest.latitude) * 111, (origin.longitude - previousRequest.longitude) * 70);
+      // Re-route both legs: to pickup and during the trip to the destination.
+      // Throttle live recalculation to avoid excessive MapKit requests.
       const shouldRefreshRoute = previousRequest.key !== routeKey
-        || (toPickup && (elapsedMs >= 5 * 60 * 1000 || movedKm >= 0.5));
+        || (liveNavigation && elapsedMs >= 30000 && (movedKm >= 0.25 || elapsedMs >= 90000));
       if (!shouldRefreshRoute) return;
       driverRouteRequestRef.current = { key: routeKey, at: Date.now(), latitude: origin.latitude, longitude: origin.longitude };
       try {
