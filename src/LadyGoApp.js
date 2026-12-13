@@ -2419,7 +2419,6 @@ export default function LadyGoApp() {
       {!register && <TouchableOpacity onPress={() => { setAuthMode(mode => mode === 'phone' ? 'email' : 'phone'); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{authMode === 'phone' ? 'Войти по email' : 'Войти по номеру телефона'}</Text></TouchableOpacity>}
       <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
-    <View style={{ marginHorizontal: 20, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F0E1B8' }}><Text style={{ color: '#765A20', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>Если вход или загрузка приложения не работают, проверьте интернет. Если проблема сохраняется, временно включите VPN и повторите попытку.</Text></View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
     </ScrollView>
     </KeyboardAvoidingView>
@@ -2475,7 +2474,6 @@ export default function LadyGoApp() {
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
-    <View style={{ marginHorizontal: 12, marginTop: 7, marginBottom: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F0E1B8' }}><Text style={{ color: '#765A20', fontSize: 11, lineHeight: 16, textAlign: 'center' }}>Проблемы с подключением, картой или обновлением данных? Проверьте интернет. Если не помогло — временно включите VPN и попробуйте снова.</Text></View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
@@ -2764,7 +2762,6 @@ export default function LadyGoApp() {
           </TouchableOpacity>}
         </View>}
         {active[0] && renderTripChat()}
-        {!active[0] && <View style={st.driverMapCard}><MapPanel onMapTouchStart={() => setDriverMapInteracting(true)} onMapTouchEnd={() => setDriverMapInteracting(false)} pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
         <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль" action={<TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>{driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}</TouchableOpacity>}/>
         <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
           <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
@@ -3124,8 +3121,6 @@ const st = StyleSheet.create({
   offerSliderArrow: { color:P.white, fontSize:36, fontWeight:'900', lineHeight:39 },
   offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E1E9E3', backgroundColor:'#FFFFFF', alignItems:'center', justifyContent:'center' },
   offerDeclineText: { color:P.ink, fontSize:13, fontWeight:'900' },
-  driverMapCard: { borderRadius: 23, overflow: 'hidden', borderWidth: 1, borderColor: '#E1EAE4', backgroundColor: P.white, paddingBottom: 11 },
-  driverMapCaption: { color: P.muted, fontSize: 11, lineHeight: 16, paddingHorizontal: 14, paddingTop: 8 },
   driverNavigationCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1EAE4', borderRadius: 23, padding: 17, gap: 13, overflow: 'hidden', shadowColor: '#14251B', shadowOpacity: 0.05, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between', paddingTop: 2 },
   driverEyebrow: { color: P.green, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 5 },
