@@ -19,14 +19,14 @@ const makeFallbackInput = input => {
   const configured = new URL(SUPABASE_URL);
   if (source.origin !== configured.origin) return input;
 
-  const configuredPath = configured.pathname.replace(/\\/+$/, '');
+  const configuredPath = configured.pathname.replace(/\/+$/, '');
   let requestPath = source.pathname;
   if (configuredPath && configuredPath !== '/' && requestPath.startsWith(configuredPath + '/')) {
     requestPath = requestPath.slice(configuredPath.length);
   }
 
   const target = new URL(SUPABASE_FALLBACK_URL);
-  target.pathname = target.pathname.replace(/\\/+$/, '') + requestPath;
+  target.pathname = target.pathname.replace(/\/+$/, '') + requestPath;
   target.search = source.search;
   target.hash = source.hash;
   return typeof input === 'string' ? target.toString() : new Request(target.toString(), input);
@@ -35,7 +35,7 @@ const makeFallbackInput = input => {
 const fetchWithTimeout = async (input, init = {}) => {
   const method = String(init?.method || input?.method || 'GET').toUpperCase();
   const requestUrl = String(input?.url || input || '');
-  const safePasswordLogin = method === 'POST' && /\\/auth\\/v1\\/token\\?grant_type=password(?:&|$)/.test(requestUrl);
+  const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
   // Never replay order creation, payments, profile mutations, or other writes.
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
   const externalSignal = init?.signal || input?.signal;
