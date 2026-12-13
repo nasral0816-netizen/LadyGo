@@ -10,6 +10,7 @@ const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.me
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
+const envFile = readFileSync(new URL('../.env', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
@@ -43,6 +44,7 @@ assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = tru
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 8000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a short primary timeout and bounded safe retry');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS']") && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Supabase retries only safe reads and password login with a bounded policy');
 assert.ok(!supabaseClient.includes('SUPABASE_GATEWAY') && !supabaseClient.includes('ladygo-apk-gateway') && !supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase client has no proxy or alternate network route');
+assert.ok(envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://itlzvcklnxznrtaqjttc.supabase.co') && !envFile.includes('ladygo-apk-gateway'), 'Local environment points directly to the production Supabase project');
 assert.ok(supabaseClient.includes('https://itlzvcklnxznrtaqjttc.supabase.co') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase client uses the official project endpoint directly');
 assert.ok(workflow.includes('Verify direct Supabase API before publishing') && workflow.includes('/auth/v1/settings') && !workflow.includes('ladygo-apk-gateway'), 'APK release checks the direct Supabase Auth endpoint, not a proxy');
 assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://itlzvcklnxznrtaqjttc.supabase.co'), 'APK uses the official direct Supabase project URL');
