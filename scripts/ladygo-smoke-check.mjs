@@ -105,6 +105,8 @@ assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInter
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Gateway requests allow Render cold starts and use bounded timeouts');
+assert.ok(supabaseClient.includes('SUPABASE_DIRECT_URL') && supabaseClient.includes('SUPABASE_GATEWAY_URL') && supabaseClient.includes('makeFallbackInput'), 'Supabase reads and password login can fall back between direct and Render gateway endpoints');
+assert.ok(supabaseClient.includes('Never replay order creation') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin"), 'Network fallback never replays order creation, payments, or other mutations');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
 assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger tariff cards adapt to narrow phone widths');
