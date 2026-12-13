@@ -1,14 +1,18 @@
 // Render deployment mirror of main: LadyGo direct APK gateway.
 const http = require("node:http");
+const https = require("node:https");
 const fs = require("node:fs");
 const path = require("node:path");
-const { pipeline } = require("node:stream");
+const { pipeline, Readable } = require("node:stream");
 
 const PORT = Number(process.env.PORT || 10000);
 const REPO = "nasral0816-netizen/LadyGo";
 const RELEASE_LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
 const SITE_DIR = __dirname;
 const ALLOWED_ORIGIN = "https://ladygo-download.onrender.com";
+const SUPABASE_HOST = "itlzvcklnxznrtaqjttc.supabase.co";
+const SUPABASE_ORIGIN = "https://" + SUPABASE_HOST;
+const SUPABASE_PREFIX = "/supabase";
 const RELEASE_CACHE_MS = 60 * 1000;
 let releaseCache = null;
 let releaseCacheAt = 0;
@@ -34,6 +38,113 @@ function cors(origin) {
     "Vary": "Origin"
   };
 }
+function supabaseCors() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range, x-upsert, if-none-match, if-modified-since, cache-control",
+    "Access-Control-Expose-Headers": "content-range, content-length, content-disposition, etag, location, accept-ranges",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+
+const SUPABASE_ALLOWED_PATH = /^\/(?:auth|rest|storage|functions|realtime)\/v1(?:\/|$)/;
+const SUPABASE_REQUEST_HEADERS = new Set([
+  "accept", "accept-profile", "authorization", "apikey", "cache-control",
+  "content-profile", "content-type", "if-match", "if-modified-since",
+  "if-none-match", "prefer", "range", "x-client-info", "x-supabase-api-version",
+  "x-upsert", "origin", "user-agent"
+]);
+
+function rewriteSupabaseUrl(value) {
+  if (!value) return value;
+  try {
+    const parsed = new URL(value);
+    if (parsed.origin !== SUPABASE_ORIGIN) return value;
+    return "https://ladygo-apk-gateway.onrender.com" + SUPABASE_PREFIX + parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return value;
+  }
+}
+
+async function proxySupabaseHttp(req, res, url) {
+  const corsHeaders = supabaseCors();
+  Object.entries(corsHeaders).forEach(([key, value]) => res.setHeader(key, value));
+  res.setHeader("Cache-Control", "no-store");
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    return res.end();
+  }
+  if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Method not allowed");
+  }
+
+  const upstreamPath = url.pathname.slice(SUPABASE_PREFIX.length) + url.search;
+  const pathOnly = url.pathname.slice(SUPABASE_PREFIX.length);
+  if (!SUPABASE_ALLOWED_PATH.test(pathOnly)) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Supabase endpoint not allowed");
+  }
+
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (SUPABASE_REQUEST_HEADERS.has(name.toLowerCase()) && value != null) {
+      headers.set(name, Array.isArray(value) ? value.join(", ") : String(value));
+    }
+  }
+
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  try {
+    const init = {
+      method: req.method,
+      headers,
+      redirect: "manual",
+      signal: controller.signal
+    };
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      init.body = req;
+      init.duplex = "half";
+    }
+
+    const upstream = await fetch(SUPABASE_ORIGIN + upstreamPath, init);
+    const responseHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
+    for (const name of [
+      "content-type", "content-range", "accept-ranges", "etag", "last-modified",
+      "content-disposition", "retry-after", "x-request-id"
+    ]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders[name] = value;
+    }
+    const location = upstream.headers.get("location");
+    if (location) responseHeaders.location = rewriteSupabaseUrl(location);
+
+    res.writeHead(upstream.status, responseHeaders);
+    if (!upstream.body || req.method === "HEAD") return res.end();
+    pipeline(Readable.fromWeb(upstream.body), res, error => {
+      if (error && !res.destroyed) {
+        console.error("Supabase proxy response stream failed:", error.message);
+        res.destroy(error);
+      }
+    });
+  } catch (error) {
+    if (res.destroyed) return;
+    console.error("Supabase proxy request failed:", error.message);
+    if (!res.headersSent) {
+      res.writeHead(502, { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ message: "LadyGo connection gateway is temporarily unavailable", code: "LADYGO_PROXY_UNAVAILABLE" }));
+    } else {
+      res.destroy(error);
+    }
+  }
+}
+
 
 async function latestApk() {
   if (releaseCache && Date.now() - releaseCacheAt < RELEASE_CACHE_MS) return releaseCache;
@@ -88,6 +199,10 @@ const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, "http://localhost"); }
   catch { res.writeHead(400); return res.end("Bad request"); }
+
+  if (url.pathname === SUPABASE_PREFIX || url.pathname.startsWith(SUPABASE_PREFIX + "/")) {
+    return proxySupabaseHttp(req, res, url);
+  }
 
   const headers = cors(req.headers.origin || "");
   if (url.pathname.startsWith("/api/")) {
@@ -192,6 +307,69 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "HEAD") return res.end();
     pipeline(fs.createReadStream(target), res, error => { if (error && !res.destroyed) res.destroy(error); });
   });
+});
+
+server.on("upgrade", (req, socket, head) => {
+  let url;
+  try { url = new URL(req.url, "http://localhost"); }
+  catch { socket.destroy(); return; }
+
+  if (!url.pathname.startsWith(SUPABASE_PREFIX + "/realtime/v1/websocket")) {
+    socket.destroy();
+    return;
+  }
+
+  const upstreamPath = url.pathname.slice(SUPABASE_PREFIX.length) + url.search;
+  const headers = {
+    host: SUPABASE_HOST,
+    connection: "Upgrade",
+    upgrade: "websocket"
+  };
+  for (const name of [
+    "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol",
+    "sec-websocket-extensions", "authorization", "apikey", "origin", "user-agent"
+  ]) {
+    if (req.headers[name]) headers[name] = req.headers[name];
+  }
+
+  const upstreamRequest = https.request({
+    hostname: SUPABASE_HOST,
+    port: 443,
+    method: "GET",
+    path: upstreamPath,
+    headers
+  });
+
+  upstreamRequest.setTimeout(30000, () => {
+    upstreamRequest.destroy(new Error("Supabase Realtime handshake timed out"));
+  });
+  upstreamRequest.on("upgrade", (upstreamResponse, upstreamSocket, upstreamHead) => {
+    const raw = upstreamResponse.rawHeaders || [];
+    const lines = [];
+    for (let i = 0; i < raw.length; i += 2) lines.push(raw[i] + ": " + raw[i + 1]);
+    socket.write("HTTP/1.1 101 Switching Protocols\r\n" + lines.join("\r\n") + "\r\n\r\n");
+    if (upstreamHead?.length) socket.write(upstreamHead);
+    if (head?.length) upstreamSocket.write(head);
+    socket.setNoDelay(true);
+    upstreamSocket.setNoDelay(true);
+    socket.on("error", () => upstreamSocket.destroy());
+    upstreamSocket.on("error", () => socket.destroy());
+    socket.on("close", () => upstreamSocket.destroy());
+    upstreamSocket.on("close", () => socket.destroy());
+    socket.pipe(upstreamSocket);
+    upstreamSocket.pipe(socket);
+  });
+  upstreamRequest.on("response", upstreamResponse => {
+    const raw = upstreamResponse.rawHeaders || [];
+    const lines = [];
+    for (let i = 0; i < raw.length; i += 2) lines.push(raw[i] + ": " + raw[i + 1]);
+    socket.end("HTTP/1.1 " + upstreamResponse.statusCode + " " + (upstreamResponse.statusMessage || "Error") + "\r\n" + lines.join("\r\n") + "\r\n\r\n");
+  });
+  upstreamRequest.on("error", error => {
+    console.error("Supabase Realtime proxy failed:", error.message);
+    socket.destroy();
+  });
+  upstreamRequest.end();
 });
 
 server.listen(PORT, "0.0.0.0", () => console.log("LadyGo gateway listening on " + PORT));
