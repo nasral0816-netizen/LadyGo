@@ -22,8 +22,10 @@ const fetchWithTimeout = async (input, init = {}) => {
   const requestUrl = String(input?.url || input || '');
   // Password-token exchange is safe to retry once after a transport failure;
   // signup, uploads, orders and every other mutation are never replayed.
+  const isAuthRequest = /\/auth\/v1\//.test(requestUrl);
   const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
+  const requestTimeoutMs = isAuthRequest ? 60000 : SUPABASE_REQUEST_TIMEOUT_MS;
   const externalSignal = init?.signal || input?.signal;
   const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 1;
 
@@ -32,7 +34,7 @@ const fetchWithTimeout = async (input, init = {}) => {
     const abortFromCaller = () => controller.abort();
     if (externalSignal?.aborted) controller.abort();
     else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
-    const timeoutId = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
       return await fetch(input, { ...init, signal: controller.signal });
     } catch (error) {

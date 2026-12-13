@@ -94,6 +94,7 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order fallback polling is reduced to 12 seconds');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
+assert.ok(supabaseClient.includes('requestTimeoutMs = isAuthRequest ? 60000'), 'Auth requests tolerate the existing free gateway cold-start window');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
 assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger tariff cards adapt to narrow phone widths');
