@@ -66,6 +66,8 @@ assert.ok(!app.includes('@maplibre/maplibre-react-native') && !app.includes('Map
 assert.ok(app.includes("onMapReady={() => setMapLoadState('ready')}") && app.includes("onMapLoaded={() => setMapLoadState('loaded')}"), 'Map remains in loading state until Yandex confirms visible tiles have loaded');
 assert.ok(app.includes('Avoid moving the native map camera for every small GPS heartbeat'), 'Map camera updates are throttled to avoid GPS jitter');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
+assert.match(app, /function decodeBase64Image\\(value\\)/, 'Camera base64 payload decoder is defined in the production app');
+assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') && app.includes("alphabet.indexOf(normalized[i])"), 'Camera photo upload converts base64 into raw bytes without Node Buffer or browser atob');
 assert.ok(app.includes('onMapTouchStart={() => setDriverMapInteracting(true)}') && app.includes('scrollEnabled={!driverMapInteracting}'), 'Driver map gestures do not get intercepted by the parent scroll view');
 assert.ok(app.includes("['orders','clock','Статус'") && !app.includes("['driver','car','Водитель',() => { setTab('driver')"), 'Driver keeps the Status tab and switches work mode using the dedicated top switch');
 assert.ok(app.includes("setPickupText(resolvedAddress || 'Адрес не найден — уточните точку на карте')") && !app.includes('coordinateFallback'), 'Pickup never displays raw coordinates when reverse geocoding fails');
