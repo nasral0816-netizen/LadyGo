@@ -90,6 +90,18 @@ const TRIP_PROGRESS = [
 ];
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 
+// Older app builds stored a few driver photos as full Storage URLs instead of
+// object paths. createSignedUrl accepts only the object path within the bucket.
+const driverMediaObjectPath = value => {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const match = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/ladygo-driver-media\/([^?#]+)/i);
+  if (match) {
+    try { return decodeURIComponent(match[1]); } catch (_) { return match[1]; }
+  }
+  return raw.replace(/^\/+/, '').replace(/^ladygo-driver-media\//i, '');
+};
+
 const translateError = error => {
   const raw = String(error?.message || error || '').trim();
   const message = raw.toLowerCase();
@@ -99,7 +111,7 @@ const translateError = error => {
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
-  if (/пользователь с таким email ещё не зарегистрирован/.test(message)) return 'Аккаунт с таким email не найден. Попроси пользователя сначала зарегистрироваться и войти в LadyGo, затем повтори назначение прав.';
+  if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
   if (/driver_profiles_vehicle_year_check|driver_applications_vehicle_year_check|vehicle_year_check/.test(message)) return 'В анкете указан неверный год выпуска автомобиля. Укажи год от 1950 до текущего года или следующего года и отправь заявку повторно.';
   if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
   if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
@@ -621,8 +633,8 @@ export default function LadyGoApp() {
       ]);
       const vehicle = vehicleResult.data;
       const [vehicleSigned, driverSigned] = await Promise.all([
-        vehicle?.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(vehicle.vehicle_photo_url, 3600) : Promise.resolve({ data: null }),
-        vehicle?.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(vehicle.avatar_url, 3600) : Promise.resolve({ data: null })
+        vehicle?.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.vehicle_photo_url), 3600) : Promise.resolve({ data: null }),
+        vehicle?.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.avatar_url), 3600) : Promise.resolve({ data: null })
       ]);
       setDriverVehicle(vehicle ? {
         ...vehicle,
@@ -1145,8 +1157,8 @@ export default function LadyGoApp() {
       if (error) throw error;
       const withSignedPhotos = await Promise.all((data || []).map(async item => {
         const [avatarResult, vehicleResult] = await Promise.all([
-          item.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(item.avatar_url, 3600) : Promise.resolve({ data: null }),
-          item.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(item.vehicle_photo_url, 3600) : Promise.resolve({ data: null })
+          item.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(item.avatar_url), 3600) : Promise.resolve({ data: null }),
+          item.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(item.vehicle_photo_url), 3600) : Promise.resolve({ data: null })
         ]);
         return {
           ...item,
@@ -1377,6 +1389,11 @@ export default function LadyGoApp() {
       Alert.alert('Проверь год выпуска', `Укажи корректный год выпуска автомобиля — от 1950 до ${maxVehicleYear}.`);
       return;
     }
+    const applicationYear = application.vehicle_year.trim() ? Number(application.vehicle_year) : null;
+    if (applicationYear !== null && (!Number.isInteger(applicationYear) || applicationYear < 1950 || applicationYear > new Date().getFullYear() + 1)) {
+      Alert.alert('Проверь год выпуска', 'Укажи корректный год автомобиля: от 1950 до следующего года.');
+      return;
+    }
     setApplicationSaving(true);
     try {
       const { data: pendingApplication, error: pendingError } = await supabase.from('driver_applications')
@@ -1416,11 +1433,11 @@ export default function LadyGoApp() {
       setVehiclePhotoPath(data?.vehicle_photo_url || '');
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
-        const { data: signedAvatar } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.avatar_url, 3600);
+        const { data: signedAvatar } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(data.avatar_url), 3600);
         if (alive) setDriverPhotoPreview(signedAvatar?.signedUrl || '');
       } else if (alive) setDriverPhotoPreview('');
       if (data?.vehicle_photo_url) {
-        const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.vehicle_photo_url, 3600);
+        const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(data.vehicle_photo_url), 3600);
         if (alive) setVehiclePhotoPreview(signed?.signedUrl || '');
       } else if (alive) setVehiclePhotoPreview('');
     })().catch(() => {});
@@ -2501,7 +2518,7 @@ export default function LadyGoApp() {
       {adminSection==='admins' && profile?.is_super_admin && <>
         <View style={st.rowBetween}><Text style={st.heading}>Управление администраторами</Text>{adminAccountsLoading&&<ActivityIndicator color={P.green}/>}</View>
         <Text style={st.muted}>Главный администратор назначает и снимает права. Максимум — 15 обычных администраторов. Пользователь должен сначала зарегистрироваться в LadyGo.</Text>
-        <TextInput style={st.phoneInput} value={adminEmailDraft} onChangeText={setAdminEmailDraft} placeholder="Email зарегистрированного пользователя" autoCapitalize="none" keyboardType="email-address" maxLength={254}/>
+        <TextInput style={st.phoneInput} value={adminEmailDraft} onChangeText={setAdminEmailDraft} placeholder="Email или телефон зарегистрированного пользователя" autoCapitalize="none" keyboardType="email-address" maxLength={254}/>
         <TouchableOpacity style={st.adminApprove} onPress={()=>changeAdminAccess(adminEmailDraft.trim(),true)}><Text style={st.adminActionText}>Назначить администратором</Text></TouchableOpacity>
         {adminAccounts.map(item=><View key={item.user_id} style={st.adminApplicationCard}>
           <View style={st.rowBetween}><Text style={st.adminApplicantName}>{item.email || 'Аккаунт без email'}</Text><Text style={st.adminStatus}>{item.is_super_admin?'Главный':'Обычный'}</Text></View>
