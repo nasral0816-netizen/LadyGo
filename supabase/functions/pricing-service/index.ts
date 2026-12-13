@@ -187,7 +187,8 @@ Deno.serve(async req=>{
   const outside=routeKm>35;
   const perKm=outside?n(t.out_per_km_rub):n(t.city_per_km_rub),perMin=outside?n(t.out_per_min_rub):n(t.city_per_min_rub);
   const billableKm=Math.max(0,routeKm-n(t.included_km)),billableMin=Math.max(0,routeMin-n(t.included_min));
-  let routeCost=n(t.min_price_rub)+billableKm*perKm+billableMin*perMin;
+  // min_price_rub is a minimum fare floor, not an extra charge stacked on top of the base fare.
+  let routeCost=billableKm*perKm+billableMin*perMin;
   const baseFareRub=60;
   let fixedRoutePrice:number|null = null;
   if (originCityId && destinationCityId && originCityId!==destinationCityId && routeKm>35) {
@@ -257,7 +258,7 @@ Deno.serve(async req=>{
   const waitCost=Math.max(0,waitMinutes-n(t.free_wait_min))*n(t.wait_per_min_rub);
   const tolls=0,discount=0;
   const subtotal=baseFareRub+routeCost+optionsCost+tariffSurcharge+tolls+waitCost-discount;
-  const total=Math.round(Math.max(n(t.min_price_rub)*0.7,subtotal*timeMultiplier*demandMultiplier));
+  const total=Math.round(Math.max(n(t.min_price_rub),subtotal*timeMultiplier*demandMultiplier));
   const rawRoutePoints=Array.isArray(route.coordinates)?route.coordinates:[];
   const routeStride=Math.max(1,Math.ceil(rawRoutePoints.length/250));
   const routePoints=rawRoutePoints
