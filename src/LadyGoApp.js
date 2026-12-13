@@ -1389,11 +1389,6 @@ export default function LadyGoApp() {
       Alert.alert('Проверь год выпуска', `Укажи корректный год выпуска автомобиля — от 1950 до ${maxVehicleYear}.`);
       return;
     }
-    const applicationYear = application.vehicle_year.trim() ? Number(application.vehicle_year) : null;
-    if (applicationYear !== null && (!Number.isInteger(applicationYear) || applicationYear < 1950 || applicationYear > new Date().getFullYear() + 1)) {
-      Alert.alert('Проверь год выпуска', 'Укажи корректный год автомобиля: от 1950 до следующего года.');
-      return;
-    }
     setApplicationSaving(true);
     try {
       const { data: pendingApplication, error: pendingError } = await supabase.from('driver_applications')
@@ -2518,7 +2513,7 @@ export default function LadyGoApp() {
       {adminSection==='admins' && profile?.is_super_admin && <>
         <View style={st.rowBetween}><Text style={st.heading}>Управление администраторами</Text>{adminAccountsLoading&&<ActivityIndicator color={P.green}/>}</View>
         <Text style={st.muted}>Главный администратор назначает и снимает права. Максимум — 15 обычных администраторов. Пользователь должен сначала зарегистрироваться в LadyGo.</Text>
-        <TextInput style={st.phoneInput} value={adminEmailDraft} onChangeText={setAdminEmailDraft} placeholder="Email или телефон зарегистрированного пользователя" autoCapitalize="none" keyboardType="email-address" maxLength={254}/>
+        <TextInput style={st.phoneInput} value={adminEmailDraft} onChangeText={setAdminEmailDraft} placeholder="Email или телефон зарегистрированного пользователя" autoCapitalize="none" keyboardType="default" maxLength={254}/>
         <TouchableOpacity style={st.adminApprove} onPress={()=>changeAdminAccess(adminEmailDraft.trim(),true)}><Text style={st.adminActionText}>Назначить администратором</Text></TouchableOpacity>
         {adminAccounts.map(item=><View key={item.user_id} style={st.adminApplicationCard}>
           <View style={st.rowBetween}><Text style={st.adminApplicantName}>{item.email || 'Аккаунт без email'}</Text><Text style={st.adminStatus}>{item.is_super_admin?'Главный':'Обычный'}</Text></View>
