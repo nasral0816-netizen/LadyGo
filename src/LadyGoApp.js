@@ -2071,7 +2071,7 @@ export default function LadyGoApp() {
       }
     }
     pushTokenRef.current = null;
-    await supabase.auth.signOut();
+    if (supabase) await supabase.auth.signOut();
     setTab('ride');
     setAuthMode('phone');
     setPhoneDigitsInput('');
