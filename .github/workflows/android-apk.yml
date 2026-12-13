@@ -120,7 +120,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
         shell: bash
