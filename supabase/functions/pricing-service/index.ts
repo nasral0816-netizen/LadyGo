@@ -8,6 +8,7 @@ const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
 // The native Yandex MapKit full SDK calculates road routes on-device.
 // The authenticated Edge Function validates route geometry and metrics before pricing.
+// Long intercity routes (up to 10,000 km / 7 days) are valid; the previous 1,000 km / 24 h cap rejected Kislovodsk–Moscow.
 function getValidatedYandexRoute(points:any[], body:any) {
   const validPoint=(point:any)=>point && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude))
     && Math.abs(Number(point.latitude))<=90 && Math.abs(Number(point.longitude))<=180;
@@ -17,7 +18,7 @@ function getValidatedYandexRoute(points:any[], body:any) {
   const coordinates=raw.map((point:any)=>[Number(point.longitude),Number(point.latitude)]);
   if(!coordinates.every((point:number[])=>Number.isFinite(point[0])&&Number.isFinite(point[1])&&Math.abs(point[0])<=180&&Math.abs(point[1])<=90)) throw new Error("Геометрия маршрута Яндекс Карт содержит некорректные координаты.");
   const distance=Number(body.route_distance_m),duration=Number(body.route_duration_s);
-  if(!Number.isFinite(distance)||distance<30||distance>1000000||!Number.isFinite(duration)||duration<20||duration>86400) throw new Error("Яндекс Карты не вернули корректные расстояние и время автомобильного маршрута.");
+  if(!Number.isFinite(distance)||distance<30||distance>10000000||!Number.isFinite(duration)||duration<20||duration>604800) throw new Error("Яндекс Карты не вернули корректные расстояние и время автомобильного маршрута.");
   const toRad=(value:number)=>value*Math.PI/180;
   const haversine=(a:any,b:any)=>{const dLat=toRad(Number(b.latitude)-Number(a.latitude)),dLon=toRad(Number(b.longitude)-Number(a.longitude));const h=Math.sin(dLat/2)**2+Math.cos(toRad(Number(a.latitude)))*Math.cos(toRad(Number(b.latitude)))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));};
   const first={latitude:coordinates[0][1],longitude:coordinates[0][0]},last={latitude:coordinates[coordinates.length-1][1],longitude:coordinates[coordinates.length-1][0]};
