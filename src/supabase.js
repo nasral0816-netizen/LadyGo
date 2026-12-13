@@ -1,59 +1,63 @@
-
 import 'react-native-url-polyfill/auto';
 
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SUPABASE_GATEWAY_URL = 'https://ladygo-apk-gateway.onrender.com/supabase';
+const SUPABASE_GATEWAY_ORIGIN = 'https://ladygo-apk-gateway.onrender.com';
 const DIRECT_SUPABASE_ORIGIN = 'https://itlzvcklnxznrtaqjttc.supabase.co';
-export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_GATEWAY_URL;
 
-// Read-only requests can switch between the Render gateway and Supabase directly.
-// This handles networks that can reach one route but block the other. Mutations
-// are deliberately excluded because replaying an order/payment write is unsafe.
+// Prefer the direct Supabase connection when it is reachable (fast path with VPN).
+// Networks that block Supabase automatically fall back to the Render gateway.
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || DIRECT_SUPABASE_ORIGIN;
+let preferredSupabaseOrigin = new URL(SUPABASE_URL).origin;
+
 const getSupabaseFallbackUrl = requestUrl => {
   try {
     const request = new URL(requestUrl);
     const configured = new URL(SUPABASE_URL);
-    if (request.origin === configured.origin && request.pathname.startsWith('/supabase/')) {
-      return DIRECT_SUPABASE_ORIGIN + request.pathname.slice('/supabase'.length) + request.search + request.hash;
+    if (request.origin === configured.origin && request.origin === DIRECT_SUPABASE_ORIGIN) {
+      return SUPABASE_GATEWAY_URL + '/supabase' + request.pathname + request.search + request.hash;
     }
-    if (request.origin === DIRECT_SUPABASE_ORIGIN) {
-      return SUPABASE_GATEWAY_URL + request.pathname + request.search + request.hash;
+    if (request.origin === SUPABASE_GATEWAY_ORIGIN && request.pathname.startsWith('/supabase/')) {
+      return DIRECT_SUPABASE_ORIGIN + request.pathname.slice('/supabase'.length) + request.search + request.hash;
     }
   } catch (_) {}
   return null;
 };
-export const toSupabaseProxyUrl = value => String(value || '').replace(DIRECT_SUPABASE_ORIGIN, SUPABASE_URL);
 
-// Warm the existing free gateway before the first interactive Auth request.
-void fetch('https://ladygo-apk-gateway.onrender.com/api/health').catch(() => {});
+export const toSupabaseProxyUrl = value => {
+  const url = String(value || '');
+  if (preferredSupabaseOrigin === SUPABASE_GATEWAY_ORIGIN) {
+    return url.replace(DIRECT_SUPABASE_ORIGIN, SUPABASE_GATEWAY_URL);
+  }
+  return url;
+};
+
+// Wake the gateway in the background so the no-VPN fallback is ready if needed.
+void fetch(SUPABASE_GATEWAY_ORIGIN + '/api/health').catch(() => {});
+
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
-
-const SUPABASE_REQUEST_TIMEOUT_MS = 18000;
+const SUPABASE_REQUEST_TIMEOUT_MS = 8000;
+const SUPABASE_GATEWAY_TIMEOUT_MS = 20000;
 const SUPABASE_READ_RETRIES = 1;
 
-// Bound REST/Auth/Storage/Edge Function requests. Retry only safe read methods;
-// mutation POSTs are never replayed, avoiding duplicate orders or uploads.
 const fetchWithTimeout = async (input, init = {}) => {
   const method = String(init?.method || input?.method || 'GET').toUpperCase();
   const requestUrl = String(input?.url || input || '');
-  // Password-token exchange is safe to retry once after a transport failure;
-  // signup, uploads, orders and every other mutation are never replayed.
   const isAuthRequest = /\/auth\/v1\//.test(requestUrl);
   const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
-  const requestTimeoutMs = isAuthRequest ? 60000 : SUPABASE_REQUEST_TIMEOUT_MS;
   const externalSignal = init?.signal || input?.signal;
   const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 1;
-
   const fallbackUrl = retryable ? getSupabaseFallbackUrl(requestUrl) : null;
-  const requestOnce = async target => {
+
+  const requestOnce = async (target, timeoutMs) => {
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort();
     if (externalSignal?.aborted) controller.abort();
     else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
-    const timeoutId = setTimeout(() => controller.abort(), requestTimeoutMs);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await fetch(target, { ...init, signal: controller.signal });
     } finally {
@@ -62,15 +66,33 @@ const fetchWithTimeout = async (input, init = {}) => {
     }
   };
 
+  const primaryUrl = fallbackUrl && preferredSupabaseOrigin === SUPABASE_GATEWAY_ORIGIN
+    ? fallbackUrl
+    : input;
+  const alternateUrl = primaryUrl === input ? fallbackUrl : input;
+  const isGatewayTarget = target => String(target?.url || target || '').startsWith(SUPABASE_GATEWAY_URL);
+  const timeoutFor = target => isAuthRequest && isGatewayTarget(target)
+    ? SUPABASE_GATEWAY_TIMEOUT_MS
+    : SUPABASE_REQUEST_TIMEOUT_MS;
+
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
-      return await requestOnce(input);
+      const response = await requestOnce(primaryUrl, timeoutFor(primaryUrl));
+      if (retryable && alternateUrl && (response.status === 408 || response.status >= 500)) {
+        const fallbackResponse = await requestOnce(alternateUrl, timeoutFor(alternateUrl));
+        preferredSupabaseOrigin = isGatewayTarget(alternateUrl) ? SUPABASE_GATEWAY_ORIGIN : DIRECT_SUPABASE_ORIGIN;
+        console.warn('LadyGo Supabase request switched to its alternate network route.');
+        return fallbackResponse;
+      }
+      preferredSupabaseOrigin = isGatewayTarget(primaryUrl) ? SUPABASE_GATEWAY_ORIGIN : DIRECT_SUPABASE_ORIGIN;
+      return response;
     } catch (primaryError) {
       if (externalSignal?.aborted) throw primaryError;
-      if (fallbackUrl && fallbackUrl !== requestUrl) {
+      if (alternateUrl && alternateUrl !== primaryUrl) {
         try {
-          const fallbackResponse = await requestOnce(fallbackUrl);
-          console.warn('LadyGo Supabase request used its network fallback route.');
+          const fallbackResponse = await requestOnce(alternateUrl, timeoutFor(alternateUrl));
+          preferredSupabaseOrigin = isGatewayTarget(alternateUrl) ? SUPABASE_GATEWAY_ORIGIN : DIRECT_SUPABASE_ORIGIN;
+          console.warn('LadyGo Supabase request used its alternate network route.');
           return fallbackResponse;
         } catch (fallbackError) {
           if (attempt + 1 >= maxAttempts) throw fallbackError;
@@ -78,7 +100,7 @@ const fetchWithTimeout = async (input, init = {}) => {
       } else if (attempt + 1 >= maxAttempts) {
         throw primaryError;
       }
-      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+      await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
     }
   }
   throw new Error('Supabase request failed after bounded retries');
