@@ -1,38 +1,44 @@
-# LadyGo map architecture (2.0.2)
+# LadyGo map and network architecture (2.0.7)
 
-## Native map renderer and geocoding
-- Production map renderer: Yandex MapKit Mobile SDK through `expo-yandex-mapkit`.
-- MapLibre Native and OpenFreeMap have been removed from the production dependency graph and native map screen.
+## Map renderer and address search
+- Production Android map renderer: official Yandex MapKit Mobile SDK through `expo-yandex-mapkit`.
+- Production map renderer does not use MapLibre, OpenStreetMap, Google Maps, Photon, Android Geocoder or any alternate map provider.
 - Forward address lookup uses Yandex MapKit `geocodeAddress`; reverse lookup uses Yandex MapKit `searchPoint`.
 - Address lookup is biased to the KMV bounding box unless the user explicitly names another city.
-- If Yandex MapKit fails to load, the app shows a retry state and keeps manual address entry available. It does not silently switch to another provider.
+- If Yandex geocoding is unavailable, the app returns an empty search result or asks the user to refine the point. It does not silently switch providers.
+- If Yandex MapKit fails to load, the app shows a retry state and keeps manual address entry available.
 
-## Server routing
-- The pricing-service source now uses only the official Yandex Router API endpoint `https://api.routing.yandex.net/v2/route` for server-authoritative route distance, duration and geometry.
-- The service reads the secret `YANDEX_ROUTER_API_KEY`; it does not fall back to OSRM, OpenStreetMap or straight-line estimates. If the key is absent or the service is unavailable, quote calculation returns a clear service error instead of fabricating a route.
-- The deployed Supabase Edge Function must be redeployed after `YANDEX_ROUTER_API_KEY` is added to Supabase Edge Function Secrets. Add the same key to GitHub Actions Secrets and set `SUPABASE_YANDEX_ROUTER_READY=true` only after the Edge Function has been redeployed and verified; the release gate requires both confirmations.
-- Yandex Router API key setup and request format: https://yandex.ru/maps-api/docs/router-api/quickstart.html and https://yandex.ru/maps-api/docs/router-api/request.html. The route details product has its own tariff: https://yandex.ru/maps-api/products/router-api.
-- The Android release workflow deliberately withholds public release publication until the Router API key and Yandex-only server route implementation are both present.
-- The client cannot be the authority for fare calculation: price quotes continue to be calculated by the server, with existing quote ownership, expiry, route matching and atomic order creation preserved.
+## Road routes and fare authority — audit finding
+- The passenger and driver clients currently obtain road routes using the native Yandex MapKit `findRoutes` API.
+- The deployed `pricing-service` calculates the fare on the server, validates submitted route points, distance, duration and endpoint proximity, and binds the quote to the passenger, tariff, route coordinates and expiry.
+- **Important limitation:** the current Edge Function does not independently request the route from the official Yandex Router API. Distance, duration and route geometry originate on the client and are checked for plausibility by the server. Fare arithmetic is server-side, but route metrics are not yet independently server-authoritative.
+- Do not use OSRM, OpenStreetMap, Geoapify, straight-line estimates or another route provider. Full independent server-side route verification requires a valid Yandex Router API credential configured as an Edge Function secret and a tested official Router API integration. Do not claim this is complete until deployed and verified.
 
-## Camera permissions
-- Camera permission is requested only inside the user-triggered `uploadApplicationPhoto` action after the user presses the photo button.
-- Android CAMERA permission is declared; Expo ImagePicker config supplies the localized permission explanation.
-- If Android has permanently denied camera access, the app offers a direct action to open system app settings.
+## Supabase network transport
+- The mobile client connects directly to the configured Supabase project URL over HTTPS for Auth, REST, Storage, Edge Functions and Realtime.
+- The mobile client does not use the Render APK gateway as a Supabase proxy or network fallback.
+- The Render service may remain the APK download host; it is not part of the app's Supabase request path.
+- Bounded request timeouts and a single retry are used only for safe reads and password-token requests. Signup and other mutations are not automatically replayed.
+- A successful CI request proves only that Supabase is reachable from the GitHub runner. It does not prove availability on Russian Wi-Fi or mobile carriers.
 
-## Build and verification
-- `YANDEX_MAPKIT_API_KEY` is injected at build time through `app.config.js`; it is not committed to the repository.
+## Authentication — audit finding
+- The current app implements password authentication using a phone-derived technical email alias for most phone accounts, with compatibility handling for legacy accounts.
+- A production SMS OTP flow is not implemented in the current client. Enabling it requires a configured and tested Supabase Auth SMS provider and a migration plan that preserves existing Auth user IDs and passwords. Do not replace the current sign-in flow until that provider is configured and end-to-end tested.
+
+## Pricing configuration verified in production
+- Kislovodsk `economy` («Женский») tariff is active with a 150 ₽ minimum fare.
+- Kislovodsk ↔ Pyatigorsk `economy` fixed-route fare is active at 1,300 ₽ in both directions.
+- Active city tariff configurations and service-city centres are present for Kislovodsk, Pyatigorsk, Essentuki, Mineralnye Vody and Stavropol; Zheleznovodsk is present in service-city detection.
+- Do not change production prices without a separate approved tariff decision and scenario tests.
+
+## Supabase security audit
+- RLS is enabled on the inspected production public tables.
+- The Supabase linter reports 21 `SECURITY DEFINER` functions executable by `authenticated`. A read-only audit found no `anon` EXECUTE grants on the inspected functions; functions with user-facing grants must continue to enforce ownership or admin authorization internally. Do not revoke them in bulk.
+- Supabase Auth leaked-password protection is currently disabled; enabling it requires a deliberate review of its effect on existing password flows.
+- Production Vault currently contains the push webhook secret only. Do not expose or print secret values.
+
+## Build and verification limits
+- `YANDEX_MAPKIT_API_KEY` is injected at build time through the GitHub Actions secret and is not committed to the repository.
 - The MapKit Full flavor is enabled for Yandex geocoding/search.
-- A successful build and non-empty API key do not prove reachability from Russian carrier networks. VPN-free operation still requires physical-device checks on Russian mobile data and home Wi-Fi, including DNS, TLS, IPv4/IPv6, Supabase Auth/Realtime/Edge Functions and Yandex tile loading.
-
-## Address and performance safeguards (2.0.2)
-- Reverse geocoding tries Yandex MapKit first, then Android's native geocoder. If neither returns a usable address, the UI asks the passenger to refine the point instead of displaying raw coordinates as an address.
-- Forward address search uses the Yandex geocoder first and the device geocoder as a fallback, while retaining the KMV geographic bounds unless another city is explicitly requested.
-- The map becomes interactive on the native SDK ready callback; camera movement ignores small GPS heartbeats to reduce jitter.
-- Passenger order polling is a 12-second fallback behind Realtime, not a 2-second continuous refresh.
-
-## VPN-resilient Supabase transport (2.0.2)
-- The mobile client uses the existing LadyGo Render gateway at `https://ladygo-apk-gateway.onrender.com/supabase` for Supabase Auth, PostgREST, Storage and Edge Functions.
-- The gateway forwards only the project's public API prefixes to the fixed Supabase origin; it does not accept arbitrary upstream hosts or expose a service-role key.
-- Supabase Realtime WebSocket upgrades are tunneled through the same gateway. Signed driver media URLs are rewritten to the gateway host.
-- The client sends a non-blocking health request on startup to wake the existing free gateway before login; cold starts can still add latency after idle periods.
+- A successful build, a non-empty key, and CI reachability do not prove tile loading, route quality, SMS delivery, push delivery or VPN-free operation in Russia.
+- VPN-free production verification still requires physical-device checks on Russian mobile data and home Wi-Fi, including DNS, IPv4/IPv6, TLS, Supabase Auth/Realtime/Edge Functions, Yandex map tiles, address search and a complete passenger/driver order cycle.
