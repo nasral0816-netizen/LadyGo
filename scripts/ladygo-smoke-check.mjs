@@ -97,6 +97,7 @@ assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded
 assert.ok(!app.includes("supabase.rpc('ladygo_dispatch_next_driver'"), 'Passenger clients do not call the service-role-only dispatch RPC; database triggers own dispatch');
 assert.ok(app.includes('only verified drivers can change availability') && app.includes('Профиль водителя ещё не подтверждён'), 'Unapproved driver availability is explained clearly to the driver');
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
+assert.ok(app.includes("supabase.rpc('ladygo_register_push_token'") && app.includes("supabase.rpc('ladygo_unregister_push_token'") && app.includes('Notifications.addNotificationReceivedListener') && !app.includes("from('driver_push_tokens').upsert"), 'Passenger and driver push tokens register through the owner-checked RPC, refresh inboxes, and unregister on logout');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
 assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order fallback polling is reduced to 12 seconds');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
