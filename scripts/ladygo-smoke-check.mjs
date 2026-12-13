@@ -37,6 +37,8 @@ assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phon
 assert.ok(app.includes('findRoutes') && app.includes('buildYandexDrivingRoute'), 'Passenger and driver road routes use the native Yandex MapKit full SDK');
 assert.ok(app.includes('routeZoom = span > 1.2') && app.includes('route?.[route.length - 1]?.longitude'), 'Map viewport frames the full route when live vehicle following is unavailable');
 assert.ok(app.includes('function buildYandexNavigatorUrl(order, currentLocation)') && app.includes('yandexnavi://build_route_on_map?') && app.includes('Открыть в Яндекс Навигаторе'), 'Driver can launch a destination route in Yandex Navigator');
+assert.ok(!/VPN/i.test(app), 'No VPN advice or dependency is shown in app UI');
+assert.ok(!app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Inactive driver dashboard does not render a useless map panel');
 assert.ok(app.includes('https://yandex.ru/maps/?rtext=') && app.includes('await Linking.openURL(urls.webUrl)'), 'Navigator falls back to Yandex Maps when the Navigator app is unavailable');
 assert.ok(app.includes('active.status === \'accepted\' || active.status === \'in_progress\'') && app.includes('elapsedMs >= 30000 && (movedKm >= 0.25 || elapsedMs >= 90000)'), 'Driver navigation reroutes from live GPS to pickup and destination with bounded refresh');
 assert.ok(app.includes('withYandexReadRetry(() => findRoutes') && app.includes("match[2].replace(/\\.$/, '')"), 'Yandex routing has a bounded timeout/retry and correctly parses second/minute abbreviations');
