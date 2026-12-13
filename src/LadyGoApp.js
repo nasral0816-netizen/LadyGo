@@ -1493,12 +1493,12 @@ export default function LadyGoApp() {
     try {
       const [presenceResult, offersResult, mineResult, freezeResult] = await Promise.all([
         supabase.from('driver_presence').select('is_online,updated_at').eq('driver_id', session.user.id).maybeSingle(),
-        supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('order_offers').select('id,order_id,expires_at')
           .eq('driver_id', session.user.id).eq('status', 'pending')
           .gt('expires_at', new Date().toISOString()).order('offered_at', { ascending: false }),
         supabase.from('orders').select('*').eq('driver_id', session.user.id)
-          .order('created_at', { ascending: false }).limit(50)
+          .order('created_at', { ascending: false }).limit(50),
+        supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
       ]);
       if (presenceResult.error && presenceResult.error.code !== 'PGRST116') throw presenceResult.error;
       if (offersResult.error) throw offersResult.error;
