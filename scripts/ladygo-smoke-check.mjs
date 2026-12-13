@@ -40,9 +40,9 @@ assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') &&
 assert.ok(pricingService.includes('route_provider:"Yandex MapKit"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the Yandex route provider and persists validated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
-assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
-assert.ok(supabaseClient.includes('getSupabaseFallbackUrl') && supabaseClient.includes('requestOnce(fallbackUrl)') && supabaseClient.includes('Mutations') && supabaseClient.includes('replay'), 'Supabase reads and password login can fail over between the gateway and direct origin without replaying writes');
-assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase Auth, REST, Storage and Functions use the existing Render gateway');
+assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 8000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a short primary timeout and bounded safe retry');
+assert.ok(supabaseClient.includes('getSupabaseFallbackUrl') && supabaseClient.includes('requestOnce(alternateUrl') && supabaseClient.includes('Mutations') && supabaseClient.includes('replay') && supabaseClient.includes('preferredSupabaseOrigin'), 'Supabase reads and password login use the fastest reachable route without replaying writes');
+assert.ok(supabaseClient.includes('https://itlzvcklnxznrtaqjttc.supabase.co') && supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase uses direct access first and retains the Render gateway as automatic fallback');
 assert.ok(workflow.includes('Verify VPN-resilient Supabase gateway before publishing') && workflow.includes('/supabase/auth/v1/settings'), 'APK release is blocked until the live Auth proxy responds successfully');
 assert.ok(supabaseClient.includes('/api/health'), 'Render gateway is warmed up before the first interactive Auth request');
 assert.ok(app.includes('toSupabaseProxyUrl(vehicleSigned.data?.signedUrl)') && app.includes('toSupabaseProxyUrl(signed?.signedUrl)'), 'Signed driver media URLs are routed through the Render gateway');
@@ -67,9 +67,9 @@ assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
-assert.equal(config.expo.version, '2.0.4', 'Target version is LadyGo 2.0.4');
+assert.equal(config.expo.version, '2.0.5', 'Target version is LadyGo 2.0.5');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
-assert.equal(config.expo.android.versionCode, 94, 'Android versionCode increases for LadyGo 2.0.4');
+assert.equal(config.expo.android.versionCode, 95, 'Android versionCode increases for LadyGo 2.0.5');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
@@ -97,7 +97,7 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order fallback polling is reduced to 12 seconds');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
-assert.ok(supabaseClient.includes('requestTimeoutMs = isAuthRequest ? 60000'), 'Auth requests tolerate the existing free gateway cold-start window');
+assert.ok(supabaseClient.includes('SUPABASE_GATEWAY_TIMEOUT_MS = 20000') && supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 8000'), 'Auth and data requests fail over quickly instead of waiting a full minute on an unreachable route');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
 assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger tariff cards adapt to narrow phone widths');
