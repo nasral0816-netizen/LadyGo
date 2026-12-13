@@ -96,15 +96,12 @@ jobs:
               if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
                   continue
               content = path.read_text()
-              content, count = re.subn(
-                  r"mavenCentral\\s*\\(\\s*\\)",
-                  mirror,
-                  content,
-              )
-              content, url_count = re.subn(
-                  r"https?://repo\\.maven\\.apache\\.org/maven2/?",
+              count = content.count("mavenCentral()")
+              content = content.replace("mavenCentral()", mirror)
+              url_count = content.count("https://repo.maven.apache.org/maven2/")
+              content = content.replace(
+                  "https://repo.maven.apache.org/maven2/",
                   "https://maven-central.storage-download.googleapis.com/maven2/",
-                  content,
               )
               if count or url_count:
                   path.write_text(content)
@@ -112,6 +109,7 @@ jobs:
           if not changed:
               raise SystemExit("No Maven Central repositories found in generated Android Gradle files")
           print("Maven Central repositories redirected to Google mirror: " + ", ".join(changed))
+          PY
       - name: Read app version
         id: app_version
         run: node -e "console.log('version=' + require('./app.json').expo.version)" >> "$GITHUB_OUTPUT"
