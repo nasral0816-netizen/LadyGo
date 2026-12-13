@@ -405,7 +405,7 @@ function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCap
     </View>
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={st.fieldLabel}>{label}</Text>
-      <Text numberOfLines={1} ellipsizeMode="tail" style={[st.fieldInput, !value && st.fieldPlaceholder]}>{value || placeholder}</Text>
+      <Text numberOfLines={2} ellipsizeMode="tail" style={[st.fieldInput, !value && st.fieldPlaceholder]}>{value || placeholder}</Text>
     </View>
     <Text style={st.fieldChevron}>›</Text>
   </View>;
