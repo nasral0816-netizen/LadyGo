@@ -99,6 +99,8 @@ const translateError = error => {
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
+  if (/пользователь с таким email ещё не зарегистрирован/.test(message)) return 'Аккаунт с таким email не найден. Попроси пользователя сначала зарегистрироваться и войти в LadyGo, затем повтори назначение прав.';
+  if (/driver_profiles_vehicle_year_check|driver_applications_vehicle_year_check|vehicle_year_check/.test(message)) return 'В анкете указан неверный год выпуска автомобиля. Укажи год от 1950 до текущего года или следующего года и отправь заявку повторно.';
   if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
   if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
   if (/duplicate key|unique constraint|orders_one_active_per_passenger_idx/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
@@ -1368,6 +1370,13 @@ export default function LadyGoApp() {
     if (!application.full_name.trim() || !application.phone.trim() || !application.vehicle_make.trim() || !application.vehicle_model.trim()) {
       Alert.alert('Заполни обязательные поля', 'Нужны ФИО, телефон, марка и модель автомобиля.'); return;
     }
+    const vehicleYearText = application.vehicle_year.trim();
+    const vehicleYear = vehicleYearText ? Number(vehicleYearText) : null;
+    const maxVehicleYear = new Date().getFullYear() + 1;
+    if (vehicleYearText && (!Number.isInteger(vehicleYear) || vehicleYear < 1950 || vehicleYear > maxVehicleYear)) {
+      Alert.alert('Проверь год выпуска', `Укажи корректный год выпуска автомобиля — от 1950 до ${maxVehicleYear}.`);
+      return;
+    }
     setApplicationSaving(true);
     try {
       const { data: pendingApplication, error: pendingError } = await supabase.from('driver_applications')
@@ -1384,7 +1393,7 @@ export default function LadyGoApp() {
         experience: application.experience.trim() || null, license_info: application.license_info.trim() || 'Документы будут проверены администратором лично.',
         vehicle_make: application.vehicle_make.trim(), vehicle_model: application.vehicle_model.trim(),
         vehicle_color: application.vehicle_color.trim() || null, vehicle_plate: application.vehicle_plate.trim() || null,
-        vehicle_year: application.vehicle_year.trim() ? Number(application.vehicle_year) : null,
+        vehicle_year: vehicleYear,
         avatar_url: applicationAvatar || null, vehicle_photo_url: applicationVehiclePhoto || null,
         vehicle_class: 'economy', status: 'pending'
       });
