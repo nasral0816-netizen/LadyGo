@@ -308,7 +308,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
       mapType="map"
       cameraPosition={cameraPosition}
       showUserPosition={false}
-      onMapReady={() => setMapLoadState('loaded')}
+      onMapReady={() => setMapLoadState('ready')}
       onMapLoaded={() => setMapLoadState('loaded')}
       onMapPress={({ nativeEvent }) => {
         if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
