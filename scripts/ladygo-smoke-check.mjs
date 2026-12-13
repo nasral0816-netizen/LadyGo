@@ -66,7 +66,7 @@ assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('searchPo
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
 assert.ok(!app.includes('@maplibre/maplibre-react-native') && !app.includes('MapLibreMap'), 'Production map renderer is Yandex-only');
 assert.ok(app.includes("onMapReady={() => setMapLoadState('ready')}") && app.includes("onMapLoaded={() => setMapLoadState('loaded')}"), 'Map remains in loading state until Yandex confirms visible tiles have loaded');
-assert.ok(app.includes('Avoid moving the native map camera for every small GPS heartbeat'), 'Map camera updates are throttled to avoid GPS jitter');
+assert.ok(app.includes('Follow meaningful GPS movement without recentering on every heartbeat'), 'Map camera updates are throttled to avoid GPS jitter');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload decoder is defined in the production app');
 assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') && app.includes("alphabet.indexOf(normalized[i])"), 'Camera photo upload converts base64 into raw bytes without Node Buffer or browser atob');
