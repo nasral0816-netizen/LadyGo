@@ -99,6 +99,7 @@ const translateError = error => {
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
+  if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
   if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
   if (/duplicate key|unique constraint|orders_one_active_per_passenger_idx/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
   if (/only verified drivers can change availability/.test(message)) return 'Профиль водителя ещё не подтверждён администратором. После одобрения можно будет выйти на линию.';
@@ -476,6 +477,7 @@ export default function LadyGoApp() {
   const [driverSection, setDriverSection] = useState('overview');
   const [driverLoading, setDriverLoading] = useState(false);
   const [driverOnline, setDriverOnline] = useState(false);
+  const [driverFreeze, setDriverFreeze] = useState(null);
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
   const [driverRoute, setDriverRoute] = useState([]);
@@ -1489,8 +1491,9 @@ export default function LadyGoApp() {
     if (!session?.user?.id || profile?.role !== 'driver' || !supabase) return;
     setDriverLoading(true);
     try {
-      const [presenceResult, offersResult, mineResult] = await Promise.all([
+      const [presenceResult, offersResult, mineResult, freezeResult] = await Promise.all([
         supabase.from('driver_presence').select('is_online,updated_at').eq('driver_id', session.user.id).maybeSingle(),
+        supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('order_offers').select('id,order_id,expires_at')
           .eq('driver_id', session.user.id).eq('status', 'pending')
           .gt('expires_at', new Date().toISOString()).order('offered_at', { ascending: false }),
@@ -1500,6 +1503,8 @@ export default function LadyGoApp() {
       if (presenceResult.error && presenceResult.error.code !== 'PGRST116') throw presenceResult.error;
       if (offersResult.error) throw offersResult.error;
       if (mineResult.error) throw mineResult.error;
+      if (freezeResult.error) throw freezeResult.error;
+      setDriverFreeze(freezeResult.data || null);
       const offers = offersResult.data || [];
       const ids = offers.map(o => o.order_id);
       let offered = [];
@@ -2630,12 +2635,17 @@ export default function LadyGoApp() {
             <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
             <Text style={st.driverModeSub}>{driverOnline ? 'Получаем предложения ближайших поездок' : 'Включите режим, чтобы получать заказы'}</Text>
           </View>
-          <TouchableOpacity onPress={toggleDriverShift} disabled={driverPresenceLoading}
-            style={{backgroundColor:driverOnline?'#FFFFFF':P.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
+          <TouchableOpacity onPress={toggleDriverShift} disabled={driverPresenceLoading || Boolean(driverFreeze && !driverOnline)}
+            style={{backgroundColor:driverOnline?'#FFFFFF':driverFreeze?'#E7ECE9':P.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11}}>
             {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.green:P.white}/> :
-              <Text style={{color:driverOnline?P.green:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':'Выйти на линию'}</Text>}
+              <Text style={{color:driverOnline?P.green:driverFreeze?P.muted:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':driverFreeze?'Заблокировано':'Выйти на линию'}</Text>}
           </TouchableOpacity>
         </View>
+        {driverFreeze && <View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F0D8A8'}}>
+          <Text style={{color:'#805A16',fontWeight:'900',fontSize:14}}>Выход на линию временно ограничен</Text>
+          <Text style={{color:'#805A16',fontSize:12,marginTop:5}}>Причина: {driverFreeze.reason || 'Ограничение администратора'}</Text>
+          <Text style={{color:'#805A16',fontSize:12,marginTop:3}}>До: {new Date(driverFreeze.expires_at).toLocaleString('ru-RU')}</Text>
+        </View>}
         <View style={st.adminStats}>
           <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon={<LineIcon name="navigation" size={16}/>}/>
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
