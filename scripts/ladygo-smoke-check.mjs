@@ -38,6 +38,7 @@ assert.ok(app.includes('findRoutes') && app.includes('buildYandexDrivingRoute'),
 assert.ok(app.includes('withYandexReadRetry(() => findRoutes') && app.includes("match[2].replace(/\\.$/, '')"), 'Yandex routing has a bounded timeout/retry and correctly parses second/minute abbreviations');
 assert.ok(app.includes('route_distance_m') && app.includes('route_duration_s') && app.includes('route_points'), 'Passenger quote sends the native Yandex route summary to the authenticated pricing service');
 assert.ok(pricingService.includes('getValidatedYandexRoute') && pricingService.includes('if(action==="route")'), 'Pricing service validates native Yandex route geometry and metrics');
+assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
 assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
 assert.ok(pricingService.includes('route_provider:"Yandex MapKit"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the Yandex route provider and persists validated route geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
@@ -75,7 +76,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.android.versionCode, 101, 'Android versionCode is 101 for LadyGo 2.0.11');
+assert.equal(config.expo.android.versionCode, 102, 'Android versionCode is 102 for LadyGo 2.0.12');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
