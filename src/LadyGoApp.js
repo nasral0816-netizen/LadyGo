@@ -2492,7 +2492,7 @@ export default function LadyGoApp() {
         : driverSection === 'history' ? history
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
-      return <ScrollView contentContainerStyle={st.pageContent}>
+      return <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
         {active[0] && <View style={st.driverNavigationCard}>
           <View style={st.rowBetween}>
             <View style={{ flex: 1 }}>
