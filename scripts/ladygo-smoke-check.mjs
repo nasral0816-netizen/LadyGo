@@ -10,6 +10,7 @@ const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.me
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 const previousMapKey = process.env.YANDEX_MAPKIT_API_KEY;
 process.env.YANDEX_MAPKIT_API_KEY = 'ladygo-smoke-test-key';
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
@@ -41,6 +42,7 @@ assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
 assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase Auth, REST, Storage and Functions use the existing Render gateway');
+assert.ok(workflow.includes('Verify VPN-resilient Supabase gateway before publishing') && workflow.includes('/supabase/auth/v1/settings'), 'APK release is blocked until the live Auth proxy responds successfully');
 assert.ok(supabaseClient.includes('/api/health'), 'Render gateway is warmed up before the first interactive Auth request');
 assert.ok(app.includes('toSupabaseProxyUrl(vehicleSigned.data?.signedUrl)') && app.includes('toSupabaseProxyUrl(signed?.signedUrl)'), 'Signed driver media URLs are routed through the Render gateway');
 assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && !pricingService.includes('GEOAPIFY_API_KEY') && !pricingService.includes('api.geoapify.com/v1/routing'), 'No external route-provider API key or endpoint is required');
