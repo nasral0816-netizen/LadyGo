@@ -78,7 +78,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.android.versionCode, 103, 'Android versionCode is 103 for LadyGo 2.0.13');
+assert.equal(config.expo.android.versionCode, 104, 'Android versionCode is 104 for LadyGo 2.0.14');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
@@ -97,7 +97,7 @@ const imagePickerPlugin = config.expo.plugins.find(plugin => Array.isArray(plugi
 assert.ok(imagePickerPlugin?.[1]?.cameraPermission?.includes('меняете фото профиля водителя'), 'Camera permission prompt explains profile-photo use');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes('ImagePicker.launchCameraAsync('), 'Camera access is requested from the take-photo action');
 assert.ok(app.includes('Linking.openSettings()'), 'Permanently denied camera permission offers a direct Settings action');
-assert.ok(app.includes('Доступность карты зависит от сети.'), 'Passenger UI explains map connectivity accurately');
+assert.ok(!app.includes('Доступность карты зависит от сети.') && !app.includes('networkHintText'), 'Passenger UI does not show the removed map connectivity notice');
 assert.ok(app.includes('handledOfferId'), 'Duplicate incoming offers are guarded');
 assert.ok(!app.includes("supabase.rpc('ladygo_dispatch_next_driver'"), 'Passenger clients do not call the service-role-only dispatch RPC; database triggers own dispatch');
 assert.ok(app.includes('only verified drivers can change availability') && app.includes('Профиль водителя ещё не подтверждён'), 'Unapproved driver availability is explained clearly to the driver');
