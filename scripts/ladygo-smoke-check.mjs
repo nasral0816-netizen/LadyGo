@@ -64,9 +64,9 @@ assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
-assert.equal(config.expo.version, '2.0.2', 'Target version is LadyGo 2.0.2');
+assert.equal(config.expo.version, '2.0.3', 'Target version is LadyGo 2.0.3');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
-assert.equal(config.expo.android.versionCode, 92, 'Android versionCode increases for LadyGo 2.0.2');
+assert.equal(config.expo.android.versionCode, 93, 'Android versionCode increases for LadyGo 2.0.3');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
