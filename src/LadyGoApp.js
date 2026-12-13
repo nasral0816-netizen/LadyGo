@@ -350,17 +350,19 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
           : span > 0.02 ? 14 : span > 0.01 ? 15 : 16;
       }
     }
-    if (target) setCameraPosition(current => {
-      const latitude = Number(target.latitude);
-      const longitude = Number(target.longitude);
-      // Follow meaningful GPS movement without recentering on every heartbeat.
-      if (Math.abs(current.latitude - latitude) < 0.0005 &&
-          Math.abs(current.longitude - longitude) < 0.0005 &&
-          Math.abs((current.zoom || 16) - routeZoom) < 0.1 &&
-          current.tilt === (is3D ? 45 : 0)) return current;
+    if (target) {
       setZoom(routeZoom);
-      return { ...current, latitude, longitude, zoom: routeZoom, tilt: is3D ? 45 : 0 };
-    });
+      setCameraPosition(current => {
+        const latitude = Number(target.latitude);
+        const longitude = Number(target.longitude);
+        // Follow meaningful GPS movement without recentering on every heartbeat.
+        if (Math.abs(current.latitude - latitude) < 0.0005 &&
+            Math.abs(current.longitude - longitude) < 0.0005 &&
+            Math.abs((current.zoom || 16) - routeZoom) < 0.1 &&
+            current.tilt === (is3D ? 45 : 0)) return current;
+        return { ...current, latitude, longitude, zoom: routeZoom, tilt: is3D ? 45 : 0 };
+      });
+    }
   }, [pickup?.latitude, pickup?.longitude, destination?.latitude, destination?.longitude,
     driverLocation?.latitude, driverLocation?.longitude, route?.length,
     route?.[0]?.latitude, route?.[0]?.longitude, route?.[route.length - 1]?.latitude,
