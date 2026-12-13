@@ -2267,7 +2267,7 @@ export default function LadyGoApp() {
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={st.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-    <View style={st.authLogo}><Image source={require('../icon.png')} style={st.authBrandMark} resizeMode="contain"/><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · КМВ</Text></View></View>
+    <View style={st.authLogo}><Image source={require('../icon.png')} style={st.authBrandMark} resizeMode="contain"/><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · Кавказ</Text></View></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
@@ -2292,6 +2292,7 @@ export default function LadyGoApp() {
       {!register && <TouchableOpacity onPress={() => { setAuthMode(mode => mode === 'phone' ? 'email' : 'phone'); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{authMode === 'phone' ? 'Войти по email' : 'Войти по номеру телефона'}</Text></TouchableOpacity>}
       <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
+    <View style={{ marginHorizontal: 20, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F0E1B8' }}><Text style={{ color: '#765A20', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>Если вход или загрузка приложения не работают, проверьте интернет. Если проблема сохраняется, временно включите VPN и повторите попытку.</Text></View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
     </ScrollView>
     </KeyboardAvoidingView>
@@ -2347,10 +2348,11 @@ export default function LadyGoApp() {
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
+    <View style={{ marginHorizontal: 12, marginTop: 7, marginBottom: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F0E1B8' }}><Text style={{ color: '#765A20', fontSize: 11, lineHeight: 16, textAlign: 'center' }}>Проблемы с подключением, картой или обновлением данных? Проверьте интернет. Если не помогло — временно включите VPN и попробуйте снова.</Text></View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
-        <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>КМВ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
+        <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>Кавказ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
@@ -2790,7 +2792,7 @@ export default function LadyGoApp() {
         <Text style={st.settingsTitle}>Сведения о приложении</Text>
         <View style={st.rowBetween}><Text style={st.settingsDescription}>Версия</Text><Text style={st.settingsValue}>{Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text></View>
         <View style={st.rowBetween}><Text style={st.settingsDescription}>Картографический сервис</Text><Text style={st.settingsValue}>Яндекс Карты</Text></View>
-        <View style={st.rowBetween}><Text style={st.settingsDescription}>Регион сервиса</Text><Text style={st.settingsValue}>КМВ</Text></View>
+        <View style={st.rowBetween}><Text style={st.settingsDescription}>Регион сервиса</Text><Text style={st.settingsValue}>Кавказ</Text></View>
         <TouchableOpacity style={st.settingsAction} onPress={() => Linking.openSettings()}><Text style={st.settingsActionText}>Открыть системные настройки LadyGo</Text></TouchableOpacity>
       </SurfaceCard>
     </ScrollView>}
