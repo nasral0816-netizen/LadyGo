@@ -44,7 +44,7 @@ assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests allow Render cold starts and use bounded safe retry');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS']") && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Supabase retries only safe reads and password login with a bounded policy');
-assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && !supabaseClient.includes('itlzvcklnxznrtaqjttc.supabase.co'), 'Supabase client routes all API traffic through the Render gateway');
+assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('https://itlzvcklnxznrtaqjttc.supabase.co') && supabaseClient.includes('SUPABASE_FALLBACK_URL'), 'Supabase client supports both the Render gateway and direct project endpoint');
 assert.ok(envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo-apk-gateway.onrender.com/supabase'), 'Local environment uses the Render Supabase gateway');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase gateway requests allow Render cold starts and bounded safe retries');
 assert.ok(workflow.includes('Verify Render Supabase gateway before publishing') && workflow.includes('/supabase/auth/v1/settings') && workflow.includes('/api/health'), 'APK release warms and verifies the Render gateway and its Supabase upstream');
@@ -75,7 +75,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.android.versionCode, 99, 'Android versionCode is 99 for LadyGo 2.0.9');
+assert.equal(config.expo.android.versionCode, 101, 'Android versionCode is 101 for LadyGo 2.0.11');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
@@ -113,7 +113,7 @@ assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger 
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
-assert.ok(app.includes('boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds'), 'Default address search, including named KMV cities, is biased to the KMV region');
+assert.ok(app.includes('boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds'), 'Default address search remains geographically biased while explicit outside-region queries are allowed');
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('searchPoint(coordinates, { zoom: 17 })') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex only');
 assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('geocodeAddress(clean, {'), 'Forward address search uses Yandex only and returns an empty result on failure');
 assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
