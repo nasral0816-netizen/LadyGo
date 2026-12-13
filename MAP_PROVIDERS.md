@@ -1,4 +1,4 @@
-# LadyGo map architecture (1.6.8)
+# LadyGo map architecture (2.0.2)
 
 ## Native map renderer and geocoding
 - Production map renderer: Yandex MapKit Mobile SDK through `expo-yandex-mapkit`.
@@ -24,3 +24,9 @@
 - `YANDEX_MAPKIT_API_KEY` is injected at build time through `app.config.js`; it is not committed to the repository.
 - The MapKit Full flavor is enabled for Yandex geocoding/search.
 - A successful build and non-empty API key do not prove reachability from Russian carrier networks. VPN-free operation still requires physical-device checks on Russian mobile data and home Wi-Fi, including DNS, TLS, IPv4/IPv6, Supabase Auth/Realtime/Edge Functions and Yandex tile loading.
+
+## Address and performance safeguards (2.0.2)
+- Reverse geocoding tries Yandex MapKit first, then Android's native geocoder. If neither returns a usable address, the UI asks the passenger to refine the point instead of displaying raw coordinates as an address.
+- Forward address search uses the Yandex geocoder first and the device geocoder as a fallback, while retaining the KMV geographic bounds unless another city is explicitly requested.
+- The map becomes interactive on the native SDK ready callback; camera movement ignores small GPS heartbeats to reduce jitter.
+- Passenger order polling is a 12-second fallback behind Realtime, not a 2-second continuous refresh.

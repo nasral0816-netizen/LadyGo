@@ -48,9 +48,11 @@ assert.ok(app.includes('Сервис расчёта стоимости врем�
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
-assert.ok(app.includes('reverseGeocodeYandex(point)'), 'Pickup GPS coordinates are reverse-geocoded through Yandex MapKit');
+assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('Location.reverseGeocodeAsync(coordinates)'), 'GPS reverse geocoding falls back to the Android native geocoder');
+assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
 assert.ok(!app.includes('@maplibre/maplibre-react-native') && !app.includes('MapLibreMap'), 'Production map renderer is Yandex-only');
-assert.ok(app.includes("onMapLoaded={() => setMapLoadState('loaded')}"), 'Yandex MapKit load completion controls map readiness');
+assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Map becomes usable as soon as the native SDK reports readiness');
+assert.ok(app.includes('Avoid moving the native map camera for every small GPS heartbeat'), 'Map camera updates are throttled to avoid GPS jitter');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.ok(app.includes('onMapTouchStart={() => setDriverMapInteracting(true)}') && app.includes('scrollEnabled={!driverMapInteracting}'), 'Driver map gestures do not get intercepted by the parent scroll view');
 assert.ok(app.includes("['orders','clock','Статус'") && !app.includes("['driver','car','Водитель',() => { setTab('driver')"), 'Driver keeps the Status tab and switches work mode using the dedicated top switch');
@@ -59,9 +61,9 @@ assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
-assert.equal(config.expo.version, '2.0.1', 'Target version is LadyGo 2.0.1');
+assert.equal(config.expo.version, '2.0.2', 'Target version is LadyGo 2.0.2');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
-assert.equal(config.expo.android.versionCode, 91, 'Android versionCode increases for LadyGo 2.0.1');
+assert.equal(config.expo.android.versionCode, 92, 'Android versionCode increases for LadyGo 2.0.2');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && app.includes('driverMapCard'), 'Passenger saved-place shortcuts and driver map dashboard are present');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
@@ -77,7 +79,7 @@ assert.ok(!packageJson.dependencies['@maplibre/maplibre-react-native'], 'MapLibr
 assert.ok(!packageJson.dependencies['react-native-maps'], 'Unused alternate native map package is removed');
 assert.ok(config.expo.android.permissions.includes('CAMERA'), 'Android CAMERA permission is declared');
 const imagePickerPlugin = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-image-picker');
-assert.ok(imagePickerPlugin?.[1]?.cameraPermission?.includes('только когда вы нажимаете'), 'Camera permission prompt explains on-demand access');
+assert.ok(imagePickerPlugin?.[1]?.cameraPermission?.includes('меняете фото профиля водителя'), 'Camera permission prompt explains profile-photo use');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes('ImagePicker.launchCameraAsync('), 'Camera access is requested from the take-photo action');
 assert.ok(app.includes('Linking.openSettings()'), 'Permanently denied camera permission offers a direct Settings action');
 assert.ok(app.includes('Доступность карты зависит от сети.'), 'Passenger UI explains map connectivity accurately');
@@ -86,6 +88,9 @@ assert.ok(!app.includes("supabase.rpc('ladygo_dispatch_next_driver'"), 'Passenge
 assert.ok(app.includes('only verified drivers can change availability') && app.includes('Профиль водителя ещё не подтверждён'), 'Unapproved driver availability is explained clearly to the driver');
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
+assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order fallback polling is reduced to 12 seconds');
+assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
+assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
