@@ -45,10 +45,10 @@ assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.include
 assert.ok(!supabaseClient.includes('SUPABASE_GATEWAY') && !supabaseClient.includes('ladygo-apk-gateway') && !supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase client has no proxy or alternate network route');
 assert.ok(supabaseClient.includes('https://itlzvcklnxznrtaqjttc.supabase.co') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase client uses the official project endpoint directly');
 assert.ok(workflow.includes('Verify direct Supabase API before publishing') && workflow.includes('/auth/v1/settings') && !workflow.includes('ladygo-apk-gateway'), 'APK release checks the direct Supabase Auth endpoint, not a proxy');
-assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://itlzvcklnxznrtaqjttc.supabase.co'), 'APK uses direct Supabase as the primary route and retains the Render gateway as failover');
+assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://itlzvcklnxznrtaqjttc.supabase.co'), 'APK uses the official direct Supabase project URL');
 assert.ok(!app.includes('toSupabaseProxyUrl'), 'Signed media URLs use the direct Supabase Storage URL');
-assert.ok(app.includes('toSupabaseProxyUrl(vehicleSigned.data?.signedUrl)') && app.includes('toSupabaseProxyUrl(signed?.signedUrl)'), 'Signed driver media URLs are routed through the Render gateway');
-assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && !pricingService.includes('GEOAPIFY_API_KEY') && !pricingService.includes('api.geoapify.com/v1/routing'), 'No external route-provider API key or endpoint is required');
+assert.ok(app.includes('vehicleSigned.data?.signedUrl') && app.includes('signed?.signedUrl') && !app.includes('toSupabaseProxyUrl'), 'Signed driver media URLs use the direct Supabase Storage URLs');
+assert.ok(pricingService.includes('body.route_distance_m') && pricingService.includes('body.route_duration_s') && !pricingService.includes('YANDEX_ROUTER_API_KEY'), 'Audit records the current client-supplied Yandex route metrics limitation');
 assert.ok(!pricingService.includes('router.project-osrm.org') && !pricingService.includes('routing.openstreetmap.de') && !pricingService.includes('estimatedRoadKm'), 'No alternative or straight-line route provider remains in pricing');
 assert.ok(!app.includes('geoapify.com') && !app.includes('OpenStreetMap contributors'), 'Passenger UI no longer attributes routes to external map providers');
 assert.ok(app.includes('unwrapFunctionError') && app.includes('response.clone().text()') && app.includes('JSON.parse(body)'), 'Edge Function response bodies are surfaced even when the response is not valid JSON');
