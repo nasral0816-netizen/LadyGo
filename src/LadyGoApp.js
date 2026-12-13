@@ -393,6 +393,7 @@ function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCap
 }
 
 export default function LadyGoApp() {
+  const pushTokenRef = useRef(null);
   const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -930,24 +931,32 @@ export default function LadyGoApp() {
   }, [profile?.role, session?.user?.id, driverOrders, driverLocation?.latitude, driverLocation?.longitude, driverRouteRefresh]);
 
   useEffect(() => {
-    if (profile?.role !== 'driver' || !session?.user?.id || !supabase || !Device.isDevice) return;
+    if (!profile?.role || !session?.user?.id || !supabase || !Device.isDevice) return;
     let alive = true;
     (async () => {
       try {
         if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('driver-orders', {
-            name: 'Уведомления LadyGo',
+          await Notifications.setNotificationChannelAsync('trip-updates', {
+            name: 'Статусы поездок LadyGo',
             importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 180, 100, 180],
             sound: 'default'
           });
-          await Notifications.setNotificationChannelAsync('driver-order-offers-v2', {
-            name: 'Новые заказы LadyGo',
-            description: 'Звуковое оповещение о новом заказе водителю',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 300, 150, 300, 150, 300],
-            sound: 'driver_order.wav'
-          });
+          if (profile.role === 'driver') {
+            await Notifications.setNotificationChannelAsync('driver-orders', {
+              name: 'Уведомления LadyGo',
+              importance: Notifications.AndroidImportance.HIGH,
+              vibrationPattern: [0, 180, 100, 180],
+              sound: 'default'
+            });
+            await Notifications.setNotificationChannelAsync('driver-order-offers-v2', {
+              name: 'Новые заказы LadyGo',
+              description: 'Звуковое оповещение о новом заказе водителю',
+              importance: Notifications.AndroidImportance.MAX,
+              vibrationPattern: [0, 300, 150, 300, 150, 300],
+              sound: 'driver_order.wav'
+            });
+          }
         }
         let permission = await Notifications.getPermissionsAsync();
         if (permission.status !== 'granted') permission = await Notifications.requestPermissionsAsync();
@@ -956,26 +965,41 @@ export default function LadyGoApp() {
           projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
         });
         if (!alive || !tokenResult?.data) return;
-        const { error } = await supabase.from('driver_push_tokens').upsert({
-          driver_id: session.user.id,
-          expo_push_token: tokenResult.data,
-          device_platform: Platform.OS === 'ios' ? 'ios' : 'android',
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'driver_id,expo_push_token' });
+        if (pushTokenRef.current && pushTokenRef.current !== tokenResult.data) {
+          const { error: unregisterError } = await supabase.rpc('ladygo_unregister_push_token', {
+            p_expo_push_token: pushTokenRef.current
+          });
+          if (unregisterError) console.warn('LadyGo previous push token cleanup failed:', unregisterError.message);
+        }
+        const { error } = await supabase.rpc('ladygo_register_push_token', {
+          p_expo_push_token: tokenResult.data,
+          p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+        });
         if (error) console.warn('LadyGo push token registration failed:', error.message);
+        else pushTokenRef.current = tokenResult.data;
       } catch (error) {
         console.warn('LadyGo push registration unavailable:', error?.message);
       }
     })();
     const responseSubscription = Notifications.addNotificationResponseReceivedListener(() => {
-      setTab('driver');
-      loadDriverOrders();
+      if (profile.role === 'driver') {
+        setTab('driver');
+        loadDriverOrders();
+      } else if (profile.role === 'passenger') {
+        setTab('orders');
+        loadOrders();
+      }
+    });
+    const receivedSubscription = Notifications.addNotificationReceivedListener(() => {
+      if (profile.role === 'driver') loadDriverOrders();
+      else if (profile.role === 'passenger') loadOrders();
     });
     return () => {
       alive = false;
       responseSubscription?.remove?.();
+      receivedSubscription?.remove?.();
     };
-  }, [profile?.role, session?.user?.id, loadDriverOrders]);
+  }, [profile?.role, session?.user?.id, loadDriverOrders, loadOrders]);
 
   useEffect(() => { if (session?.user) loadOrders(); }, [session, loadOrders]);
 
@@ -2035,7 +2059,24 @@ export default function LadyGoApp() {
     } finally { setBusy(false); }
   };
 
-  const signOut = async () => { await supabase.auth.signOut(); setTab('ride'); setAuthMode('phone'); setPhoneDigitsInput(''); setEmail(''); };
+  const signOut = async () => {
+    if (pushTokenRef.current && supabase) {
+      try {
+        const { error } = await supabase.rpc('ladygo_unregister_push_token', {
+          p_expo_push_token: pushTokenRef.current
+        });
+        if (error) console.warn('LadyGo push token unregister failed:', error.message);
+      } catch (error) {
+        console.warn('LadyGo push token cleanup unavailable:', error?.message || error);
+      }
+    }
+    pushTokenRef.current = null;
+    await supabase.auth.signOut();
+    setTab('ride');
+    setAuthMode('phone');
+    setPhoneDigitsInput('');
+    setEmail('');
+  };
   const cancelOrder = async order => {
     if (!order?.id || !session?.user?.id || busy) return;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
