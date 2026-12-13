@@ -40,6 +40,9 @@ assert.ok(pricingService.includes('route_provider:"Yandex MapKit"') && pricingSe
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 18000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests have a bounded timeout and safe read-only retry');
+assert.ok(supabaseClient.includes('https://ladygo-apk-gateway.onrender.com/supabase') && supabaseClient.includes('toSupabaseProxyUrl'), 'Supabase Auth, REST, Storage and Functions use the existing Render gateway');
+assert.ok(supabaseClient.includes('/api/health'), 'Render gateway is warmed up before the first interactive Auth request');
+assert.ok(app.includes('toSupabaseProxyUrl(vehicleSigned.data?.signedUrl)') && app.includes('toSupabaseProxyUrl(signed?.signedUrl)'), 'Signed driver media URLs are routed through the Render gateway');
 assert.ok(!pricingService.includes('api.routing.yandex.net') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && !pricingService.includes('GEOAPIFY_API_KEY') && !pricingService.includes('api.geoapify.com/v1/routing'), 'No external route-provider API key or endpoint is required');
 assert.ok(!pricingService.includes('router.project-osrm.org') && !pricingService.includes('routing.openstreetmap.de') && !pricingService.includes('estimatedRoadKm'), 'No alternative or straight-line route provider remains in pricing');
 assert.ok(!app.includes('geoapify.com') && !app.includes('OpenStreetMap contributors'), 'Passenger UI no longer attributes routes to external map providers');

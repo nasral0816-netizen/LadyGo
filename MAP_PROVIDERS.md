@@ -30,3 +30,9 @@
 - Forward address search uses the Yandex geocoder first and the device geocoder as a fallback, while retaining the KMV geographic bounds unless another city is explicitly requested.
 - The map becomes interactive on the native SDK ready callback; camera movement ignores small GPS heartbeats to reduce jitter.
 - Passenger order polling is a 12-second fallback behind Realtime, not a 2-second continuous refresh.
+
+## VPN-resilient Supabase transport (2.0.2)
+- The mobile client uses the existing LadyGo Render gateway at `https://ladygo-apk-gateway.onrender.com/supabase` for Supabase Auth, PostgREST, Storage and Edge Functions.
+- The gateway forwards only the project's public API prefixes to the fixed Supabase origin; it does not accept arbitrary upstream hosts or expose a service-role key.
+- Supabase Realtime WebSocket upgrades are tunneled through the same gateway. Signed driver media URLs are rewritten to the gateway host.
+- The client sends a non-blocking health request on startup to wake the existing free gateway before login; cold starts can still add latency after idle periods.

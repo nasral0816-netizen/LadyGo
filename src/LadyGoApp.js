@@ -11,7 +11,7 @@ import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
 import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
-import { supabase } from './supabase';
+import { supabase, toSupabaseProxyUrl } from './supabase';
 import { LadyGoTheme } from './design-system';
 import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconTile } from './LadyGoUI';
 
@@ -646,8 +646,8 @@ export default function LadyGoApp() {
       ]);
       setDriverVehicle(vehicle ? {
         ...vehicle,
-        vehicle_photo_signed_url: vehicleSigned.data?.signedUrl || null,
-        driver_photo_signed_url: driverSigned.data?.signedUrl || null
+        vehicle_photo_signed_url: toSupabaseProxyUrl(vehicleSigned.data?.signedUrl) || null,
+        driver_photo_signed_url: toSupabaseProxyUrl(driverSigned.data?.signedUrl) || null
       } : null);
       setDriverLocation(locationResult.data ? {
         latitude: Number(locationResult.data.latitude),
@@ -1147,8 +1147,8 @@ export default function LadyGoApp() {
         ]);
         return {
           ...item,
-          avatar_signed_url: avatarResult.data?.signedUrl || null,
-          vehicle_photo_signed_url: vehicleResult.data?.signedUrl || null
+          avatar_signed_url: toSupabaseProxyUrl(avatarResult.data?.signedUrl) || null,
+          vehicle_photo_signed_url: toSupabaseProxyUrl(vehicleResult.data?.signedUrl) || null
         };
       }));
       setAdminApplications(withSignedPhotos);
@@ -1407,11 +1407,11 @@ export default function LadyGoApp() {
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
         const { data: signedAvatar } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.avatar_url, 3600);
-        if (alive) setDriverPhotoPreview(signedAvatar?.signedUrl || '');
+        if (alive) setDriverPhotoPreview(toSupabaseProxyUrl(signedAvatar?.signedUrl) || '');
       } else if (alive) setDriverPhotoPreview('');
       if (data?.vehicle_photo_url) {
         const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.vehicle_photo_url, 3600);
-        if (alive) setVehiclePhotoPreview(signed?.signedUrl || '');
+        if (alive) setVehiclePhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || '');
       } else if (alive) setVehiclePhotoPreview('');
     })().catch(() => {});
     return () => { alive = false; };
@@ -1437,7 +1437,7 @@ export default function LadyGoApp() {
       if (error) throw error;
       const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
       setVehiclePhotoPath(path);
-      setVehiclePhotoPreview(signed?.signedUrl || asset.uri);
+      setVehiclePhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
     finally { setVehicleUploading(false); }
   };
@@ -1462,7 +1462,7 @@ export default function LadyGoApp() {
       if (error) throw error;
       const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
       setDriverPhotoPath(path);
-      setDriverPhotoPreview(signed?.signedUrl || asset.uri);
+      setDriverPhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
     finally { setDriverPhotoUploading(false); }
   };

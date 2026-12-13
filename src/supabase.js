@@ -4,7 +4,12 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://itlzvcklnxznrtaqjttc.supabase.co';
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://ladygo-apk-gateway.onrender.com/supabase';
+const DIRECT_SUPABASE_ORIGIN = 'https://itlzvcklnxznrtaqjttc.supabase.co';
+export const toSupabaseProxyUrl = value => String(value || '').replace(DIRECT_SUPABASE_ORIGIN, SUPABASE_URL);
+
+// Warm the existing free gateway before the first interactive Auth request.
+void fetch('https://ladygo-apk-gateway.onrender.com/api/health').catch(() => {});
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
 
 const SUPABASE_REQUEST_TIMEOUT_MS = 18000;
