@@ -1898,7 +1898,7 @@ export default function LadyGoApp() {
     if (!session?.user?.id || !supabase) return;
     const latitude = Number(source.point?.latitude);
     const longitude = Number(source.point?.longitude);
-    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) ||
+    if (!source.point || !source.address || ['Моё местоположение', 'Определяем адрес…'].includes(source.address) || /^(адрес не найден|адрес не определён)/i.test(source.address) ||
         !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
         latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || !label) {
       return Alert.alert('Не удалось сохранить адрес', 'Проверь выбранную точку и название адреса.');

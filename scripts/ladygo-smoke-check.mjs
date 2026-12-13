@@ -56,7 +56,7 @@ assert.ok(app.includes('Avoid moving the native map camera for every small GPS h
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.ok(app.includes('onMapTouchStart={() => setDriverMapInteracting(true)}') && app.includes('scrollEnabled={!driverMapInteracting}'), 'Driver map gestures do not get intercepted by the parent scroll view');
 assert.ok(app.includes("['orders','clock','Статус'") && !app.includes("['driver','car','Водитель',() => { setTab('driver')"), 'Driver keeps the Status tab and switches work mode using the dedicated top switch');
-assert.ok(app.includes('resolvedAddress = coordinateFallback(point)'), 'Pickup displays coordinates rather than a false My Location label when no address is returned');
+assert.ok(app.includes("setPickupText(resolvedAddress || 'Адрес не найден — уточните точку на карте')") && !app.includes('coordinateFallback'), 'Pickup never displays raw coordinates when reverse geocoding fails');
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
