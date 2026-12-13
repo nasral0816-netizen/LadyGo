@@ -18,6 +18,49 @@ import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconT
 
 const LADYGO_DRIVER_LOCATION_TASK = 'ladygo-driver-location';
 
+function buildYandexNavigatorUrl(order, currentLocation) {
+  const isToPickup = order?.status === 'accepted';
+  const latitude = Number(isToPickup ? order?.pickup_lat : order?.destination_lat);
+  const longitude = Number(isToPickup ? order?.pickup_lng : order?.destination_lng);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const params = ['lat_to=' + encodeURIComponent(String(latitude)),
+    'lon_to=' + encodeURIComponent(String(longitude))];
+  const fromLat = Number(currentLocation?.latitude);
+  const fromLon = Number(currentLocation?.longitude);
+  const hasOrigin = Number.isFinite(fromLat) && Number.isFinite(fromLon)
+    && Math.abs(fromLat) <= 90 && Math.abs(fromLon) <= 180;
+  if (hasOrigin) {
+    params.push('lat_from=' + encodeURIComponent(String(fromLat)));
+    params.push('lon_from=' + encodeURIComponent(String(fromLon)));
+  }
+  return {
+    nativeUrl: 'yandexnavi://build_route_on_map?' + params.join('&'),
+    webUrl: 'https://yandex.ru/maps/?rtext='
+      + (hasOrigin ? encodeURIComponent(fromLat + ',' + fromLon) + '~' : '~')
+      + encodeURIComponent(latitude + ',' + longitude) + '&rtt=auto'
+  };
+}
+
+async function openLadyGoNavigator(order, currentLocation) {
+  const urls = buildYandexNavigatorUrl(order, currentLocation);
+  if (!urls) {
+    Alert.alert('Маршрут пока недоступен', 'Не удалось определить координаты точки назначения. Обновите заказ и попробуйте снова.');
+    return;
+  }
+  try {
+    await Linking.openURL(urls.nativeUrl);
+  } catch (error) {
+    try {
+      await Linking.openURL(urls.webUrl);
+    } catch (fallbackError) {
+      Alert.alert('Не удалось открыть навигацию', 'Установите Яндекс Навигатор или Яндекс Карты и повторите попытку.');
+    }
+  }
+}
+
+
+
 // Register before any screen can start or stop background location updates.
 TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
   if (error) {
@@ -2710,6 +2753,15 @@ export default function LadyGoApp() {
             destination={active[0].status === 'accepted' ? (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null) : (active[0].destination_lat != null && active[0].destination_lng != null ? { latitude: Number(active[0].destination_lat), longitude: Number(active[0].destination_lng) } : null)}
             route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
           <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
+          {active[0].status !== 'arrived' && <TouchableOpacity
+            style={[st.primaryBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }]}
+            accessibilityRole="button"
+            accessibilityLabel={active[0].status === 'accepted' ? 'Открыть маршрут к пассажиру в Яндекс Навигаторе' : 'Открыть маршрут поездки в Яндекс Навигаторе'}
+            onPress={() => openLadyGoNavigator(active[0], driverLocation)}
+          >
+            <LineIcon name="navigation" size={19} color="#FFFFFF"/>
+            <Text style={st.primaryText}>Открыть в Яндекс Навигаторе</Text>
+          </TouchableOpacity>}
         </View>}
         {active[0] && renderTripChat()}
         {!active[0] && <View style={st.driverMapCard}><MapPanel onMapTouchStart={() => setDriverMapInteracting(true)} onMapTouchEnd={() => setDriverMapInteracting(false)} pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
