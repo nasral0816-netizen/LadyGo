@@ -213,6 +213,24 @@ async function withLocationTimeout(promise, timeoutMessage, timeoutMs = 5500) {
   }
 }
 
+function formatYandexAddress(item) {
+  const components = Array.isArray(item?.addressComponents) ? item.addressComponents : [];
+  const values = { street: '', house: '', city: '', region: '' };
+  for (const component of components) {
+    const name = String(component?.name || '').trim();
+    const kinds = Array.isArray(component?.kinds) ? component.kinds : [];
+    if (!name) continue;
+    if (!values.street && kinds.includes('street')) values.street = name;
+    if (!values.house && (kinds.includes('house') || kinds.includes('house_number'))) values.house = name;
+    if (!values.city && (kinds.includes('locality') || kinds.includes('locality_name'))) values.city = name;
+    if (!values.region && (kinds.includes('province') || kinds.includes('administrative_area'))) values.region = name;
+  }
+  const address = [values.street, values.house].filter(Boolean).join(', ');
+  const ordered = [address, values.city, values.region].filter(Boolean);
+  if (ordered.length) return [...new Set(ordered)].join(', ');
+  return String(item?.formattedAddress || item?.name || '').trim();
+}
+
 async function reverseGeocodeAddress(point) {
   const coordinates = { latitude: Number(point.latitude), longitude: Number(point.longitude) };
   try {
@@ -220,8 +238,8 @@ async function reverseGeocodeAddress(point) {
       () => searchPoint(coordinates, { zoom: 17 }),
       'Yandex reverse geocoder timeout'
     );
-    const best = (results || []).find(item => item.formattedAddress || item.name);
-    return String(best?.formattedAddress || best?.name || '').trim();
+    const best = (results || []).find(item => item.formattedAddress || item.name || item.addressComponents?.length);
+    return formatYandexAddress(best);
   } catch (error) {
     console.warn('LadyGo Yandex reverse geocoding failed:', error?.message || error);
     return '';
@@ -247,7 +265,7 @@ async function findAddresses(query, userPosition = null) {
       const latitude = Number(point.latitude);
       const longitude = Number(point.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !inKmv({ latitude, longitude })) return null;
-      const label = String(item.formattedAddress || item.name || clean).trim();
+      const label = formatYandexAddress(item) || clean;
       const entry = { id: String(label) + ':y:' + index, label, detail: item.description || 'Яндекс Карты', latitude, longitude };
       return [label.toLowerCase() + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5), entry];
     }).filter(Boolean)).values()];
