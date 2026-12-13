@@ -95,9 +95,11 @@ jobs:
               if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
                   continue
               content = path.read_text()
+              lines = [line for line in content.splitlines() if mirror not in line]
+              content = "\n".join(lines) + ("\n" if content.endswith("\n") else "")
               content, count = re.subn(
                   r"(?m)^(\s*)mavenCentral\(\s*\)",
-                  lambda match: match.group(1) + mirror,
+                  lambda match: match.group(1) + mirror + "\n" + match.group(0),
                   content,
               )
               if count:
@@ -105,15 +107,7 @@ jobs:
                   changed.append(f"{path} ({count})")
           if not changed:
               raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
-          remaining = []
-          for path in android.rglob("*"):
-              if path.is_file() and path.suffix in {".gradle", ".kts"} and any(line.strip().startswith("mavenCentral(") for line in path.read_text().splitlines()):
-                  remaining.append(str(path))
-          if remaining:
-              raise SystemExit("Maven Central repository declarations remain: " + ", ".join(remaining))
-          print("Maven Central declarations replaced by the Google-hosted Central mirror in: " + ", ".join(changed))
-          PY
-
+          print("Maven Central mirror added before Maven Central in: " + ", ".join(changed))
       - name: Read app version
         id: app_version
         run: node -e "console.log('version=' + require('./app.json').expo.version)" >> "$GITHUB_OUTPUT"
