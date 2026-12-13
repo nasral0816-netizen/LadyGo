@@ -2434,7 +2434,6 @@ export default function LadyGoApp() {
         <SectionHeader title="Выберите поездку" subtitle="Три понятных тарифа без лишних опций"/><View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text><Text style={st.tariffSub}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose}>Выбрать</Text>}
         </TouchableOpacity>)}</View>
-        <View style={st.networkHint}><LineIcon name="support" size={22}/><Text style={st.networkHintText}>Доступность карты зависит от сети. Если карта не загрузилась, повторите загрузку или укажите адрес вручную.</Text></View>
         <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
         </TouchableOpacity>
@@ -3156,9 +3155,6 @@ const st = StyleSheet.create({
   quickPlaceAddress: { color: P.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },
   tariffIconWrap: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#EEF6F0', alignItems: 'center', justifyContent: 'center' },
   tariffIconWrapSelected: { backgroundColor: '#DDF0E4' },
-  networkHint: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#EEF6F0', borderWidth: 1, borderColor: '#DCEBE0', borderRadius: 19, paddingHorizontal: 17, paddingVertical: 16 },
-  networkHintIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
-  networkHintText: { flex: 1, color: P.ink, fontSize: 13, lineHeight: 20 },
   priceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EAF5EE', borderRadius: 21, padding: 18, gap: 13, borderWidth: 1, borderColor: '#D8E9DE' },
   priceTitle: { color: P.ink, fontWeight: '800', fontSize: 15, lineHeight: 21 },
   priceHint: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
