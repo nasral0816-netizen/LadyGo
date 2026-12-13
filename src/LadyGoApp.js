@@ -672,7 +672,7 @@ export default function LadyGoApp() {
     if (supabase) {
       const sessionRequest = supabase.auth.getSession();
       const sessionDeadline = new Promise((_, reject) => {
-        bootTimeout = setTimeout(() => reject(new Error('Auth bootstrap exceeded 7 seconds')), 7000);
+        bootTimeout = setTimeout(() => reject(new Error('Auth bootstrap exceeded 65 seconds')), 65000);
       });
       Promise.race([sessionRequest, sessionDeadline])
         .then(({ data, error }) => {

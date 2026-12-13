@@ -3,10 +3,10 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const DIRECT_SUPABASE_ORIGIN = 'https://itlzvcklnxznrtaqjttc.supabase.co';
-export const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || DIRECT_SUPABASE_ORIGIN).replace(/\/+$/, '');
+const SUPABASE_GATEWAY_URL = 'https://ladygo-apk-gateway.onrender.com/supabase';
+export const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_GATEWAY_URL).replace(/\/+$/, '');
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
-const SUPABASE_REQUEST_TIMEOUT_MS = 8000;
+const SUPABASE_REQUEST_TIMEOUT_MS = 60000;
 const SUPABASE_READ_RETRIES = 1;
 
 const fetchWithTimeout = async (input, init = {}) => {
