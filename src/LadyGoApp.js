@@ -11,7 +11,7 @@ import * as Device from 'expo-device';
 import * as TaskManager from 'expo-task-manager';
 import Constants from 'expo-constants';
 import { useAudioPlayer } from 'expo-audio';
-import { supabase, toSupabaseProxyUrl } from './supabase';
+import { supabase } from './supabase';
 import { LadyGoTheme } from './design-system';
 import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconTile } from './LadyGoUI';
 
@@ -213,21 +213,6 @@ async function withLocationTimeout(promise, timeoutMessage, timeoutMs = 5500) {
   }
 }
 
-function formatNativeAddress(item) {
-  if (!item) return '';
-  const parts = [
-    item.name,
-    item.street,
-    item.streetNumber,
-    item.district,
-    item.subregion,
-    item.city,
-    item.region,
-    item.country
-  ].map(value => String(value || '').trim()).filter(Boolean);
-  return [...new Set(parts)].join(', ');
-}
-
 async function reverseGeocodeAddress(point) {
   const coordinates = { latitude: Number(point.latitude), longitude: Number(point.longitude) };
   try {
@@ -236,22 +221,11 @@ async function reverseGeocodeAddress(point) {
       'Yandex reverse geocoder timeout'
     );
     const best = (results || []).find(item => item.formattedAddress || item.name);
-    const label = String(best?.formattedAddress || best?.name || '').trim();
-    if (label) return label;
+    return String(best?.formattedAddress || best?.name || '').trim();
   } catch (error) {
     console.warn('LadyGo Yandex reverse geocoding failed:', error?.message || error);
+    return '';
   }
-  try {
-    const nativeResults = await withLocationTimeout(
-      Location.reverseGeocodeAsync(coordinates),
-      'Native reverse geocoder timeout'
-    );
-    const nativeLabel = formatNativeAddress(nativeResults?.[0]);
-    if (nativeLabel) return nativeLabel;
-  } catch (error) {
-    console.warn('LadyGo native reverse geocoding failed:', error?.message || error);
-  }
-  return '';
 }
 
 async function findAddresses(query, userPosition = null) {
@@ -277,26 +251,9 @@ async function findAddresses(query, userPosition = null) {
       const entry = { id: String(label) + ':y:' + index, label, detail: item.description || 'Яндекс Карты', latitude, longitude };
       return [label.toLowerCase() + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5), entry];
     }).filter(Boolean)).values()];
-    if (unique.length) return unique.slice(0, 12);
+    return unique.slice(0, 12);
   } catch (error) {
-    console.warn('LadyGo Yandex address search failed; trying device geocoder:', error?.message || error);
-  }
-  // Android's native geocoder is a secondary source when Yandex lookup is unavailable.
-  try {
-    const nativeResults = await withLocationTimeout(Location.geocodeAsync(clean), 'Native address search timeout');
-    return (nativeResults || []).filter(point => {
-      const latitude = Number(point.latitude);
-      const longitude = Number(point.longitude);
-      return Number.isFinite(latitude) && Number.isFinite(longitude) && inKmv({ latitude, longitude });
-    }).slice(0, 8).map((point, index) => ({
-      id: clean + ':native:' + index,
-      label: clean,
-      detail: 'Адрес найден на устройстве',
-      latitude: Number(point.latitude),
-      longitude: Number(point.longitude)
-    }));
-  } catch (error) {
-    console.warn('LadyGo native address search failed:', error?.message || error);
+    console.warn('LadyGo Yandex address search failed:', error?.message || error);
     return [];
   }
 }
@@ -646,8 +603,8 @@ export default function LadyGoApp() {
       ]);
       setDriverVehicle(vehicle ? {
         ...vehicle,
-        vehicle_photo_signed_url: toSupabaseProxyUrl(vehicleSigned.data?.signedUrl) || null,
-        driver_photo_signed_url: toSupabaseProxyUrl(driverSigned.data?.signedUrl) || null
+        vehicle_photo_signed_url: vehicleSigned.data?.signedUrl || null,
+        driver_photo_signed_url: driverSigned.data?.signedUrl || null
       } : null);
       setDriverLocation(locationResult.data ? {
         latitude: Number(locationResult.data.latitude),
@@ -1147,8 +1104,8 @@ export default function LadyGoApp() {
         ]);
         return {
           ...item,
-          avatar_signed_url: toSupabaseProxyUrl(avatarResult.data?.signedUrl) || null,
-          vehicle_photo_signed_url: toSupabaseProxyUrl(vehicleResult.data?.signedUrl) || null
+          avatar_signed_url: avatarResult.data?.signedUrl || null,
+          vehicle_photo_signed_url: vehicleResult.data?.signedUrl || null
         };
       }));
       setAdminApplications(withSignedPhotos);
@@ -1407,11 +1364,11 @@ export default function LadyGoApp() {
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
         const { data: signedAvatar } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.avatar_url, 3600);
-        if (alive) setDriverPhotoPreview(toSupabaseProxyUrl(signedAvatar?.signedUrl) || '');
+        if (alive) setDriverPhotoPreview(signedAvatar?.signedUrl || '');
       } else if (alive) setDriverPhotoPreview('');
       if (data?.vehicle_photo_url) {
         const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(data.vehicle_photo_url, 3600);
-        if (alive) setVehiclePhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || '');
+        if (alive) setVehiclePhotoPreview(signed?.signedUrl || '');
       } else if (alive) setVehiclePhotoPreview('');
     })().catch(() => {});
     return () => { alive = false; };
@@ -1437,7 +1394,7 @@ export default function LadyGoApp() {
       if (error) throw error;
       const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
       setVehiclePhotoPath(path);
-      setVehiclePhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || asset.uri);
+      setVehiclePhotoPreview(signed?.signedUrl || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
     finally { setVehicleUploading(false); }
   };
@@ -1462,7 +1419,7 @@ export default function LadyGoApp() {
       if (error) throw error;
       const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
       setDriverPhotoPath(path);
-      setDriverPhotoPreview(toSupabaseProxyUrl(signed?.signedUrl) || asset.uri);
+      setDriverPhotoPreview(signed?.signedUrl || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
     finally { setDriverPhotoUploading(false); }
   };
