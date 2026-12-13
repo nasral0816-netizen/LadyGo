@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
-  StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image
+  StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, RefreshControl
 } from 'react-native';
 import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint, findRoutes } from 'expo-yandex-mapkit';
 import * as Location from 'expo-location';
@@ -15,6 +15,28 @@ import { supabase } from './supabase';
 import { LadyGoTheme } from './design-system';
 import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconTile } from './LadyGoUI';
 
+
+const LADYGO_DRIVER_LOCATION_TASK = 'ladygo-driver-location';
+
+// Register before any screen can start or stop background location updates.
+TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
+  if (error) {
+    console.warn('LadyGo background location task failed:', error.message || error);
+    return;
+  }
+  const locations = Array.isArray(data?.locations) ? data.locations : [];
+  const coords = locations[locations.length - 1]?.coords;
+  if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) return;
+  try {
+    const { error: heartbeatError } = await supabase.rpc('ladygo_driver_heartbeat', {
+      p_is_online: true, p_latitude: coords.latitude, p_longitude: coords.longitude,
+      p_heading: Number.isFinite(coords.heading) ? coords.heading : null
+    });
+    if (heartbeatError) throw heartbeatError;
+  } catch (taskError) {
+    console.warn('LadyGo background GPS heartbeat failed:', taskError?.message || taskError);
+  }
+});
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -347,6 +369,7 @@ export default function LadyGoApp() {
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState('ride');
   const [pickupText, setPickupText] = useState('');
   const pickupGeocodeRequest = useRef(0);
@@ -687,7 +710,7 @@ export default function LadyGoApp() {
       refreshing = true;
       try { await loadOrders(); } finally { refreshing = false; }
     };
-    const timer = setInterval(refresh, 5000);
+    const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);
   }, [session?.user?.id, profile?.role, loadOrders]);
 
@@ -1598,6 +1621,26 @@ export default function LadyGoApp() {
     }
   }), [incomingOffer, busy, offerSlideX, acceptDriverOrder]);
 
+  const refreshCurrentScreen = async () => {
+    setRefreshing(true);
+    try {
+      if (tab === 'ride') {
+        setQuoteRefresh(value => value + 1);
+        if (profile?.role === 'passenger' || profile?.role === 'driver') await loadOrders();
+      } else if (tab === 'driver') {
+        await loadDriverOrders();
+      } else if (tab === 'orders') {
+        await loadOrders();
+      } else if (tab === 'notifications') {
+        await loadNotifications();
+      } else if (tab === 'admin') {
+        await Promise.all([loadAdminOrders(), loadAdminApplications(), loadAdminDrivers(), loadAdminTickets(), loadAdminAccounts()]);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const updateDriverStatus = async (order, status) => {
     if (!order?.id) return;
     setBusy(true);
@@ -1606,7 +1649,8 @@ export default function LadyGoApp() {
         p_order_id: order.id, p_status: status
       });
       if (error) throw error;
-      await loadDriverOrders();
+      setDriverOrders(current => current.map(item => item.id === order.id ? { ...item, status } : item));
+      await Promise.all([loadDriverOrders(), loadOrders()]);
     } catch (e) {
       Alert.alert('Не удалось обновить поездку', translateError(e));
     } finally { setBusy(false); }
@@ -2190,7 +2234,7 @@ export default function LadyGoApp() {
     </View>
     {tab === 'ride' && <View style={{ flex: 1 }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
-      <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled">
+      <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>КМВ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
@@ -2241,7 +2285,7 @@ export default function LadyGoApp() {
         <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
       </ScrollView>
     </View>}
-    {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent}>
+    {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow="Личная поездка" title="Мои поездки" subtitle="Текущие заказы и история поездок"/>
       {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
         <View style={st.rowBetween}>
@@ -2512,7 +2556,7 @@ export default function LadyGoApp() {
               <Text style={{color:P.ink,fontWeight:'800'}}>Отказаться</Text>
             </TouchableOpacity>
           </View>}
-          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]}><Text style={st.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Я на месте</Text></TouchableOpacity>}
+          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]}><Text style={[st.primaryText,{fontSize:14,lineHeight:18,flexShrink:1,width:'100%',textAlign:'center'}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Я НА МЕСТЕ</Text></TouchableOpacity>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
         </View>)}
