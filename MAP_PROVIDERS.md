@@ -1,4 +1,4 @@
-# LadyGo map and network architecture (2.0.7)
+# LadyGo map and network architecture (2.0.12)
 
 ## Map renderer and address search
 - Production Android map renderer: official Yandex MapKit Mobile SDK through `expo-yandex-mapkit`.
@@ -10,9 +10,10 @@
 
 ## Road routes and fare authority — audit finding
 - The passenger and driver clients currently obtain road routes using the native Yandex MapKit `findRoutes` API.
-- The deployed `pricing-service` calculates the fare on the server, validates submitted route points, distance, duration and endpoint proximity, and binds the quote to the passenger, tariff, route coordinates and expiry.
-- **Important limitation:** the current Edge Function does not independently request the route from the official Yandex Router API. Distance, duration and route geometry originate on the client and are checked for plausibility by the server. Fare arithmetic is server-side, but route metrics are not yet independently server-authoritative.
-- Do not use OSRM, OpenStreetMap, Geoapify, straight-line estimates or another route provider. Full independent server-side route verification requires a valid Yandex Router API credential configured as an Edge Function secret and a tested official Router API integration. Do not claim this is complete until deployed and verified.
+- The passenger and driver clients obtain driving routes from native Yandex MapKit. The pricing Edge Function validates route geometry, distance, duration and endpoint proximity, then calculates the fare server-side and binds the quote to the passenger, tariff, route coordinates and expiry.
+- The pricing validator accepts long intercity routes up to 10,000 km and 7 days; the previous 1,000 km / 24-hour ceiling incorrectly rejected long domestic routes such as Kislovodsk–Moscow.
+- **Coverage limitation:** Yandex's published Router API coverage is Russia, selected CIS countries and Turkey; it does not provide a supported global driving route to the USA. A Kislovodsk-to-USA trip also has no continuous road route across the ocean, so it must not be assigned a fictitious car distance or taxi fare. Global road routing within supported road networks requires a separate licensed global routing provider; air/ferry legs need a different trip type and pricing model.
+- The official Yandex Router API is not yet independently integrated server-side. Current route metrics and geometry originate from native MapKit on the client and are validated for plausibility by the server. Do not silently substitute OSRM, OpenStreetMap or straight-line distance.
 
 ## Supabase network transport
 - The mobile client connects directly to the configured Supabase project URL over HTTPS for Auth, REST, Storage, Edge Functions and Realtime.
