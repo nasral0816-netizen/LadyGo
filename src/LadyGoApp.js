@@ -105,7 +105,7 @@ const driverMediaObjectPath = value => {
 // Convert the camera's base64 payload into raw bytes without relying on Node Buffer
 // or a browser-only atob polyfill (both vary across React Native runtimes).
 function decodeBase64Image(value) {
-  const encoded = String(value || '').replace(/\\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  const encoded = String(value || '').replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
   if (!encoded || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 === 1) {
     throw new Error('Не удалось прочитать данные фотографии. Сделай снимок ещё раз.');
   }
