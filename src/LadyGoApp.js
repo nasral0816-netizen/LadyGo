@@ -533,7 +533,6 @@ export default function LadyGoApp() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [driverMapInteracting, setDriverMapInteracting] = useState(false);
   const [tab, setTab] = useState('ride');
   const [pickupText, setPickupText] = useState('');
   const pickupGeocodeRequest = useRef(0);
@@ -2733,7 +2732,6 @@ export default function LadyGoApp() {
         : driverSection === 'history' ? history
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
-      return <ScrollView scrollEnabled={!driverMapInteracting} contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
         {active[0] && <View style={st.driverNavigationCard}>
           <View style={st.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -2747,9 +2745,6 @@ export default function LadyGoApp() {
             </View>
             <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
           </View>
-          <MapPanel onMapTouchStart={() => setDriverMapInteracting(true)} onMapTouchEnd={() => setDriverMapInteracting(false)} pickup={active[0].status === 'accepted' && driverLocation ? driverLocation : (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null)}
-            destination={active[0].status === 'accepted' ? (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null) : (active[0].destination_lat != null && active[0].destination_lng != null ? { latitude: Number(active[0].destination_lat), longitude: Number(active[0].destination_lng) } : null)}
-            route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
           <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
           {active[0].status !== 'arrived' && <TouchableOpacity
             style={[st.primaryBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }]}
