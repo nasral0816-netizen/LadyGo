@@ -102,6 +102,33 @@ const driverMediaObjectPath = value => {
   return raw.replace(/^\/+/, '').replace(/^ladygo-driver-media\//i, '');
 };
 
+// Convert the camera's base64 payload into raw bytes without relying on Node Buffer
+// or a browser-only atob polyfill (both vary across React Native runtimes).
+function decodeBase64Image(value) {
+  const encoded = String(value || '').replace(/\\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (!encoded || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 === 1) {
+    throw new Error('Не удалось прочитать данные фотографии. Сделай снимок ещё раз.');
+  }
+  const normalized = encoded.replace(/=+$/, '');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const bytes = new Uint8Array(Math.floor(normalized.length * 3 / 4));
+  let accumulator = 0;
+  let bits = 0;
+  let offset = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    const digit = alphabet.indexOf(normalized[i]);
+    if (digit < 0) throw new Error('Формат фотографии не поддерживается.');
+    accumulator = (accumulator << 6) | digit;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes[offset++] = (accumulator >> bits) & 255;
+      accumulator &= (1 << bits) - 1;
+    }
+  }
+  return offset === bytes.length ? bytes : bytes.slice(0, offset);
+}
+
 const translateError = error => {
   const raw = String(error?.message || error || '').trim();
   const message = raw.toLowerCase();
