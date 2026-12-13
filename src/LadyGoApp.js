@@ -233,7 +233,7 @@ async function reverseGeocodeYandex(point) {
   return String(best?.formattedAddress || best?.name || '').trim();
 }
 
-function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true }) {
+function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true, onMapTouchStart, onMapTouchEnd }) {
   const cameraRef = useRef(null);
   const [zoom, setZoom] = useState(16);
   const [is3D, setIs3D] = useState(false);
@@ -266,7 +266,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     }));
   };
 
-  return <Animated.View collapsable={false} style={[st.map, { height: mapHeight }]}>
+  return <Animated.View collapsable={false} onTouchStart={onMapTouchStart} onTouchEnd={onMapTouchEnd} onTouchCancel={onMapTouchEnd} style={[st.map, { height: mapHeight }]}>
     <YandexMapView
       key={'yandex-' + mapAttempt}
       ref={cameraRef}
@@ -370,6 +370,7 @@ export default function LadyGoApp() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [driverMapInteracting, setDriverMapInteracting] = useState(false);
   const [tab, setTab] = useState('ride');
   const [pickupText, setPickupText] = useState('');
   const pickupGeocodeRequest = useRef(0);
@@ -1366,9 +1367,9 @@ export default function LadyGoApp() {
 
   const chooseDriverPhoto = async () => {
     if (driverPhotoUploading || !session?.user?.id) return;
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { Alert.alert('Нужен доступ к фото', 'Разреши доступ к галерее, чтобы добавить фотографию профиля водителя.'); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82, base64: true });
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) { Alert.alert('Нужен доступ к камере', 'Разреши доступ к камере, чтобы сделать фотографию профиля водителя.'); return; }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82, base64: true });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     setDriverPhotoUploading(true);
@@ -2502,7 +2503,7 @@ export default function LadyGoApp() {
         : driverSection === 'history' ? history
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
-      return <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
+      return <ScrollView scrollEnabled={!driverMapInteracting} contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
         {active[0] && <View style={st.driverNavigationCard}>
           <View style={st.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -2516,13 +2517,13 @@ export default function LadyGoApp() {
             </View>
             <TouchableOpacity style={st.driverRefresh} onPress={() => loadDriverOrders()}><Text style={st.driverRefreshText}>↻</Text></TouchableOpacity>
           </View>
-          <MapPanel pickup={active[0].status === 'accepted' && driverLocation ? driverLocation : (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null)}
+          <MapPanel onMapTouchStart={() => setDriverMapInteracting(true)} onMapTouchEnd={() => setDriverMapInteracting(false)} pickup={active[0].status === 'accepted' && driverLocation ? driverLocation : (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null)}
             destination={active[0].status === 'accepted' ? (active[0].pickup_lat != null && active[0].pickup_lng != null ? { latitude: Number(active[0].pickup_lat), longitude: Number(active[0].pickup_lng) } : null) : (active[0].destination_lat != null && active[0].destination_lng != null ? { latitude: Number(active[0].destination_lat), longitude: Number(active[0].destination_lng) } : null)}
             route={driverRoute} driverLocation={driverLocation} mapHeight={340} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/>
           <Text style={st.muted}>{active[0].pickup_address} → {active[0].destination_address}</Text>
         </View>}
         {active[0] && renderTripChat()}
-        {!active[0] && <View style={st.driverMapCard}><MapPanel pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
+        {!active[0] && <View style={st.driverMapCard}><MapPanel onMapTouchStart={() => setDriverMapInteracting(true)} onMapTouchEnd={() => setDriverMapInteracting(false)} pickup={driverLocation} destination={null} route={[]} driverLocation={driverLocation} mapHeight={250} allowPickDestination={false} onLocate={async () => driverLocation || await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(p => ({ latitude: p.coords.latitude, longitude: p.coords.longitude }))}/><Text style={st.driverMapCaption}>{driverLocation ? 'Ваше местоположение обновляется автоматически' : 'Определяем ваше местоположение для выхода на линию'}</Text></View>}
         <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль" action={<TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>{driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}</TouchableOpacity>}/>
         <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
           <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
@@ -2717,7 +2718,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {(profile?.role === 'driver' ? [['ride','pin','Поездки',() => setTab('ride')],['driver','car','Водитель',() => { setTab('driver'); loadDriverOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]] : [['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => setTab('orders')],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]]).map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {[['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => { setTab('orders'); loadOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]].map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
     {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
       <View style={st.offerCard}>
