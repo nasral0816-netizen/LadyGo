@@ -2625,7 +2625,7 @@ export default function LadyGoApp() {
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
           <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon={<LineIcon name="cash" size={16}/>}/>
         </View>
-        <View style={st.adminTabs}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
             <Text style={[st.adminTabText,driverSection===id&&st.adminTabTextActive]}>{label}</Text>
           </TouchableOpacity>)}
