@@ -76,7 +76,7 @@ jobs:
           GATEWAY="https://ladygo-apk-gateway.onrender.com"
           curl --silent --show-error --fail --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 "$GATEWAY/api/health"
           echo
-          curl --silent --show-error --fail --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 "$GATEWAY/supabase/auth/v1/settings" >/dev/null
+          curl --silent --show-error --fail --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 -H "apikey: sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z" "$GATEWAY/supabase/auth/v1/settings" >/dev/null
           echo "Render gateway and Supabase Auth proxy are reachable."
 
       - name: Generate Android project
