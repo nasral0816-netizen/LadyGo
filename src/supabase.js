@@ -17,7 +17,7 @@ const getSupabaseFallbackUrl = requestUrl => {
     const request = new URL(requestUrl);
     const configured = new URL(SUPABASE_URL);
     if (request.origin === configured.origin && request.origin === DIRECT_SUPABASE_ORIGIN) {
-      return SUPABASE_GATEWAY_URL + '/supabase' + request.pathname + request.search + request.hash;
+      return SUPABASE_GATEWAY_URL + request.pathname + request.search + request.hash;
     }
     if (request.origin === SUPABASE_GATEWAY_ORIGIN && request.pathname.startsWith('/supabase/')) {
       return DIRECT_SUPABASE_ORIGIN + request.pathname.slice('/supabase'.length) + request.search + request.hash;
