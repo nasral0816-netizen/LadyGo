@@ -695,7 +695,17 @@ export default function LadyGoApp() {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
     const channel = supabase.channel('ladygo-passenger-orders-' + session.user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
-        filter: 'passenger_id=eq.' + session.user.id }, () => loadOrders())
+        filter: 'passenger_id=eq.' + session.user.id }, payload => {
+        const row = payload?.new;
+        if (row?.id && row.passenger_id === session.user.id) {
+          if (['new','accepted','arrived','in_progress'].includes(row.status)) {
+            setActiveOrder(row);
+          } else {
+            setActiveOrder(current => current?.id === row.id ? null : current);
+          }
+        }
+        void loadOrders();
+      })
       .subscribe();
     return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
