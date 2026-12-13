@@ -94,11 +94,16 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order fallback polling is reduced to 12 seconds');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
+assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
+assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
+assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger tariff cards adapt to narrow phone widths');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
 assert.ok(app.includes('boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds'), 'Default address search, including named KMV cities, is biased to the KMV region');
-assert.ok(app.includes('searchPoint({ latitude: Number(point.latitude), longitude: Number(point.longitude) }'), 'Reverse geocoding uses the Yandex MapKit search API');
+assert.ok(app.includes('searchPoint(coordinates, { zoom: 17 })') && app.includes('Location.reverseGeocodeAsync(coordinates)'), 'Reverse geocoding uses Yandex first and Android native geocoder as fallback');
+assert.ok(app.includes('Location.geocodeAsync(clean)'), 'Address search falls back to the Android native geocoder when Yandex is unavailable');
+assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
 assert.ok(app.includes('async function withYandexReadRetry') && app.includes('attempt < 2'), 'Yandex address reads use a bounded retry');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');

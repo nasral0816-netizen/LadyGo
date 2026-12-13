@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
+  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, KeyboardAvoidingView, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, RefreshControl
 } from 'react-native';
 import { YandexMapView, Marker, Polyline, geocodeAddress, searchPoint, findRoutes } from 'expo-yandex-mapkit';
@@ -2244,6 +2244,8 @@ export default function LadyGoApp() {
 
   if (boot) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
+    <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView contentContainerStyle={st.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
     <View style={st.authLogo}><Image source={require('../icon.png')} style={st.authBrandMark} resizeMode="contain"/><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · КМВ</Text></View></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
@@ -2270,6 +2272,8 @@ export default function LadyGoApp() {
       <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
+    </ScrollView>
+    </KeyboardAvoidingView>
   </SafeAreaView>;
 
   if (searchField) return <SafeAreaView style={st.searchScreen}>
@@ -2451,7 +2455,7 @@ export default function LadyGoApp() {
         <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon={<LineIcon name="car" size={16}/>}/>
         <MetricCard value={adminDrivers.filter(x=>x.freeze).length} label="Заморожено" icon={<LineIcon name="gear" size={16}/>}/>
       </View>
-      <View style={st.adminTabs}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
         {[
           ['applications','Заявки',adminApplications.filter(x=>x.status==='pending').length],
           ['drivers','Водители',adminDrivers.filter(x=>x.is_on_line).length + ' на линии'],
@@ -2461,7 +2465,7 @@ export default function LadyGoApp() {
         ].map(([id,label,count])=><TouchableOpacity key={id} onPress={()=>setAdminSection(id)} style={[st.adminTab,adminSection===id&&st.adminTabActive]}>
           <Text style={[st.adminTabText,adminSection===id&&st.adminTabTextActive]}>{label} · {count}</Text>
         </TouchableOpacity>)}
-      </View>
+      </ScrollView>
       {adminSection==='admins' && profile?.is_super_admin && <>
         <View style={st.rowBetween}><Text style={st.heading}>Управление администраторами</Text>{adminAccountsLoading&&<ActivityIndicator color={P.green}/>}</View>
         <Text style={st.muted}>Главный администратор назначает и снимает права. Максимум — 15 обычных администраторов. Пользователь должен сначала зарегистрироваться в LadyGo.</Text>
@@ -2625,7 +2629,7 @@ export default function LadyGoApp() {
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
             <Text style={[st.adminTabText,driverSection===id&&st.adminTabTextActive]}>{label}</Text>
           </TouchableOpacity>)}
-        </View>
+        </ScrollView>
         {shown.length===0 ? <View style={st.emptyCard}>
           <IconTile size={56}><LineIcon name="car" size={26}/></IconTile>
           <Text style={st.heading}>{driverSection==='available'?'Пока нет предложений':driverSection==='active'?'Нет активных поездок':driverSection==='history'?'История пока пуста':'Ожидаем заказы'}</Text>
@@ -2833,18 +2837,22 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 }
 
+const IS_NARROW_SCREEN = Dimensions.get('window').width < 370;
+
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F3F7F4' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: '#F3F7F4' },
-  auth: { flex: 1, backgroundColor: '#F3F7F4', paddingHorizontal: 22, paddingVertical: 28, justifyContent: 'center' },
-  authLogo: { alignItems: 'center', marginBottom: 28 },
+  auth: { flex: 1, backgroundColor: '#F3F7F4' },
+  authKeyboard: { flex: 1 },
+  authScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 24 },
+  authLogo: { alignItems: 'center', marginBottom: 22 },
   authBrandMark: { width: 76, height: 76, borderRadius: 24, marginBottom: 10 },
   authBrandPill: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 13, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: '#E8F5EC' },
   authBrandDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   authBrandPillText: { color: P.green, fontSize: 9, lineHeight: 13, fontWeight: '900', letterSpacing: 0.9 },
   logo: { color: P.green, fontSize: 48, fontWeight: '900', letterSpacing: -2.6 },
   tagline: { color: P.muted, fontSize: 14, lineHeight: 20, marginTop: 6, fontWeight: '600', letterSpacing: 0.2 },
-  authCard: { gap: 16, backgroundColor: P.white, borderRadius: 28, padding: 23, borderWidth: 1, borderColor: '#E1EAE4', shadowColor: '#173A27', shadowOpacity: 0.08, shadowRadius: 22, shadowOffset: { width: 0, height: 9 }, elevation: 4 },
+  authCard: { gap: 14, backgroundColor: P.white, borderRadius: 25, padding: 20, borderWidth: 1, borderColor: '#E1EAE4', shadowColor: '#173A27', shadowOpacity: 0.08, shadowRadius: 22, shadowOffset: { width: 0, height: 9 }, elevation: 4 },
   heading: { color: P.ink, fontSize: 22, lineHeight: 29, fontWeight: '900', letterSpacing: -0.45, flexShrink: 1 },
   authInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, minHeight: 58, fontSize: 16, color: P.ink, backgroundColor: '#FFFFFF' },
   formIntro: { color: P.muted, fontSize: 14, lineHeight: 22, marginBottom: 6 },
@@ -2866,7 +2874,7 @@ const st = StyleSheet.create({
   notificationBody: { color: P.ink, fontSize: 15, lineHeight: 23 },
   notificationDate: { color: P.muted, fontSize: 11 },
   notificationUnreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  primaryBtn: { backgroundColor: P.green, minHeight: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, shadowColor: P.green, shadowOpacity: 0.18, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  primaryBtn: { width: '100%', alignSelf: 'stretch', backgroundColor: P.green, minHeight: 56, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, shadowColor: P.green, shadowOpacity: 0.18, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   primaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', textAlign: 'center', lineHeight: 21, letterSpacing: 0.1 },
   phoneOrderBtn: { minHeight: 56, borderRadius: 18, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
@@ -2901,8 +2909,8 @@ const st = StyleSheet.create({
   adminStatLabel: { color: P.muted, fontSize: 11, lineHeight: 16, fontWeight: '800' },
   adminHero: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#EAF5EE', borderWidth: 1, borderColor: '#D9E9DF', borderRadius: 23, padding: 19 },
   adminEyebrow: { color:P.green, fontSize:9, fontWeight:'900', letterSpacing:1.2, marginBottom:5 },
-  adminTabs: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  adminTab: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1EAE4', minHeight: 48, justifyContent: 'center' },
+  adminTabs: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5, paddingHorizontal: 1 },
+  adminTab: { flexShrink: 0, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1EAE4', minHeight: 48, justifyContent: 'center' },
   adminTabActive: { backgroundColor:P.green, borderColor:P.green },
   adminTabText: { color: P.muted, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   adminTabTextActive: { color:P.white },
@@ -2917,9 +2925,9 @@ const st = StyleSheet.create({
   adminPhotoRow: { flexDirection:'row', gap:10, flexWrap:'wrap', alignItems:'center' },
   adminPhoto: { width:64, height:64, borderRadius:15, backgroundColor:P.pale },
   adminCarPhoto: { width:132, height:82, borderRadius:13, backgroundColor:P.pale },
-  adminActionRow: { flexDirection:'row', gap:9, marginTop:4 },
-  adminApprove: { flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  adminReject: { flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  adminActionRow: { flexDirection:'row', flexWrap:'wrap', gap:9, marginTop:4 },
+  adminApprove: { flex: 1, minWidth: 126, minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  adminReject: { flex: 1, minWidth: 126, minHeight: 52, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   adminActionText: { color:'#FFFFFF', fontWeight:'900', fontSize:12 },
   adminRejectText: { color:'#10432F', fontWeight:'900', fontSize:12 },
   applicationStatusCard: { backgroundColor: '#F0F6F1', borderRadius: 19, padding: 18, gap: 10, borderWidth: 1, borderColor: P.line },
@@ -2961,7 +2969,7 @@ const st = StyleSheet.create({
   driverSubtitle: { color: P.muted, fontSize: 14, lineHeight: 21, marginTop: 1 },
   driverRefresh: { width: 48, height: 48, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   driverRefreshText: { color: P.green, fontSize: 26, fontWeight: '900' },
-  driverModeHint: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderRadius: 22, backgroundColor: '#EAF5EE', borderWidth: 1, borderColor: '#D8E9DE' },
+  driverModeHint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 13, padding: 17, borderRadius: 22, backgroundColor: '#EAF5EE', borderWidth: 1, borderColor: '#D8E9DE' },
   driverModeIcon: { fontSize: 24 },
   driverModeTitle: { color: P.ink, fontSize: 15, lineHeight: 21, fontWeight: '900' },
   driverModeSub: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
@@ -3018,7 +3026,7 @@ const st = StyleSheet.create({
   chatSendText: { color: P.white, fontSize: 19, fontWeight: '900' },
   avatarText: { color: P.green, fontWeight: '900', fontSize: 16 },
   map: { flexShrink: 0, backgroundColor: '#EDF4EF', zIndex: 0, elevation: 0, overflow: 'hidden' },
-  mapControls: { position: 'absolute', right: 14, bottom: 16, gap: 8, alignItems: 'flex-end' },
+  mapControls: { position: 'absolute', right: 14, bottom: 36, gap: 8, alignItems: 'flex-end' },
   locateButton: { width: 50, height: 50, borderRadius: 17, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#17231C', shadowOpacity: 0.10, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   locateButtonText: { color: P.green, fontSize: 22, fontWeight: '900' },
   mapControlRow: { flexDirection: 'column', gap: 6, alignItems: 'center' },
@@ -3031,14 +3039,14 @@ const st = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
   sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -22, zIndex: 20, shadowColor: '#102C1D', shadowOpacity: 0.13, shadowRadius: 22, shadowOffset: { width: 0, height: -7 }, elevation: 12, overflow: 'hidden' },
-  sheetContent: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 38, gap: 13 },
+  sheetContent: { paddingHorizontal: IS_NARROW_SCREEN ? 14 : 18, paddingTop: 10, paddingBottom: 46, gap: 13 },
   sheetIntro: { paddingTop: 2, paddingBottom: 3, gap: 3 },
   sheetTitle: { color: P.ink, fontSize: 27, lineHeight: 33, fontWeight: '900', letterSpacing: -0.8, marginTop: 3 },
   sheetSubtitle: { color: P.muted, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   sheetHandleWrap: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingBottom: 3, zIndex: 21, elevation: 2 },
   sheetHandleHint: { display: 'none' },
   sheetHandle: { width: 38, height: 4, borderRadius: 4, backgroundColor: '#D5DED8', alignSelf: 'center', marginBottom: 3 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 10, rowGap: 8 },
   cityPill: { backgroundColor: P.pale, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20 },
   cityPillText: { color: P.green, fontSize: 11, fontWeight: '800' },
   field: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 15, paddingVertical: 12, backgroundColor: P.white, borderWidth: 1, borderColor: P.line, borderRadius: LadyGoTheme.radius.lg },
@@ -3057,8 +3065,8 @@ const st = StyleSheet.create({
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#EFF7F1', padding: 15, borderRadius: 18, minHeight: 60, borderWidth: 1, borderColor: '#DDEBE2' },
   routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
   sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '900', marginTop: 10, marginBottom: 3 },
-  tariffs: { flexDirection: 'row', gap: 10, marginTop: 3 },
-  tariff: { flex: 1, minHeight: 126, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 21, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 12, gap: 6, backgroundColor: P.white },
+  tariffs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 3 },
+  tariff: { flex: 1, minWidth: IS_NARROW_SCREEN ? '46%' : 88, maxWidth: IS_NARROW_SCREEN ? '48%' : undefined, minHeight: 126, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 21, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 12, gap: 6, backgroundColor: P.white },
   tariffSelected: { borderColor: P.green, backgroundColor: '#F0F8F3', borderWidth: 1.7, elevation: 3, shadowColor: P.green, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   tariffName: { color: P.ink, fontSize: 13, lineHeight: 17, fontWeight: '900', textAlign: 'center', flexShrink: 1 },
@@ -3079,18 +3087,18 @@ const st = StyleSheet.create({
   priceTitle: { color: P.ink, fontWeight: '800', fontSize: 15, lineHeight: 21 },
   priceHint: { color: P.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
   priceValue: { color: P.green, fontWeight: '900', fontSize: 21, lineHeight: 28 },
-  payRow: { flexDirection: 'row', gap: 11 },
-  payOption: { flex: 1, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 18, padding: 14, alignItems: 'center', gap: 8, minHeight: 82, justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  payRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 11 },
+  payOption: { flex: 1, minWidth: 132, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 18, padding: 14, alignItems: 'center', gap: 8, minHeight: 82, justifyContent: 'center', backgroundColor: '#FFFFFF' },
   paySelected: { borderColor: P.green, backgroundColor: P.pale },
   payIcon: { color: P.green, fontSize: 18, fontWeight: '900' },
   payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
   phoneInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, color: P.ink, minHeight: 56, backgroundColor: '#FFFFFF' },
   disabled: { opacity: 0.45 },
   bottomNav: { minHeight: Platform.OS === 'android' ? 82 : 76, flexDirection: 'row', borderTopWidth: 1, borderColor: '#E5ECE7', backgroundColor: P.white, paddingBottom: Platform.OS === 'android' ? 9 : 5, paddingTop: 8, zIndex: 30, elevation: 12 },
-  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, paddingHorizontal: 4, paddingVertical: 5 },
+  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, paddingHorizontal: 2, paddingVertical: 5 },
   navIcon: { width: 42, height: 34, borderRadius: 13, alignItems: 'center', justifyContent: 'center', color: '#87938A', fontSize: 24, fontWeight: '800' },
   navIconActive: { backgroundColor: '#E8F5EC' },
-  navLabel: { color: '#87938A', fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  navLabel: { color: '#87938A', fontSize: IS_NARROW_SCREEN ? 9 : 10, lineHeight: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: '#FFFFFF' },
   searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10, minHeight: 64, borderBottomWidth: 1, borderColor: P.line },
@@ -3102,7 +3110,7 @@ const st = StyleSheet.create({
   suggestionTitle: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
-  pageContent: { paddingHorizontal: 20, paddingTop: 18, gap: 16, paddingBottom: 44 },
+  pageContent: { paddingHorizontal: IS_NARROW_SCREEN ? 15 : 20, paddingTop: 18, gap: 16, paddingBottom: 48 },
   pageTitle: { color: P.ink, fontSize: 27, lineHeight: 34, fontWeight: '900', marginBottom: 4, letterSpacing: -0.65, flexShrink: 1 },
   emptyCard: { alignItems: 'center', padding: 28, backgroundColor: P.white, borderWidth: 1, borderColor: '#E1EAE4', borderRadius: 24, gap: 14, shadowColor: '#14251B', shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   emptyIcon: { color: P.green, fontSize: 38 },
