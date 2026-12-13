@@ -107,7 +107,7 @@ jobs:
               raise SystemExit("No mavenCentral() declarations found in generated Android Gradle files")
           remaining = []
           for path in android.rglob("*"):
-              if path.is_file() and path.suffix in {".gradle", ".kts"} and re.search(r"(?m)^\\s*mavenCentral\\(", path.read_text()):
+              if path.is_file() and path.suffix in {".gradle", ".kts"} and any(line.strip().startswith("mavenCentral(") for line in path.read_text().splitlines()):
                   remaining.append(str(path))
           if remaining:
               raise SystemExit("Maven Central repository declarations remain: " + ", ".join(remaining))
