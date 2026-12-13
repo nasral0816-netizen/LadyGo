@@ -61,7 +61,7 @@ assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pic
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('searchPoint(coordinates, { zoom: 17 })') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex only');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
 assert.ok(!app.includes('@maplibre/maplibre-react-native') && !app.includes('MapLibreMap'), 'Production map renderer is Yandex-only');
-assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Map becomes usable as soon as the native SDK reports readiness');
+assert.ok(app.includes("onMapReady={() => setMapLoadState('ready')}") && app.includes("onMapLoaded={() => setMapLoadState('loaded')}"), 'Map remains in loading state until Yandex confirms visible tiles have loaded');
 assert.ok(app.includes('Avoid moving the native map camera for every small GPS heartbeat'), 'Map camera updates are throttled to avoid GPS jitter');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.ok(app.includes('onMapTouchStart={() => setDriverMapInteracting(true)}') && app.includes('scrollEnabled={!driverMapInteracting}'), 'Driver map gestures do not get intercepted by the parent scroll view');
