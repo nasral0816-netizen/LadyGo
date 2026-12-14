@@ -2755,7 +2755,7 @@ export default function LadyGoApp() {
         {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14 }}><Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text></View>}
         <MapPanel pickup={activeOrder.pickup_lat && activeOrder.pickup_lng ? { latitude: activeOrder.pickup_lat, longitude: activeOrder.pickup_lng } : null}
           destination={activeOrder.destination_lat && activeOrder.destination_lng ? { latitude: activeOrder.destination_lat, longitude: activeOrder.destination_lng } : null}
-          route={[]} driverLocation={driverLocation} mapHeight={300} onLocate={async () => driverLocation} allowPickDestination={false}/>
+          route={[]} driverLocation={driverLocation} mapHeight={380} onLocate={async () => driverLocation} allowPickDestination={false}/>
         <View style={st.orderCard}>
           <View style={st.passengerDriverRow}>
             {driverVehicle?.driver_photo_signed_url ? <Image source={{ uri: driverVehicle.driver_photo_signed_url }} style={st.passengerDriverPhoto} /> : <View style={st.passengerDriverPlaceholder}><Text style={st.passengerDriverInitial}>{(driverVehicle?.display_name || 'В').slice(0,1).toUpperCase()}</Text></View>}
@@ -3005,7 +3005,7 @@ export default function LadyGoApp() {
           </View>
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
-          {order.driver_id === session.user.id && ['accepted','arrived','in_progress','completed'].includes(order.status) && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
+          {order.driver_id === session.user.id && order.status === 'completed' && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
           <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
           {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: P.line, marginTop: 4 }}>
             <View style={{ flex: 1, gap: 3 }}>

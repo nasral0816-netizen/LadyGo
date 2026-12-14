@@ -10,6 +10,7 @@ const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.me
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
+const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214210000_ladygo_hide_driver_fare_until_completion.sql', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const gatewayServer = readFileSync(new URL('../website-download/server.js', import.meta.url), 'utf8');
@@ -90,7 +91,8 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.android.versionCode, 109, 'Android versionCode is 109 for LadyGo 2.0.19');
+assert.equal(config.expo.version, '2.0.20', 'LadyGo release version is 2.0.20');
+assert.equal(config.expo.android.versionCode, 110, 'Android versionCode is 110 for LadyGo 2.0.20');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && !app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Passenger saved-place shortcuts are present and driver dashboard has no redundant map');
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
@@ -147,12 +149,12 @@ assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Drive
 const driverScreenStart = app.indexOf("{tab === 'driver' && profile?.role === 'driver' && (() => {");
 const driverScreenEnd = app.indexOf("{tab === 'apply' &&", driverScreenStart);
 const driverScreen = app.slice(driverScreenStart, driverScreenEnd);
-assert.ok(driverScreen.includes('Заработано за сутки') && driverScreen.includes('fmt(order.price_rub') && driverScreen.includes('Взять с пассажира') && !driverScreen.includes('estimated_price_rub'), 'Driver sees the server-confirmed fare only after accepting and a separate daily earnings total');
+assert.ok(driverScreen.includes('Заработано за сутки') && driverScreen.includes('fmt(order.price_rub') && driverScreen.includes("order.status === 'completed'") && !driverScreen.includes('estimated_price_rub'), 'Driver sees the fare only after trip completion and a separate daily earnings total');
 assert.ok(app.includes("ladygo_get_assigned_passenger_contact") && app.includes("driverPassengerContact?.phone"), 'Driver can access only the assigned passenger contact during an active trip');
 assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includes("supabase.from('orders').select('*').eq('driver_id'"), 'Driver orders are loaded through the sanitized server RPC, not direct table reads');
 assert.ok(!app.includes('p_price: price') && !app.includes('driverPrices'), 'Driver client never reads or sends an order fare when accepting a trip');
 assert.ok(farePrivacyMigration.includes('as restrictive') && farePrivacyMigration.includes('ladygo_get_driver_orders') && farePrivacyMigration.includes("case when o.status = 'completed' then o.price_rub else null end"), 'Database denies direct driver reads from base tables');
-assert.ok(driverFareAndEarningsMigration.includes("o.status in ('accepted', 'arrived', 'in_progress', 'completed') then o.price_rub else null end") && driverFareAndEarningsMigration.includes("'price_rub', v_order.price_rub"), 'Database exposes the fixed fare to the assigned driver immediately after acceptance');
+assert.ok(finalFarePrivacyMigration.includes("case when o.status = 'completed' then o.price_rub else null end") && !finalFarePrivacyMigration.includes("'price_rub', v_order.price_rub"), 'Final database migration keeps driver fare hidden until completion, including the acceptance response');
 assert.ok(driverFareAndEarningsMigration.includes("date_bin(interval '24 hours'") && driverFareAndEarningsMigration.includes("interval '24 hours'") && driverFareAndEarningsMigration.includes('ladygo_get_driver_earnings'), 'Driver earnings reset every 24 hours at Moscow midnight without deleting trip history');
 assert.ok(farePrivacyMigration.includes('returns jsonb') && farePrivacyMigration.includes('ladygo_accept_order') && farePrivacyMigration.includes('ladygo_update_trip_status'), 'Driver RPC responses do not return full order rows with unfinished fares');
 assert.ok(farePrivacyMigration.includes('ladygo_is_order_participant') && farePrivacyMigration.includes('Trip participants can read messages') && farePrivacyMigration.includes('trip participants read tracks'), 'Chat, contact sharing and trip history keep participant access without direct driver SELECT on orders');
