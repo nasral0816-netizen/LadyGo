@@ -43,7 +43,7 @@ assert.ok(app.includes('yandexSuggest') && app.includes('yandexSearchText') && a
 assert.ok(app.includes("action: 'quote'") && app.includes('points: [pickup, destination]') && !app.includes('route_distance_m') && !app.includes('route_duration_s'), 'Passenger quote sends only selected waypoints; the server computes distance and duration');
 assert.ok(pricingService.includes('getRoadRoute') && pricingService.includes('https://router.project-osrm.org/route/v1/driving/') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('if(action==="route")'), 'Pricing and ETA use free server-side OSRM routing without a paid Yandex Router key');
 assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
-assert.ok(app.includes('data.route_points') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map uses server route geometry and blocks approximate-price confirmation');
+assert.ok(app.includes('yandexFindDrivingRoutes') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map draws Yandex MapKit road geometry and blocks approximate-price confirmation');
 assert.ok(pricingService.includes('route_provider:"OSRM / OpenStreetMap"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the free road-routing provider and persists its geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
@@ -67,7 +67,7 @@ assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pic
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
 assert.ok(app.includes("from 'expo-yandex-mapkit'") && app.includes('YandexMapView') && app.includes('trafficVisible'), 'Production map renderer uses the native Yandex MapKit map and traffic layer');
-assert.ok(app.includes('onDidFinishRenderingMapFully={() => setMapLoadState(\'loaded\')}') && app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'Map loading and failure states use MapLibre native events');
+assert.ok(app.includes('onMapLoaded') && app.includes('onMapReady') && app.includes("setMapLoadState('loaded')"), 'Map loading and ready states use native Yandex MapKit events');
 assert.ok(app.includes('cameraRef.current.fitMarkers') && app.includes('cameraRef.current.setCenter') && app.includes('cameraRef.current.setZoom'), 'Yandex MapKit camera frames routes, follows GPS and supports zoom controls');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload decoder is defined in the production app');
@@ -132,7 +132,7 @@ assert.ok(app.includes('userPosition: { latitude: Number(origin.latitude), longi
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit only');
 assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('yandexSearchText'), 'Forward address search uses Yandex MapKit search only and returns an empty result on failure');
 assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
-assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('limit: \'12\''), 'Photon address search is bounded to twelve results');
+assert.ok(app.includes('yandexSuggest') && app.includes('.slice(0, 10)'), 'Yandex address suggestions are bounded to ten native results');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
