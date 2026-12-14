@@ -494,7 +494,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         }}><Text style={st.mapControlText}>−</Text></TouchableOpacity>
       </View>
     </View>
-    <View style={st.mapLabel}><View style={st.liveDot}/><Text style={st.mapLabelText}>Яндекс Карты{mapLoadState === 'loaded' ? '' : ' · загрузка'}</Text></View>
+    <View style={st.mapLabel}><View style={st.liveDot}/><View style={{ gap: 2 }}><Text style={st.mapLabelText}>Яндекс Карты{mapLoadState === 'loaded' ? '' : ' · загрузка'}</Text>{route?.length > 1 && <Text style={{ color: P.muted, fontSize: 9, fontWeight: '600' }}>Маршрут OSRM · © OpenStreetMap contributors</Text>}</View></View>
   </Animated.View>;
 }
 
@@ -3268,7 +3268,7 @@ const st = StyleSheet.create({
   mapControlText: { color: P.ink, fontSize: 21, lineHeight: 27, fontWeight: '800' },
   mapControlTextActive: { color: P.white },
   locateText: { color: P.green, fontSize: 22, fontWeight: '800' },
-  mapLabel: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, elevation: 2, borderWidth: 1, borderColor: P.line },
+  mapLabel: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, elevation: 2, borderWidth: 1, borderColor: P.line },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
   sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -22, zIndex: 20, shadowColor: '#102C1D', shadowOpacity: 0.13, shadowRadius: 22, shadowOffset: { width: 0, height: -7 }, elevation: 12, overflow: 'hidden' },
