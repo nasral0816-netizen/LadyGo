@@ -2147,7 +2147,8 @@ export default function LadyGoApp() {
       latitude,
       longitude,
       label: place.address,
-      detail: place.label
+      detail: place.label,
+      includeDetail: false
     });
   };
 
