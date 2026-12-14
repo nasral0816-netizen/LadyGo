@@ -46,7 +46,8 @@ assert.ok(app.includes("action: 'quote'") && app.includes('points: [pickup, dest
 assert.ok(pricingService.includes('getRoadRoute') && pricingService.includes('https://router.project-osrm.org/route/v1/driving/') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('if(action==="route")'), 'Pricing and ETA use free server-side OSRM routing without a paid Yandex Router key');
 assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
 assert.ok(app.includes('yandexFindDrivingRoutes') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map draws Yandex MapKit road geometry and blocks approximate-price confirmation');
-assert.ok(app.includes('const [rideOptions, setRideOptions] = useState([])') && app.includes('options: rideOptions') && app.includes('child_seat') && app.includes('quiet_ride'), 'Taxi extras are sent into the server-authoritative quote and recalculate the fare');
+assert.ok(!app.includes('rideOptions') && !app.includes('Дополнительно') && !app.includes('options: rideOptions'), 'Passenger order form has no extra options');
+assert.ok(pricingService.includes('tariffMultiplier = tariffId === "comfort" ? 1.20 : tariffId === "comfort_plus" ? 1.25 : 1') && pricingService.includes('pricingTariffId') && pricingService.includes('femaleFare*tariffMultiplier'), 'Child and delivery fares are calculated from the Female tariff at +20% and +25%');
 assert.ok(pricingService.includes('route_provider:"OSRM / OpenStreetMap"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the free road-routing provider and persists its geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
@@ -82,9 +83,9 @@ assert.ok(app.includes("const shown = active.length ? active") && app.includes("
 assert.ok(app.includes('Back returns to the active trip when one exists') && app.includes("setTab(hasActiveTrip ? 'orders' : 'ride')"), 'Android back navigation cannot expose the new-order form while a trip is active');
 assert.ok(app.includes('Passenger ETA is derived from the latest driver GPS point') && app.includes("supabase.functions.invoke('pricing-service', { body: { action: 'route', points: [origin, pickupPoint] } })") && app.includes('driverEta.minutes'), 'Passenger arrival time is based on live driver GPS and an OSRM road route, never a fixed estimate');
 assert.ok(app.includes('driverLocationFresh') && app.includes('<= 90000'), 'Stale driver GPS is discarded instead of leaving a misleading arrival estimate on screen');
-assert.ok(!app.includes("['orders','clock','Статус'") && app.includes("['notifications','bell','Уведомления'"), 'Standalone Status navigation is removed; trip state is opened automatically');
+assert.ok(app.includes("['orders','clock','Статус'") && app.includes("['notifications','bell','Уведомления'"), 'Passenger Status and Notifications navigation are available');
 assert.ok(app.includes("setPickupText(resolvedAddress || 'Адрес не найден — уточните точку на карте')") && !app.includes('coordinateFallback'), 'Pickup never displays raw coordinates when reverse geocoding fails');
-assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
+assert.ok(app.includes("setOfferSecondsLeft(15)") && app.includes("useState(15)"), 'Driver offer timer is 15 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
@@ -97,7 +98,7 @@ assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function Scre
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && !app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Passenger saved-place shortcuts are present and driver dashboard has no redundant map');
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
 assert.ok(!app.includes('Доступность карты зависит от сети') && !app.includes('карта не загрузилась'), 'No obsolete map-network warning remains in app UI');
-assert.ok(app.includes('route={[]}') && app.includes('mapHeight={380}') && app.includes('YandexMapView'), 'Active passenger trip renders its route on a native Yandex MapKit map');
+assert.ok(app.includes('route={[]}') && app.includes('mapHeight={380}') && app.includes('YandexMapView') && app.includes('Math.min(520, Math.max(340, Dimensions.get(\'window\').height * 0.56))'), 'Passenger booking map is enlarged and active trips use native Yandex MapKit');
 assert.ok(app.includes('title={activeOrder ? "Ваша поездка" : "История поездок"}') && app.includes('title="Уведомления"') && app.includes('title={active[0] ? "Текущая поездка" : "Панель водителя"}') && app.includes('title="Анкета водителя"') && app.includes('title="Поддержка"') && app.includes('title="Профиль"'), 'Passenger, driver and account screens use the shared screen-header system');
 assert.ok(app.includes('Linking.openSettings()') && app.includes('Избранные адреса'), 'Profile exposes real system settings and saved-place shortcuts');
 assert.ok(app.includes("tab === 'settings'") && app.includes('Notifications.getPermissionsAsync()') && app.includes('Location.getForegroundPermissionsAsync()') && app.includes('ImagePicker.getCameraPermissionsAsync()'), 'Settings screen reads actual notification, location and camera permission states');
