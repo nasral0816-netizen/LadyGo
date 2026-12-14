@@ -888,11 +888,17 @@ export default function LadyGoApp() {
     return () => clearInterval(timer);
   }, [session?.user?.id, profile?.role, loadOrders]);
 
+  const activeTripScreenRef = useRef(false);
   useEffect(() => {
-    if (activeOrder?.driver_id && ['accepted','arrived','in_progress'].includes(activeOrder.status)) {
+    const hasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
+    if (hasActiveTrip) {
+      activeTripScreenRef.current = true;
       setTab('orders');
+    } else if (activeTripScreenRef.current) {
+      activeTripScreenRef.current = false;
+      setTab('ride');
     }
-  }, [activeOrder?.driver_id, activeOrder?.status]);
+  }, [activeOrder?.id, activeOrder?.status]);
 
   // New-order dispatch and offer retries are handled by trusted database triggers.
   // The RPC is service_role-only; calling it from a passenger client caused avoidable 403s.
@@ -2573,7 +2579,7 @@ export default function LadyGoApp() {
         {renderTripChat()}
       </>}
       {!activeOrder && orders.length === 0 ? <View style={st.emptyCard}><IconTile size={58}><LineIcon name="car" size={28}/></IconTile><Text style={st.heading}>История поездок пока пуста</Text><Text style={st.muted}>Здесь появятся реальные завершённые и отменённые заказы.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
-        orders.map(o => {
+        !activeOrder && orders.map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
@@ -2957,7 +2963,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {[['ride','pin','Поездки',() => setTab('ride')],['orders','clock','Статус',() => { setTab('orders'); loadOrders(); }],['support','chat','Чат',() => { setTab('support'); loadMyTickets(); }],['profile','user','Профиль',() => setTab('profile')]].map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {[['ride','pin','Поездки',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],['profile','user','Профиль',() => setTab('profile')]].map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
     </View>
     {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
       <View style={st.offerCard}>
