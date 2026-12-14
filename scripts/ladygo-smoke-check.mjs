@@ -66,7 +66,7 @@ assert.ok(!app.includes('geoapify.com') && app.includes('Яндекс Карты
 assert.ok(app.includes('unwrapFunctionError') && app.includes('response.clone().text()') && app.includes('JSON.parse(body)'), 'Edge Function response bodies are surfaced even when the response is not valid JSON');
 assert.ok(app.includes('Сервис расчёта стоимости временно недоступен') && app.includes('FunctionsRelayError') && app.includes('FunctionsFetchError'), 'Pricing failures distinguish server errors from connectivity errors');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
-assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
+assert.ok(app.includes('let searchOrigin = pickup') && app.includes('findAddresses(query, searchOrigin)'), 'Address search uses the selected pickup or cached device GPS as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
