@@ -551,6 +551,7 @@ export default function LadyGoApp() {
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   useEffect(() => {
+    activeTripScreenRef.current = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
     if (profile?.role === 'passenger' && activeOrder && ['new', 'accepted', 'arrived', 'in_progress'].includes(activeOrder.status)) {
       setTab('orders');
     }
@@ -2589,7 +2590,7 @@ export default function LadyGoApp() {
           <Text style={{ color: P.muted, fontSize: 10 }}>Статус поездки обновляется автоматически.</Text>
         </View>
         <View style={st.rowBetween}>
-          <Text style={st.orderPrice}>{fmt(activeOrder.price_rub||activeOrder.estimated_price_rub||0)}</Text>
+          {activeOrder.status === 'completed' && <Text style={st.orderPrice}>{fmt(activeOrder.price_rub||activeOrder.estimated_price_rub||0)}</Text>}
           {activeOrder.status==='new' ? <Text style={{color:P.green,fontWeight:'800'}}>Ищем водителя…</Text> : null}
         </View>
         {['new','accepted','arrived','in_progress'].includes(activeOrder.status) && <TouchableOpacity onPress={()=>cancelOrder(activeOrder)}><Text style={st.cancelText}>Отменить поездку</Text></TouchableOpacity>}
