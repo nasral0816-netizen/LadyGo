@@ -279,7 +279,7 @@ function formatStreetFirstAddress(result) {
   const lowerPrimary = streetOrPlace.toLocaleLowerCase();
   const exactIndex = lowerFull.indexOf(lowerPrimary);
   const remainder = exactIndex >= 0
-    ? (fullAddress.slice(0, exactIndex) + fullAddress.slice(exactIndex + streetOrPlace.length)).replace(/^[,\\s]+|[,\\s]+$/g, '').trim()
+    ? (fullAddress.slice(0, exactIndex) + fullAddress.slice(exactIndex + streetOrPlace.length)).replace(/^[,\s]+|[,\s]+$/g, '').trim()
     : fullAddress;
   return remainder ? streetOrPlace + ', ' + remainder : streetOrPlace;
 }
@@ -1835,30 +1835,28 @@ export default function LadyGoApp() {
         if (error) throw error;
         setDriverOnline(true);
         Alert.alert('Вы на линии', 'LadyGo ищет заказы рядом с вами.');
-        // Push registration is best-effort: a temporary Expo push service issue
-        // must never prevent the driver from going online.
+        // Push registration runs separately: a slow Expo push endpoint must not
+        // keep the shift button spinning after the server accepted the online state.
         if (!pushTokenRef.current && Device.isDevice) {
-          try {
+          Promise.resolve().then(async () => {
             let pushPermission = await Notifications.getPermissionsAsync();
             if (pushPermission.status !== 'granted') {
               pushPermission = await Notifications.requestPermissionsAsync();
             }
-            if (pushPermission.status === 'granted') {
-              const tokenResult = await Notifications.getExpoPushTokenAsync({
-                projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
-              });
-              if (tokenResult?.data) {
-                const { error: tokenError } = await supabase.rpc('ladygo_register_push_token', {
-                  p_expo_push_token: tokenResult.data,
-                  p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
-                });
-                if (tokenError) console.warn('LadyGo driver push registration failed:', tokenError.message);
-                else pushTokenRef.current = tokenResult.data;
-              }
-            }
-          } catch (pushError) {
+            if (pushPermission.status !== 'granted') return;
+            const tokenResult = await Notifications.getExpoPushTokenAsync({
+              projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
+            });
+            if (!tokenResult?.data) return;
+            const { error: tokenError } = await supabase.rpc('ladygo_register_push_token', {
+              p_expo_push_token: tokenResult.data,
+              p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+            });
+            if (tokenError) throw tokenError;
+            pushTokenRef.current = tokenResult.data;
+          }).catch(pushError => {
             console.warn('LadyGo driver push registration deferred:', pushError?.message || pushError);
-          }
+          });
         }
         await loadDriverOrders();
       }
