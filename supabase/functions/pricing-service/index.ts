@@ -40,7 +40,24 @@ Deno.serve(async req=>{
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
   const body=await req.json(),requestedCity=String(body.city_id||"russia_default"),tariffId=String(body.tariff_id||"standard"),action=String(body.action||"quote");
-  if(action==="create_order"){
+  if(action==="quote"){
+     const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",who.user.id).maybeSingle();
+     if(profileError)throw profileError;
+     if(profile?.role==="driver"){
+       const [pendingOffer,activeTrip]=await Promise.all([
+         db.from("order_offers").select("id").eq("driver_id",who.user.id).eq("status","pending")
+           .gt("expires_at",new Date().toISOString()).limit(1).maybeSingle(),
+         db.from("orders").select("id").eq("driver_id",who.user.id)
+           .in("status",["accepted","arrived","in_progress"]).limit(1).maybeSingle()
+       ]);
+       if(pendingOffer.error)throw pendingOffer.error;
+       if(activeTrip.error)throw activeTrip.error;
+       if(pendingOffer.data||activeTrip.data){
+         return json({error:"Расчёт стоимости недоступен водителю до завершения назначенного заказа."},403);
+       }
+     }
+   }
+   if(action==="create_order"){
     let quoteId=String(body.price_token??"");
     const pickup={latitude:Number(body.pickup_lat),longitude:Number(body.pickup_lng)};
     const destination={latitude:Number(body.destination_lat),longitude:Number(body.destination_lng)};
@@ -276,6 +293,7 @@ Deno.serve(async req=>{
     const {error:consumeError}=await db.from("price_quotes").update({consumed_at:new Date().toISOString()}).eq("id",q.id);
     if(consumeError)throw consumeError;
   }
+  if(waitOrder)return json({ok:true,status:"wait_adjusted"});
   return json({price_token:q.id,amount_rub:q.amount_rub,expires_at:q.expires_at,breakdown,route_estimated:route.estimated===true,route_points:safeRoutePoints});
  }catch(e){console.error("pricing-service",e);const message=e instanceof Error?e.message:"Ошибка расчёта цены.";return json({error:message},400);}
 });
