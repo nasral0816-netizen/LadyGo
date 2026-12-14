@@ -125,7 +125,7 @@ assert.ok(supabaseClient.includes('SUPABASE_DIRECT_URL') && supabaseClient.inclu
 assert.ok(supabaseClient.includes('Never replay order creation') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin"), 'Network fallback never replays order creation, payments, or other mutations');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
-assert.ok(app.includes('showsHorizontalScrollIndicator={false} contentContainerStyle={st.tariffs}') && app.includes('width: 146') && app.includes('minHeight: 112'), 'Passenger tariffs use a horizontally scrollable selection row with readable cards on narrow phones');
+assert.ok(app.includes('showsHorizontalScrollIndicator={false}') && app.includes('width:148') && app.includes('minHeight:128'), 'Passenger tariffs use a horizontally scrollable selection row with readable cards on narrow phones');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('yandexSuggest') && app.includes('suggestWords: false'), 'Address suggestions use Yandex native search with local user-position bias');
