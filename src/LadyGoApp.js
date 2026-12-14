@@ -3022,6 +3022,7 @@ export default function LadyGoApp() {
       {[
         ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
         ['orders','clock','История',() => setTab('orders')],
+        ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
         ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
         ['profile','user','Профиль',() => setTab('profile')]
       ].map(([id,icon,label,action]) => {
