@@ -49,12 +49,12 @@ async function openLadyGoNavigator(order, currentLocation) {
     return;
   }
   try {
-    // Open Yandex Navigator directly; if it is not installed Android falls
-    // back to the pre-filled Yandex Maps route.
-    const canOpenNavigator = await Linking.canOpenURL(urls.nativeUrl).catch(() => false);
-    await Linking.openURL(canOpenNavigator ? urls.nativeUrl : urls.webUrl);
+    // Attempt the native Navigator URI directly. Android can resolve installed
+    // URI handlers even when canOpenURL is restricted by package visibility.
+    await Linking.openURL(urls.nativeUrl);
   } catch (error) {
     try {
+      // The Maps universal URL keeps the already-filled origin and destination.
       await Linking.openURL(urls.webUrl);
     } catch (fallbackError) {
       Alert.alert('Не удалось открыть маршрут', 'Проверьте подключение и установку Яндекс Карт или Яндекс Навигатора.');
@@ -289,8 +289,10 @@ async function findAddresses(query, userPosition = null) {
   // A city typed after the street is an explicit search constraint. Put it
   // first for Yandex and remove the current-location bias in that case.
   const parts = clean.split(/[,;]+/).map(part => part.trim()).filter(Boolean);
-  const explicitCity = parts.length > 1 ? parts[parts.length - 1] : '';
-  const addressPart = parts.length > 1 ? parts.slice(0, -1).join(', ') : clean;
+  // A trailing number is usually a building/house number, not a city.
+  const lastPart = parts.length > 1 ? parts[parts.length - 1] : '';
+  const explicitCity = parts.length > 1 && lastPart && !/\\d/.test(lastPart) ? lastPart : '';
+  const addressPart = explicitCity ? parts.slice(0, -1).join(', ') : clean;
   const searchText = explicitCity ? explicitCity + ', ' + addressPart : clean;
   const origin = explicitCity ? null : (userPosition || { latitude: 43.9052, longitude: 42.7168 });
   try {
@@ -322,8 +324,9 @@ async function findAddresses(query, userPosition = null) {
       const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
         || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-      const label = String(resolved?.formattedAddress || item?.title || resolved?.name || searchText).trim();
-      const detail = String(item?.subtitle || resolved?.name || 'Яндекс Карты').trim();
+      // Keep the street/building as the primary line and city/region as secondary.
+      const label = String(item?.title || resolved?.name || addressPart || searchText).trim();
+      const detail = String(item?.subtitle || resolved?.formattedAddress || 'Яндекс Карты').trim();
       return {
         id: 'yandex:' + index + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5),
         label, detail, latitude, longitude
@@ -927,6 +930,13 @@ export default function LadyGoApp() {
 
   const activeTripScreenRef = useRef(false);
   useEffect(() => {
+    // Only the passenger workspace follows the passenger's active order.
+    // Driver accounts may also have passenger history; it must never steal
+    // the selected driver workspace or redirect its bottom navigation.
+    if (profile?.role !== 'passenger') {
+      activeTripScreenRef.current = false;
+      return;
+    }
     const hasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
     if (hasActiveTrip) {
       activeTripScreenRef.current = true;
@@ -935,7 +945,7 @@ export default function LadyGoApp() {
       activeTripScreenRef.current = false;
       setTab('ride');
     }
-  }, [activeOrder?.id, activeOrder?.status]);
+  }, [activeOrder?.id, activeOrder?.status, profile?.role]);
 
   // New-order dispatch and offer retries are handled by trusted database triggers.
   // The RPC is service_role-only; calling it from a passenger client caused avoidable 403s.
