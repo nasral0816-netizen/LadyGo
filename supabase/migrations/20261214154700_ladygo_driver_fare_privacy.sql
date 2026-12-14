@@ -443,3 +443,46 @@ with check (
       and o.status = 'completed'
   )
 );
+
+-- A driver with a pending offer or an assigned active trip cannot create a
+-- simultaneous passenger order, including through a direct RPC or a stale quote token.
+create or replace function public.ladygo_prevent_driver_second_active_trip()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.status = 'new' and exists (
+    select 1
+    from public.profiles p
+    where p.id = new.passenger_id
+      and p.role = 'driver'
+      and (
+        exists (
+          select 1
+          from public.orders o
+          where o.driver_id = new.passenger_id
+            and o.status in ('accepted', 'arrived', 'in_progress')
+        )
+        or exists (
+          select 1
+          from public.order_offers oo
+          where oo.driver_id = new.passenger_id
+            and oo.status = 'pending'
+            and oo.expires_at > now()
+        )
+      )
+  ) then
+    raise exception 'У вас уже есть активное назначение водителя. Завершите текущую поездку, прежде чем создавать новый заказ.';
+  end if;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists orders_prevent_driver_second_active_trip on public.orders;
+create trigger orders_prevent_driver_second_active_trip
+before insert on public.orders
+for each row
+execute function public.ladygo_prevent_driver_second_active_trip();
