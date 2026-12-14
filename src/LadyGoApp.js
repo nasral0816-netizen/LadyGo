@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, KeyboardAvoidingView, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, RefreshControl
 } from 'react-native';
-import { Map as MapLibreMap, Camera as MapLibreCamera, Marker as MapLibreMarker, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { YandexMapView, Marker as YandexMarker, Polyline as YandexPolyline, suggest as yandexSuggest, searchText as yandexSearchText, searchPoint as yandexSearchPoint, resolveURI as yandexResolveURI, findDrivingRoutes as yandexFindDrivingRoutes } from 'expo-yandex-mapkit';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -261,30 +261,15 @@ async function withLocationTimeout(promise, timeoutMessage, timeoutMs = 5500) {
   }
 }
 
-function formatOpenStreetMapAddress(properties = {}) {
-  const street = [properties.street, properties.housenumber].filter(Boolean).join(', ');
-  const locality = [properties.city, properties.district, properties.county].filter(Boolean);
-  const region = [properties.state, properties.country].filter(Boolean);
-  return [...new Set([street, ...locality, ...region].filter(Boolean))].join(', ')
-    || String(properties.name || '').trim();
-}
-
 async function reverseGeocodeAddress(point) {
   const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
     || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return '';
   try {
-    const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), lang: 'ru' });
-    const response = await fetch('https://photon.komoot.io/reverse?' + params.toString(), {
-      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' },
-      signal: AbortSignal.timeout(9000)
-    });
-    if (!response.ok) throw new Error('Photon reverse geocoder HTTP ' + response.status);
-    const payload = await response.json();
-    const feature = payload?.features?.[0];
-    return feature ? formatOpenStreetMapAddress(feature.properties || {}) : '';
+    const results = await yandexSearchPoint({ latitude, longitude }, { resultPageSize: 1, zoom: 16 });
+    return String(results?.[0]?.formattedAddress || results?.[0]?.name || '').trim();
   } catch (error) {
-    console.warn('LadyGo OpenStreetMap reverse geocoding failed:', error?.message || error);
+    console.warn('LadyGo Yandex reverse geocoding failed:', error?.message || error);
     return '';
   }
 }
@@ -293,40 +278,46 @@ async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
-  const explicitlyNamedOutsideCity = /ставрополь|москва|краснодар|ростов-на-дону|сочи|нальчик|владикавказ|грозный|черкесск|махачкала/i.test(clean);
-  const kmvBounds = { southWest: { latitude: 43.55, longitude: 42.05 }, northEast: { latitude: 44.35, longitude: 43.55 } };
-  const inKmv = point => explicitlyNamedOutsideCity ||
-    (point.latitude >= kmvBounds.southWest.latitude && point.latitude <= kmvBounds.northEast.latitude &&
-     point.longitude >= kmvBounds.southWest.longitude && point.longitude <= kmvBounds.northEast.longitude);
   try {
-    const params = new URLSearchParams({
-      q: clean, limit: '12', lang: 'ru',
-      lat: String(Number(origin.latitude)), lon: String(Number(origin.longitude)), zoom: '12'
+    const suggestions = await yandexSuggest(clean, {
+      userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) },
+      types: ['geo'],
+      suggestWords: false
     });
-    const response = await fetch('https://photon.komoot.io/api/?' + params.toString(), {
-      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' },
-      signal: AbortSignal.timeout(9000)
-    });
-    if (!response.ok) throw new Error('Photon address search HTTP ' + response.status);
-    const payload = await response.json();
-    const features = Array.isArray(payload?.features) ? payload.features : [];
-    const unique = [...new Map(features.map((feature, index) => {
-      const coordinates = feature?.geometry?.coordinates || [];
-      const longitude = Number(coordinates[0]), latitude = Number(coordinates[1]);
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !inKmv({ latitude, longitude })) return null;
-      const properties = feature.properties || {};
-      const label = formatOpenStreetMapAddress(properties) || clean;
-      const entry = {
-        id: String(properties.osm_type || 'place') + ':' + String(properties.osm_id || index),
-        label,
-        detail: [properties.type, properties.country].filter(Boolean).join(' · ') || 'OpenStreetMap',
-        latitude, longitude
+    const results = await Promise.all((Array.isArray(suggestions) ? suggestions : []).slice(0, 10).map(async (item, index) => {
+      let point = item?.center || null;
+      let resolved = null;
+      if (!point && item?.uri) {
+        try {
+          const matches = await yandexResolveURI(item.uri, {
+            userPosition: origin, searchTypes: ['geo'], resultPageSize: 1
+          });
+          resolved = matches?.[0] || null;
+          point = resolved?.point || null;
+        } catch (_) {}
+      }
+      if (!point) {
+        try {
+          const matches = await yandexSearchText(item?.searchText || item?.title || clean, {
+            userPosition: origin, searchTypes: ['geo'], resultPageSize: 1
+          });
+          resolved = matches?.[0] || null;
+          point = resolved?.point || null;
+        } catch (_) {}
+      }
+      const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+      const label = String(item?.title || resolved?.name || resolved?.formattedAddress || clean).trim();
+      const detail = String(item?.subtitle || resolved?.formattedAddress || 'Яндекс Карты').trim();
+      return {
+        id: 'yandex:' + index + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5),
+        label, detail, latitude, longitude
       };
-      return [label.toLowerCase() + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5), entry];
-    }).filter(Boolean)).values()];
-    return unique.slice(0, 12);
+    }));
+    return results.filter(Boolean).slice(0, 12);
   } catch (error) {
-    console.warn('LadyGo OpenStreetMap address search failed:', error?.message || error);
+    console.warn('LadyGo Yandex address search failed:', error?.message || error);
     return [];
   }
 }
@@ -337,112 +328,124 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   const [is3D, setIs3D] = useState(false);
   const [mapLoadState, setMapLoadState] = useState('loading');
   const [mapAttempt, setMapAttempt] = useState(0);
+  const [nativeRoute, setNativeRoute] = useState([]);
   const mapCenter = driverLocation || pickup || destination || { latitude: 43.9052, longitude: 42.7168 };
-  const validRoute = Array.isArray(route) ? route.map(point => ({
+  const suppliedRoute = Array.isArray(route) ? route.map(point => ({
     latitude: Number(point?.latitude), longitude: Number(point?.longitude)
   })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180) : [];
-  const routeGeoJson = {
-    type: 'FeatureCollection',
-    features: validRoute.length > 1 ? [{
-      type: 'Feature', properties: {},
-      geometry: { type: 'LineString', coordinates: validRoute.map(point => [point.longitude, point.latitude]) }
-    }] : []
-  };
+  const validRoute = suppliedRoute.length > 1 ? suppliedRoute : nativeRoute;
 
   useEffect(() => {
     if (mapLoadState === 'loaded' || mapLoadState === 'failed') return;
-    const timeout = setTimeout(() => setMapLoadState('failed'), 18000);
+    const timeout = setTimeout(() => setMapLoadState('failed'), 20000);
     return () => clearTimeout(timeout);
   }, [mapLoadState, mapAttempt]);
 
   useEffect(() => {
+    let alive = true;
+    if (suppliedRoute.length > 1 || !pickup || !destination) {
+      setNativeRoute([]);
+      return () => { alive = false; };
+    }
+    yandexFindDrivingRoutes([
+      { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) },
+      { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
+    ], { vehicleType: 'taxi' }).then(routes => {
+      if (!alive) return;
+      const points = routes?.[0]?.points || [];
+      setNativeRoute(points.map(point => ({
+        latitude: Number(point.latitude), longitude: Number(point.longitude)
+      })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)));
+    }).catch(error => {
+      if (alive) {
+        setNativeRoute([]);
+        console.warn('LadyGo Yandex road route unavailable:', error?.message || error);
+      }
+    });
+    return () => { alive = false; };
+  }, [pickup?.latitude, pickup?.longitude, destination?.latitude, destination?.longitude, suppliedRoute.length]);
+
+  useEffect(() => {
     if (!cameraRef.current || mapLoadState !== 'loaded') return;
-    if (!driverLocation && validRoute.length > 1) {
-      const latitudes = validRoute.map(point => point.latitude);
-      const longitudes = validRoute.map(point => point.longitude);
-      cameraRef.current.fitBounds(
-        [Math.min(...longitudes), Math.min(...latitudes), Math.max(...longitudes), Math.max(...latitudes)],
-        { top: 72, right: 56, bottom: 72, left: 56 },
-        650
-      );
+    if (!driverLocation && pickup && destination) {
+      cameraRef.current.fitMarkers([
+        { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) },
+        { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
+      ], { durationSeconds: 0.55, edgePadding: { top: 54, right: 48, bottom: 76, left: 48 } }).catch(() => {});
       return;
     }
     const latitude = Number(mapCenter.latitude), longitude = Number(mapCenter.longitude);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-    cameraRef.current.easeTo({ center: [longitude, latitude], zoom: driverLocation ? 16 : zoom, pitch: is3D ? 45 : 0, duration: 450 });
+    cameraRef.current.setCenter({
+      latitude, longitude, zoom: driverLocation ? 16 : zoom, tilt: is3D ? 38 : 0
+    }, { durationSeconds: 0.45 }).catch(() => {});
   }, [mapLoadState, mapAttempt, pickup?.latitude, pickup?.longitude, destination?.latitude,
     destination?.longitude, driverLocation?.latitude, driverLocation?.longitude,
-    validRoute.length, route?.[0]?.latitude, route?.[0]?.longitude,
-    route?.[route.length - 1]?.latitude, route?.[route.length - 1]?.longitude, is3D]);
+    validRoute.length, is3D]);
 
   const retryMap = () => { setMapLoadState('loading'); setMapAttempt(value => value + 1); };
   const handleLocate = async () => {
     const point = await onLocate?.();
     const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
     if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-      cameraRef.current?.easeTo({ center: [longitude, latitude], zoom: 17, duration: 450 });
+      cameraRef.current?.setCenter({ latitude, longitude, zoom: 17, tilt: 0 }, { durationSeconds: 0.45 }).catch(() => {});
     }
   };
 
   return <Animated.View collapsable={false} onTouchStart={onMapTouchStart} onTouchEnd={onMapTouchEnd} onTouchCancel={onMapTouchEnd} style={[st.map, { height: mapHeight }]}>
-    <MapLibreMap
-      key={'maplibre-' + mapAttempt}
+    <YandexMapView
+      key={'yandex-mapkit-' + mapAttempt}
+      ref={cameraRef}
       style={{ flex: 1 }}
-      mapStyle="https://tiles.openfreemap.org/styles/liberty"
-      attribution
-      logo={false}
-      compass
-      compassPosition={{ top: 16, right: 16 }}
-      onDidFinishLoadingMap={() => setMapLoadState('ready')}
-      onDidFinishRenderingMapFully={() => setMapLoadState('loaded')}
-      onDidFailLoadingMap={() => setMapLoadState('failed')}
-      onPress={event => {
+      cameraPosition={{
+        latitude: Number(mapCenter.latitude) || 43.9052,
+        longitude: Number(mapCenter.longitude) || 42.7168,
+        zoom: driverLocation ? 16 : zoom,
+        tilt: is3D ? 38 : 0
+      }}
+      mapType="vector"
+      trafficVisible
+      showUserPosition={false}
+      rotateGesturesEnabled={false}
+      tiltGesturesEnabled={false}
+      minZoom={3}
+      maxZoom={20}
+      onMapReady={() => setMapLoadState('ready')}
+      onMapLoaded={() => setMapLoadState('loaded')}
+      onMapPress={event => {
         if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
-        const lngLat = event?.nativeEvent?.lngLat;
-        if (Array.isArray(lngLat) && lngLat.length >= 2) onPickDestination({
-          latitude: Number(lngLat[1]), longitude: Number(lngLat[0])
+        const point = event?.nativeEvent?.point;
+        if (point) onPickDestination({
+          latitude: Number(point.latitude), longitude: Number(point.longitude)
         });
       }}
     >
-      <MapLibreCamera
-        ref={cameraRef}
-        initialViewState={{
-          center: [Number(mapCenter.longitude) || 42.7168, Number(mapCenter.latitude) || 43.9052],
-          zoom: 15, pitch: 0
-        }}
-        minZoom={3}
-        maxZoom={20}
-      />
-      {validRoute.length > 1 && <GeoJSONSource id="ladygo-route" data={routeGeoJson}>
-        <Layer id="ladygo-route-line" type="line" style={{
-          lineColor: P.green, lineWidth: 5, lineCap: 'round', lineJoin: 'round'
-        }} />
-      </GeoJSONSource>}
-      {pickup && <MapLibreMarker lngLat={[Number(pickup.longitude), Number(pickup.latitude)]} anchor="center">
-        <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 32, height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
+      {validRoute.length > 1 && <YandexPolyline points={validRoute} strokeColor={P.green} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2}/>}
+      {pickup && <YandexMarker point={{ latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) }} identifier="ladygo-pickup" zIndex={10}>
+        <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, elevation: 4 }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>А</Text>
         </View>
-      </MapLibreMarker>}
-      {destination && <MapLibreMarker lngLat={[Number(destination.longitude), Number(destination.latitude)]} anchor="center">
-        <View style={{ backgroundColor: '#26382D', borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 32, height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
+      </YandexMarker>}
+      {destination && <YandexMarker point={{ latitude: Number(destination.latitude), longitude: Number(destination.longitude) }} identifier="ladygo-destination" zIndex={11}>
+        <View style={{ backgroundColor: '#26382D', borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, elevation: 4 }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Б</Text>
         </View>
-      </MapLibreMarker>}
-      {driverLocation && <MapLibreMarker lngLat={[Number(driverLocation.longitude), Number(driverLocation.latitude)]} anchor="center">
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 2, borderColor: P.green, padding: 6, elevation: 4 }}>
-          <LineIcon name="car" size={23} />
+      </YandexMarker>}
+      {driverLocation && <YandexMarker point={{ latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }} identifier="ladygo-driver" zIndex={20}>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 2, borderColor: P.green, padding: 7, elevation: 5 }}>
+          <LineIcon name="car" size={23} color={P.green}/>
         </View>
-      </MapLibreMarker>}
-    </MapLibreMap>
+      </YandexMarker>}
+    </YandexMapView>
     {mapLoadState !== 'loaded' && <View style={{
       position: 'absolute', top: '38%', left: 22, right: 22, alignItems: 'center',
       padding: 17, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.97)',
       borderWidth: 1, borderColor: P.line, gap: 10
     }}>
-      {mapLoadState !== 'failed' && <ActivityIndicator color={P.green} />}
+      {mapLoadState !== 'failed' && <ActivityIndicator color={P.green}/>}
       <Text style={{ color: P.ink, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
-        {mapLoadState === 'failed' ? 'Не удалось загрузить карту. Проверь подключение и повтори попытку.' : 'Загружаем карту OpenStreetMap…'}
+        {mapLoadState === 'failed' ? 'Яндекс Карты пока не ответили. Повторите загрузку.' : 'Загружаем Яндекс Карты…'}
       </Text>
       {mapLoadState === 'failed' && <TouchableOpacity onPress={retryMap} accessibilityRole="button"
         style={{ minHeight: 46, minWidth: 150, paddingHorizontal: 18, borderRadius: 14, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
@@ -451,26 +454,29 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     </View>}
     <View style={st.mapControls}>
       <TouchableOpacity style={st.locateButton} onPress={handleLocate} accessibilityRole="button" accessibilityLabel="Определить местоположение">
-        <LineIcon name="navigation" size={22} />
+        <LineIcon name="navigation" size={22}/>
       </TouchableOpacity>
       <View style={st.mapControlRow}>
         <TouchableOpacity style={[st.mapControl, is3D && st.mapControlActive]} onPress={() => {
-          setIs3D(value => !value);
-          cameraRef.current?.easeTo({ center: [Number(mapCenter.longitude), Number(mapCenter.latitude)], pitch: is3D ? 0 : 45, duration: 300 });
+          const next = !is3D; setIs3D(next);
+          cameraRef.current?.setCenter({
+            latitude: Number(mapCenter.latitude), longitude: Number(mapCenter.longitude),
+            zoom, tilt: next ? 38 : 0
+          }, { durationSeconds: 0.3 }).catch(() => {});
         }}><Text style={[st.mapControlText, is3D && st.mapControlTextActive]}>3D</Text></TouchableOpacity>
         <TouchableOpacity style={st.mapControl} onPress={() => {
           const next = Math.min(20, zoom + 1); setZoom(next);
-          cameraRef.current?.zoomTo(next, { duration: 180 });
+          cameraRef.current?.setZoom(next, { durationSeconds: 0.18 }).catch(() => {});
         }}><Text style={st.mapControlText}>＋</Text></TouchableOpacity>
         <TouchableOpacity style={st.mapControl} onPress={() => {
           const next = Math.max(3, zoom - 1); setZoom(next);
-          cameraRef.current?.zoomTo(next, { duration: 180 });
+          cameraRef.current?.setZoom(next, { durationSeconds: 0.18 }).catch(() => {});
         }}><Text style={st.mapControlText}>−</Text></TouchableOpacity>
       </View>
     </View>
     <View style={st.mapLabel}><View style={st.liveDot}/><View style={{ gap: 2 }}>
-      <Text style={st.mapLabelText}>OpenStreetMap</Text>
-      <Text style={{ color: P.muted, fontSize: 9, fontWeight: '600' }}>© OpenStreetMap · OpenFreeMap</Text>
+      <Text style={st.mapLabelText}>Яндекс Карты</Text>
+      <Text style={{ color: P.muted, fontSize: 9, fontWeight: '600' }}>LadyGo · MapKit</Text>
     </View></View>
   </Animated.View>;
 }
@@ -2182,12 +2188,20 @@ export default function LadyGoApp() {
         const estimated = data.route_estimated === true || data.breakdown?.route_estimated === true;
         const km = Number(data.breakdown?.route_km);
         const minutes = Number(data.breakdown?.route_min);
-        if (!estimated && Array.isArray(data.route_points) && data.route_points.length >= 2) {
-          const points = data.route_points.map(point => ({
-            latitude: Number(point.latitude),
-            longitude: Number(point.longitude)
-          })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-          if (points.length >= 2) setRoute(points);
+        if (!estimated) {
+          try {
+            const yandexRoutes = await yandexFindDrivingRoutes([
+              { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) },
+              { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
+            ], { vehicleType: 'taxi' });
+            const points = yandexRoutes?.[0]?.points || [];
+            if (alive) setRoute(points.map(point => ({
+              latitude: Number(point.latitude), longitude: Number(point.longitude)
+            })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)));
+          } catch (routeError) {
+            console.warn('LadyGo Yandex route geometry unavailable:', routeError?.message || routeError);
+            if (alive) setRoute([]);
+          }
         }
         if (!estimated && Number.isFinite(km) && km > 0 && Number.isFinite(minutes) && minutes > 0) {
           setRouteInfo({ km: km.toFixed(1), minutes });
@@ -2717,7 +2731,7 @@ export default function LadyGoApp() {
         {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14 }}><Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text></View>}
         <MapPanel pickup={activeOrder.pickup_lat && activeOrder.pickup_lng ? { latitude: activeOrder.pickup_lat, longitude: activeOrder.pickup_lng } : null}
           destination={activeOrder.destination_lat && activeOrder.destination_lng ? { latitude: activeOrder.destination_lat, longitude: activeOrder.destination_lng } : null}
-          route={Array.isArray(activeOrder.pricing_breakdown?.route_points) ? activeOrder.pricing_breakdown.route_points : []} driverLocation={driverLocation} mapHeight={300} onLocate={async () => driverLocation} allowPickDestination={false}/>
+          route={[]} driverLocation={driverLocation} mapHeight={300} onLocate={async () => driverLocation} allowPickDestination={false}/>
         <View style={st.orderCard}>
           <View style={st.passengerDriverRow}>
             {driverVehicle?.driver_photo_signed_url ? <Image source={{ uri: driverVehicle.driver_photo_signed_url }} style={st.passengerDriverPhoto} /> : <View style={st.passengerDriverPlaceholder}><Text style={st.passengerDriverInitial}>{(driverVehicle?.display_name || 'В').slice(0,1).toUpperCase()}</Text></View>}
