@@ -67,14 +67,7 @@
           "microphonePermission": false
         }
       ],
-      [
-        "expo-yandex-mapkit",
-        {
-          "locale": "ru_RU",
-          "flavor": "full",
-          "version": "4.42.0"
-        }
-      ]
+      "@maplibre/maplibre-react-native"
     ],
     "extra": {
       "eas": {
@@ -86,6 +79,7 @@
       "imageWidth": 200,
       "resizeMode": "contain",
       "backgroundColor": "#F3F7F4"
-    }
+    },
+    "newArchEnabled": true
   }
 }
