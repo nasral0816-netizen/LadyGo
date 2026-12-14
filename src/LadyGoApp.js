@@ -2482,10 +2482,21 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   if (searchField) return <SafeAreaView style={st.searchScreen}>
-    <View style={st.searchTop}><TouchableOpacity onPress={() => { setSearchField(''); setSuggestions([]); Keyboard.dismiss(); }}><Text style={st.back}>‹</Text></TouchableOpacity>
-      <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={searchField === 'pickup' ? 'Откуда поедем?' : 'Куда поедем?'} style={st.searchInput}/>
-      <TouchableOpacity onPress={() => setQuery('')}><Text style={st.clear}>×</Text></TouchableOpacity>
+    <View style={st.searchTop}>
+      <TouchableOpacity onPress={() => { setSearchField(''); setSuggestions([]); Keyboard.dismiss(); }} accessibilityRole="button" accessibilityLabel="Назад к заказу"><Text style={st.back}>‹</Text></TouchableOpacity>
+      <View style={st.searchInputShell}>
+        <LineIcon name="search" size={19} color={P.muted}/>
+        <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={searchField === 'pickup' ? 'Откуда поедем?' : 'Куда поедем?'} style={st.searchInput}/>
+        {!!query && <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Очистить поиск"><Text style={st.clear}>×</Text></TouchableOpacity>}
+      </View>
     </View>
+    {(searchField === 'destination' ? pickupText : destinationText) ? <View style={st.searchRouteContext}>
+      <View style={st.searchRouteContextDot}/>
+      <View style={{flex:1,minWidth:0}}>
+        <Text style={st.searchRouteContextLabel}>{searchField === 'destination' ? 'ТОЧКА ПОДАЧИ' : 'ТОЧКА НАЗНАЧЕНИЯ'}</Text>
+        <Text style={st.searchRouteContextAddress} numberOfLines={1}>{searchField === 'destination' ? pickupText : destinationText}</Text>
+      </View>
+    </View> : null}
     {searching && <ActivityIndicator color={P.green} style={{ marginTop: 20 }}/>}
     <ScrollView keyboardShouldPersistTaps="handled">
       {savedPlacesLoading && <ActivityIndicator color={P.green} style={{ marginTop: 12 }}/>}
@@ -3352,6 +3363,11 @@ const st = StyleSheet.create({
   navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: '#FFFFFF' },
   searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10, minHeight: 64, borderBottomWidth: 1, borderColor: P.line },
+  searchInputShell: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, borderRadius: 15, backgroundColor: '#F2F4F2', borderWidth: 1, borderColor: '#E8ECE9' },
+  searchRouteContext: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingVertical: 11, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#EEF1EF' },
+  searchRouteContextDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: P.green },
+  searchRouteContextLabel: { color: P.muted, fontSize: 9, letterSpacing: 1, fontWeight: '900' },
+  searchRouteContextAddress: { color: P.ink, fontSize: 14, fontWeight: '700', marginTop: 3 },
   back: { color: P.green, fontSize: 34, lineHeight: 38 },
   searchInput: { flex: 1, fontSize: 17, color: P.ink, paddingVertical: 15, minHeight: 52 },
   clear: { color: P.muted, fontSize: 26, paddingHorizontal: 5 },
