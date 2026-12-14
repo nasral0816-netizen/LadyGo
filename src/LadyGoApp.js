@@ -553,11 +553,10 @@ export default function LadyGoApp() {
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
-  const [quoteExpanded, setQuoteExpanded] = useState(false);
-  const expandedMapHeight = Math.round(Math.min(560, Math.max(320, Dimensions.get('window').height * 0.52)));
+  const expandedMapHeight = Math.round(Math.min(250, Math.max(160, Dimensions.get('window').height * 0.26)));
   const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
   const animateMapHeight = useCallback((collapsed) => {
-    Animated.spring(mapHeight, { toValue: collapsed ? 220 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
+    Animated.spring(mapHeight, { toValue: collapsed ? 145 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
   }, [mapHeight, expandedMapHeight]);
   const mapPanResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
@@ -2524,21 +2523,16 @@ export default function LadyGoApp() {
       <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>Кавказ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
         <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
-        {savedPlaces.length > 0 && <View style={st.quickPlacesBlock}><SectionHeader title="Избранные адреса" subtitle="Быстрый выбор сохранённого места"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.quickPlacesRow}>{savedPlaces.slice(0,8).map(place=><TouchableOpacity key={place.id} style={st.quickPlaceChip} onPress={()=>chooseSavedPlace(place)}><IconTile size={34}><LineIcon name={/дом|home/i.test(place.label) ? "home" : /работ|work/i.test(place.label) ? "briefcase" : "pin"} size={17}/></IconTile><View style={{flex:1,minWidth:0}}><Text style={st.quickPlaceName} numberOfLines={1}>{place.label}</Text><Text style={st.quickPlaceAddress} numberOfLines={1}>{place.address}</Text></View></TouchableOpacity>)}</ScrollView></View>}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
-          <TouchableOpacity
-            disabled={!pickup}
-            onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }}
-            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.45 }}
-          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить подачу</Text></TouchableOpacity>
-          <TouchableOpacity
-            disabled={!destination}
-            onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }}
-            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.45 }}
-          ><Text style={{ color: P.green, fontWeight: '800', fontSize: 11 }}>☆ Сохранить адрес</Text></TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <TouchableOpacity activeOpacity={0.8} style={{ flex: 1 }} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
+          <TouchableOpacity onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }} accessibilityRole="button" accessibilityLabel="Сохранить адрес подачи" style={{ width: 44, minHeight: 52, borderRadius: 13, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="star" size={18} color={P.green}/></TouchableOpacity>
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <TouchableOpacity activeOpacity={0.8} style={{ flex: 1 }} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
+          <TouchableOpacity onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }} accessibilityRole="button" accessibilityLabel="Сохранить адрес назначения" style={{ width: 44, minHeight: 52, borderRadius: 13, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="star" size={18} color={P.green}/></TouchableOpacity>
+        </View>
+        {savedPlaces.length > 0 && <View style={st.quickPlacesBlock}><SectionHeader title="Избранные адреса" subtitle="Быстрый выбор сохранённого места"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.quickPlacesRow}>{savedPlaces.slice(0,8).map(place=><TouchableOpacity key={place.id} style={st.quickPlaceChip} onPress={()=>chooseSavedPlace(place)}><IconTile size={34}><LineIcon name={/дом|home/i.test(place.label) ? "home" : /работ|work/i.test(place.label) ? "briefcase" : "pin"} size={17}/></IconTile><View style={{flex:1,minWidth:0}}><Text style={st.quickPlaceName} numberOfLines={1}>{place.label}</Text><Text style={st.quickPlaceAddress} numberOfLines={1}>{place.address}</Text></View></TouchableOpacity>)}</ScrollView></View>}
+         
         {pendingSavePlace && <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 8 }}>
           <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>Название избранного адреса</Text>
           <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
@@ -2556,19 +2550,10 @@ export default function LadyGoApp() {
         <SectionHeader title="Выберите поездку" subtitle="Три понятных тарифа без лишних опций"/><View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
           <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName}>{t.name}</Text><Text style={st.tariffSub}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose}>Выбрать</Text>}
         </TouchableOpacity>)}</View>
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={() => quoteExpanded ? createOrder() : setQuoteExpanded(true)} disabled={!pickup || !destination || !quoteReady || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : quoteExpanded ? 'Заказать поездку' : 'Рассчитать стоимость'}</Text>}
+        {quoteReady && <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={20}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><LineIcon name="arrow-up-right" size={19}/><Text style={st.payText}>Перевод</Text></TouchableOpacity></View>}
+        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={createOrder} disabled={!pickup || !destination || !quoteReady || busy}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : 'Заказать поездку'}</Text>}
         </TouchableOpacity>
-        {quoteExpanded && <>
-          <View style={st.priceCard}><View style={{ flex: 1 }}><Text style={st.priceTitle}>Стоимость поездки</Text><Text style={st.priceHint}>{quoteEstimated ? 'Точный маршрут не подтверждён' : 'Серверный расчёт по автомобильному маршруту'}</Text></View><Text style={st.priceValue}>{quoteEstimated ? 'Недоступно' : quoteError ? '—' : quoteReady ? fmt(quotedFare) : 'Рассчитываем…'}</Text></View>
-          <Text style={st.sectionTitle}>Способ оплаты</Text>
-          <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={22}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><Text style={st.payIcon}>↗</Text><Text style={st.payText}>Перевод водителю</Text></TouchableOpacity></View>
-          <TextInput style={st.phoneInput} value={phone} onChangeText={setPhone} placeholder="Телефон для связи (необязательно)" keyboardType="phone-pad"/>
-        </>}
-        <TouchableOpacity style={st.phoneOrderBtn} onPress={() => Linking.openURL('mailto:ladygosupport@gmail.com?subject=Поддержка%20LadyGo')}>
-          <Text style={st.phoneOrderText}>✉  Написать в поддержку</Text>
-        </TouchableOpacity>
-        <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
       </ScrollView>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
@@ -3248,7 +3233,7 @@ const st = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
   sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -22, zIndex: 20, shadowColor: '#102C1D', shadowOpacity: 0.13, shadowRadius: 22, shadowOffset: { width: 0, height: -7 }, elevation: 12, overflow: 'hidden' },
-  sheetContent: { paddingHorizontal: IS_NARROW_SCREEN ? 14 : 18, paddingTop: 10, paddingBottom: 46, gap: 13 },
+  sheetContent: { paddingHorizontal: IS_NARROW_SCREEN ? 12 : 16, paddingTop: 8, paddingBottom: 12, gap: 8 },
   sheetIntro: { paddingTop: 2, paddingBottom: 3, gap: 3 },
   sheetTitle: { color: P.ink, fontSize: 27, lineHeight: 33, fontWeight: '900', letterSpacing: -0.8, marginTop: 3 },
   sheetSubtitle: { color: P.muted, fontSize: 13, lineHeight: 18, fontWeight: '500' },
@@ -3274,8 +3259,8 @@ const st = StyleSheet.create({
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#EFF7F1', padding: 15, borderRadius: 18, minHeight: 60, borderWidth: 1, borderColor: '#DDEBE2' },
   routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
   sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '900', marginTop: 10, marginBottom: 3 },
-  tariffs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 3 },
-  tariff: { flex: 1, minWidth: IS_NARROW_SCREEN ? '46%' : 88, maxWidth: IS_NARROW_SCREEN ? '48%' : undefined, minHeight: 126, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 21, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 12, gap: 6, backgroundColor: P.white },
+  tariffs: { flexDirection: 'row', flexWrap: 'nowrap', gap: 7, marginTop: 2 },
+  tariff: { flex: 1, minWidth: 0, minHeight: 94, borderWidth: 1, borderColor: '#E0E9E3', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, gap: 4, backgroundColor: P.white },
   tariffSelected: { borderColor: P.green, backgroundColor: '#F0F8F3', borderWidth: 1.7, elevation: 3, shadowColor: P.green, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   tariffName: { color: P.ink, fontSize: 13, lineHeight: 17, fontWeight: '900', textAlign: 'center', flexShrink: 1 },
