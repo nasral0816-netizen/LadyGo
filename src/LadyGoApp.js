@@ -575,6 +575,7 @@ export default function LadyGoApp() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
+  const [driverPassengerContact, setDriverPassengerContact] = useState(null);
   const [incomingOffer, setIncomingOffer] = useState(null);
   const [offerSecondsLeft, setOfferSecondsLeft] = useState(30);
   const offerSlideX = useRef(new Animated.Value(0)).current;
@@ -584,6 +585,33 @@ export default function LadyGoApp() {
   const [driverLoading, setDriverLoading] = useState(false);
   const [driverOnline, setDriverOnline] = useState(false);
   const [driverFreeze, setDriverFreeze] = useState(null);
+  const activeDriverOrder = driverOrders.find(order => order.driver_id === session?.user?.id
+    && ['accepted','arrived','in_progress'].includes(order.status));
+
+  useEffect(() => {
+    if (!supabase || profile?.role !== 'driver' || !activeDriverOrder?.id) {
+      setDriverPassengerContact(null);
+      return;
+    }
+    let cancelled = false;
+    supabase.rpc('ladygo_get_assigned_passenger_contact', { p_order_id: activeDriverOrder.id })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.warn('LadyGo passenger contact unavailable:', error.message);
+          setDriverPassengerContact(null);
+          return;
+        }
+        setDriverPassengerContact(Array.isArray(data) ? (data[0] || null) : (data || null));
+      })
+      .catch(error => {
+        if (!cancelled) {
+          console.warn('LadyGo passenger contact unavailable:', error?.message || error);
+          setDriverPassengerContact(null);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [profile?.role, session?.user?.id, activeDriverOrder?.id, activeDriverOrder?.status]);
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
   const [driverEta, setDriverEta] = useState(null);
@@ -2767,7 +2795,7 @@ export default function LadyGoApp() {
       const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id && !o.offer_id);
       const history = mine.filter(o => ['completed','cancelled','declined'].includes(o.status));
       const earnings = history.filter(o => o.status === 'completed').reduce((sum,o) => sum + Number(o.price_rub || 0), 0);
-      const shown = driverSection === 'available' ? available
+      const shown = active.length ? active : driverSection === 'available' ? available
         : driverSection === 'active' ? active
         : driverSection === 'history' ? history
         : [...active, ...available];
@@ -2798,8 +2826,8 @@ export default function LadyGoApp() {
           </TouchableOpacity>}
         </View>}
         {active[0] && renderTripChat()}
-        <ScreenHeader eyebrow="Рабочее пространство" title="Панель водителя" subtitle="Смена, предложения и автомобиль" action={<TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>{driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}</TouchableOpacity>}/>
-        <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
+        <ScreenHeader eyebrow="Рабочее пространство" title={active[0] ? "Текущая поездка" : "Панель водителя"} subtitle={active[0] ? "Управление текущим заказом" : "Смена, предложения и автомобиль"} action={<TouchableOpacity style={st.driverRefresh} onPress={loadDriverOrders} disabled={driverLoading}>{driverLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.driverRefreshText}>↻</Text>}</TouchableOpacity>}/>
+        {!active[0] && <View style={[st.driverModeHint, { backgroundColor: driverOnline ? '#EAF8F1' : '#F0F6F1', borderColor: driverOnline ? '#B9E5D0' : P.line }]}>
           <View style={st.driverModeIcon}><LineIcon name="car" size={25}/></View>
           <View style={{flex:1}}>
             <Text style={st.driverModeTitle}>{driverOnline ? 'Вы на линии' : 'Вы не на линии'}</Text>
@@ -2810,22 +2838,22 @@ export default function LadyGoApp() {
             {driverPresenceLoading ? <ActivityIndicator color={driverOnline?P.green:P.white}/> :
               <Text style={{color:driverOnline?P.green:driverFreeze?P.muted:P.white,fontWeight:'900'}}>{driverOnline?'Завершить смену':driverFreeze?'Заблокировано':'Выйти на линию'}</Text>}
           </TouchableOpacity>
-        </View>
+        </View>}
         {driverFreeze && <View style={{marginTop:10,padding:14,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F0D8A8'}}>
           <Text style={{color:'#805A16',fontWeight:'900',fontSize:14}}>Выход на линию временно ограничен</Text>
           <Text style={{color:'#805A16',fontSize:12,marginTop:5}}>Причина: {driverFreeze.reason || 'Ограничение администратора'}</Text>
           <Text style={{color:'#805A16',fontSize:12,marginTop:3}}>До: {new Date(driverFreeze.expires_at).toLocaleString('ru-RU')}</Text>
         </View>}
-        <View style={st.adminStats}>
+        {!active[0] && <View style={st.adminStats}>
           <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon={<LineIcon name="navigation" size={16}/>}/>
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
           <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon={<LineIcon name="cash" size={16}/>}/>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
+        </View>}
+        {!active[0] && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
             <Text style={[st.adminTabText,driverSection===id&&st.adminTabTextActive]}>{label}</Text>
           </TouchableOpacity>)}
-        </ScrollView>
+        </ScrollView>}
         {shown.length===0 ? <View style={st.emptyCard}>
           <IconTile size={56}><LineIcon name="car" size={26}/></IconTile>
           <Text style={st.heading}>{driverSection==='available'?'Пока нет предложений':driverSection==='active'?'Нет активных поездок':driverSection==='history'?'История пока пуста':'Ожидаем заказы'}</Text>
@@ -2838,6 +2866,15 @@ export default function LadyGoApp() {
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
           <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
+          {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: P.line, marginTop: 4 }}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>{driverPassengerContact?.full_name || 'Пассажир'}</Text>
+              <Text style={{ color: P.muted, fontSize: 11 }}>{driverPassengerContact?.phone ? 'Контакт доступен' : 'Контакт пока недоступен'}</Text>
+            </View>
+            {driverPassengerContact?.phone && <TouchableOpacity onPress={() => Linking.openURL('tel:' + String(driverPassengerContact.phone).replace(/[^+0-9]/g, ''))} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#E8F5EC', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: P.green, fontWeight: '900' }}>Позвонить</Text>
+            </TouchableOpacity>}
+          </View>}
           {order.offer_id && <View style={{flexDirection:'row',gap:8,marginTop:10}}>
             <TouchableOpacity onPress={()=>acceptDriverOrder(order)} disabled={busy} style={{flex:1,backgroundColor:P.green,borderRadius:12,padding:13,alignItems:'center'}}>
               <Text style={{color:P.white,fontWeight:'900'}}>Принять заказ</Text>
@@ -2850,7 +2887,7 @@ export default function LadyGoApp() {
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
         </View>)}
-        <View style={st.vehicleEditorCard}>
+        {!active[0] && <><View style={st.vehicleEditorCard}>
           <View style={st.rowBetween}><Text style={st.heading}>Фото водителя</Text><Text style={st.vehicleEditorHint}>Для карточки поездки</Text></View>
           <View style={st.driverPhotoEditorRow}>
             {driverPhotoPreview ? <Image source={{ uri: driverPhotoPreview }} style={st.driverPhotoPreview} /> : <View style={st.driverPhotoPlaceholder}><LineIcon name="user" size={30}/></View>}
@@ -2882,7 +2919,7 @@ export default function LadyGoApp() {
             {vehicleSaving ? <ActivityIndicator color={P.white}/> : <Text style={st.vehicleSaveText}>Сохранить данные автомобиля</Text>}
           </TouchableOpacity>
         </View>
-        <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text>
+        <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text></>}
       </ScrollView>;
     })()}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
