@@ -453,7 +453,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if new.status = 'new' and exists (
+  if exists (
     select 1
     from public.profiles p
     where p.id = new.passenger_id
