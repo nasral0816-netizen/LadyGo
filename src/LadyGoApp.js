@@ -977,18 +977,46 @@ export default function LadyGoApp() {
     return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
 
-  // Realtime can be delayed or unavailable on mobile networks. Poll the passenger's
-  // own orders as a safety net so driver status transitions and completed trips appear.
+  // Realtime is the primary update path. Poll only the active-order row as a
+  // lightweight fallback: full loadOrders also signs vehicle photos and reloads
+  // history, which is too expensive to run every few seconds.
   useEffect(() => {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
+    let alive = true;
     let refreshing = false;
-    const refresh = async () => {
-      if (refreshing) return;
+    const refreshActiveOrder = async () => {
+      if (refreshing || !alive) return;
       refreshing = true;
-      try { await loadOrders(); } finally { refreshing = false; }
+      try {
+        const { data, error } = await supabase.from('orders')
+          .select('*')
+          .eq('passenger_id', session.user.id)
+          .in('status', ['new','accepted','arrived','in_progress'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error) throw error;
+        if (!alive) return;
+        if (data) {
+          setActiveOrder(current => current?.id === data.id
+            && current?.status === data.status
+            && current?.updated_at === data.updated_at
+            ? current : data);
+        } else {
+          setActiveOrder(current => {
+            if (current) void loadOrders();
+            return null;
+          });
+        }
+      } catch (error) {
+        console.warn('LadyGo active trip status refresh failed:', error?.message || error);
+      } finally {
+        refreshing = false;
+      }
     };
-    const timer = setInterval(refresh, 12000);
-    return () => clearInterval(timer);
+    void refreshActiveOrder();
+    const timer = setInterval(refreshActiveOrder, 4000);
+    return () => { alive = false; clearInterval(timer); };
   }, [session?.user?.id, profile?.role, loadOrders]);
 
   const activeTripScreenRef = useRef(false);
