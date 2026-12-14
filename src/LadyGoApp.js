@@ -594,6 +594,7 @@ export default function LadyGoApp() {
       return;
     }
     let cancelled = false;
+    setDriverPassengerContact(null);
     supabase.rpc('ladygo_get_assigned_passenger_contact', { p_order_id: activeDriverOrder.id })
       .then(({ data, error }) => {
         if (cancelled) return;
