@@ -2194,21 +2194,7 @@ export default function LadyGoApp() {
         const estimated = data.route_estimated === true || data.breakdown?.route_estimated === true;
         const km = Number(data.breakdown?.route_km);
         const minutes = Number(data.breakdown?.route_min);
-        if (!estimated) {
-          try {
-            const yandexRoutes = await yandexFindDrivingRoutes([
-              { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) },
-              { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
-            ], { vehicleType: 'taxi' });
-            const points = yandexRoutes?.[0]?.points || [];
-            if (alive) setRoute(points.map(point => ({
-              latitude: Number(point.latitude), longitude: Number(point.longitude)
-            })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)));
-          } catch (routeError) {
-            console.warn('LadyGo Yandex route geometry unavailable:', routeError?.message || routeError);
-            if (alive) setRoute([]);
-          }
-        }
+        // MapPanel requests and renders the native Yandex driving route once per selected route.
         if (!estimated && Number.isFinite(km) && km > 0 && Number.isFinite(minutes) && minutes > 0) {
           setRouteInfo({ km: km.toFixed(1), minutes });
         } else if (estimated) {
