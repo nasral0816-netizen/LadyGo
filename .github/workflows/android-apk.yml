@@ -1,7 +1,7 @@
 name: Android APK Build
 # Build green-design APK with current driver admin controls
 # Successful release/green-design builds are published by the main-branch latest-release workflow.
-# Native map renderer: Yandex MapKit
+# Native map renderer: MapLibre + OpenFreeMap
 
 on:
   workflow_dispatch:
@@ -25,7 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
       EXPO_PUBLIC_SUPABASE_URL: https://ladygo-apk-gateway.onrender.com/supabase
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
 
@@ -64,10 +63,6 @@ jobs:
           foreground.save('adaptive-icon.png')
           print('LadyGo launcher/adaptive icons rendered')
           PY
-
-      - name: Verify Yandex MapKit build key
-        shell: bash
-        run: test -n "$YANDEX_MAPKIT_API_KEY" || { echo "::error::YANDEX_MAPKIT_API_KEY secret is required for map rendering"; exit 1; }
 
       - name: Verify Render Supabase gateway before publishing
         shell: bash
