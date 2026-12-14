@@ -843,9 +843,10 @@ export default function LadyGoApp() {
         return true;
       }
 
-      // Из внутренних разделов возвращаемся на главный экран заказа.
+      // Back returns to the active trip when one exists; it must never reopen the booking form.
       if (tab !== 'ride') {
-        setTab('ride');
+        const hasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
+        setTab(hasActiveTrip ? 'orders' : 'ride');
         return true;
       }
 
@@ -857,7 +858,7 @@ export default function LadyGoApp() {
       return true;
     });
     return () => subscription?.remove?.();
-  }, [searchField, tab]);
+  }, [searchField, tab, activeOrder?.id, activeOrder?.status]);
 
   useEffect(() => {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
