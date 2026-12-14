@@ -145,6 +145,9 @@ assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includ
 assert.ok(!app.includes('p_price: price') && !app.includes('driverPrices'), 'Driver client never reads or sends an order fare when accepting a trip');
 assert.ok(farePrivacyMigration.includes('as restrictive') && farePrivacyMigration.includes('ladygo_get_driver_orders') && farePrivacyMigration.includes("case when o.status = 'completed' then o.price_rub else null end"), 'Database denies direct driver reads and exposes fare only for completed trips');
 assert.ok(farePrivacyMigration.includes('returns jsonb') && farePrivacyMigration.includes('ladygo_accept_order') && farePrivacyMigration.includes('ladygo_update_trip_status'), 'Driver RPC responses do not return full order rows with unfinished fares');
+assert.ok(farePrivacyMigration.includes('drivers cannot read city tariff prices') && farePrivacyMigration.includes('drivers cannot read legacy tariff prices'), 'Driver role cannot inspect active city or legacy tariff tables to reconstruct a live fare');
+assert.ok(pricingService.includes('if(action==="quote")') && pricingService.includes('pendingOffer.data||activeTrip.data'), 'Pricing quote API blocks driver price lookups while an offer or trip is active');
+assert.ok(pricingService.includes('if(waitOrder)return json({ok:true,status:"wait_adjusted"})'), 'Driver wait recalculation never returns the fare or pricing breakdown');
 assert.ok(packageJson.scripts?.['test:smoke'], 'Smoke test script is registered');
 const shiftCleanup = app.slice(app.indexOf("if (profile?.role !== 'driver' || !session?.user?.id || !driverOnline || !supabase) return;"), app.indexOf("  }, [profile?.role, session?.user?.id, driverOnline]);"));
 assert.ok(shiftCleanup.includes('Promise.resolve().then(() => supabase.rpc('), 'Driver shift cleanup wraps Supabase RPC in a native Promise');
