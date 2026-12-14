@@ -960,6 +960,7 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
+    let alive = true;
     const channel = supabase.channel('ladygo-passenger-orders-' + session.user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
         filter: 'passenger_id=eq.' + session.user.id }, payload => {
@@ -967,13 +968,20 @@ export default function LadyGoApp() {
         if (row?.id && row.passenger_id === session.user.id) {
           if (['new','accepted','arrived','in_progress'].includes(row.status)) {
             setActiveOrder(row);
+            setTab('orders');
           } else {
+            setOrders(current => [row, ...current.filter(item => item.id !== row.id)]);
             setActiveOrder(current => current?.id === row.id ? null : current);
           }
         }
-        void loadOrders();
+        if (alive) void loadOrders();
       })
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('LadyGo passenger order Realtime unavailable:', status);
+        }
+      });
+    return () => { alive = false; supabase?.removeChannel?.(channel); };
     return () => { supabase?.removeChannel?.(channel); };
   }, [session?.user?.id, profile?.role, loadOrders]);
 
@@ -1021,9 +1029,9 @@ export default function LadyGoApp() {
 
   const activeTripScreenRef = useRef(false);
   useEffect(() => {
-    // Only the passenger workspace follows the passenger's active order.
-    // Driver accounts may also have passenger history; it must never steal
-    // the selected driver workspace or redirect its bottom navigation.
+    // Automatically open the trip screen when a live order appears, but do
+    // not navigate away when it is cancelled or completed. Keep its final
+    // status visible in trip history instead of making the screen jump away.
     if (profile?.role !== 'passenger') {
       activeTripScreenRef.current = false;
       return;
@@ -1032,9 +1040,8 @@ export default function LadyGoApp() {
     if (hasActiveTrip) {
       activeTripScreenRef.current = true;
       setTab('orders');
-    } else if (activeTripScreenRef.current) {
+    } else {
       activeTripScreenRef.current = false;
-      setTab('ride');
     }
   }, [activeOrder?.id, activeOrder?.status, profile?.role]);
 
@@ -2479,10 +2486,12 @@ export default function LadyGoApp() {
         try {
           const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: orderId });
           if (error) throw error;
-          const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled' };
+          const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled', cancelled_at: new Date().toISOString() };
+          activeTripScreenRef.current = false;
           setActiveOrder(current => current?.id === orderId ? null : current);
           setOrders(current => [cancelled, ...current.filter(item => item.id !== orderId)]);
-          Alert.alert('Поездка отменена', 'Заказ больше не активен.');
+          setTab('orders');
+          Alert.alert('Поездка отменена', 'Заказ больше не активен. Статус сохранён в истории поездок.');
           // Refresh is deliberately isolated: a failed follow-up read must not turn a
           // successful cancellation into an error path or trigger a second state transition.
           Promise.resolve().then(() => loadOrders()).catch(refreshError => {
@@ -2908,9 +2917,12 @@ export default function LadyGoApp() {
           </Text>
         </View>}
         {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14 }}><Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text></View>}
-        <MapPanel pickup={activeOrder.pickup_lat && activeOrder.pickup_lng ? { latitude: activeOrder.pickup_lat, longitude: activeOrder.pickup_lng } : null}
-          destination={activeOrder.destination_lat && activeOrder.destination_lng ? { latitude: activeOrder.destination_lat, longitude: activeOrder.destination_lng } : null}
-          route={[]} driverLocation={driverLocation} mapHeight={380} onLocate={async () => driverLocation} allowPickDestination={false}/>
+        <View style={[st.orderCard,{backgroundColor:'#F4F8F5'}]}>
+          <Text style={st.heading}>Отслеживание водителя</Text>
+          <Text style={st.muted}>{driverLocation?.updated_at
+            ? 'Последняя геопозиция получена в ' + new Date(driverLocation.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
+            : 'Ожидаем актуальную геопозицию автомобиля. Статус поездки обновляется отдельно.'}</Text>
+        </View>
         <View style={st.orderCard}>
           <View style={st.passengerDriverRow}>
             {driverVehicle?.driver_photo_signed_url ? <Image source={{ uri: driverVehicle.driver_photo_signed_url }} style={st.passengerDriverPhoto} /> : <View style={st.passengerDriverPlaceholder}><Text style={st.passengerDriverInitial}>{(driverVehicle?.display_name || 'В').slice(0,1).toUpperCase()}</Text></View>}
