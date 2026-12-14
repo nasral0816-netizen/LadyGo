@@ -225,7 +225,7 @@ async function unwrapFunctionError(error) {
   return error;
 }
 
-async function buildYandexDrivingRoute(points) {
+async function buildRoadRoute(points) {
   if (!Array.isArray(points) || points.length < 2 || points.length > 6) throw new Error('Для маршрута требуется от двух до шести точек.');
   const normalized = points.map(point => ({ latitude: Number(point?.latitude), longitude: Number(point?.longitude) }));
   if (!normalized.every(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
@@ -1123,7 +1123,7 @@ export default function LadyGoApp() {
       if (!shouldRefreshRoute) return;
       driverRouteRequestRef.current = { key: routeKey, at: Date.now(), latitude: origin.latitude, longitude: origin.longitude };
       try {
-        const data = await buildYandexDrivingRoute([origin, target]);
+        const data = await buildRoadRoute([origin, target]);
         if (alive) {
           setDriverRoute(data.points);
           setDriverRouteInfo({ km: (data.distance / 1000).toFixed(1), minutes: Math.round(data.durationSeconds / 60), label: toPickup ? 'До пассажира' : 'До пункта назначения' });
