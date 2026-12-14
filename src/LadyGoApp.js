@@ -550,6 +550,11 @@ export default function LadyGoApp() {
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
+  useEffect(() => {
+    if (profile?.role === 'passenger' && activeOrder && ['new', 'accepted', 'arrived', 'in_progress'].includes(activeOrder.status)) {
+      setTab('orders');
+    }
+  }, [activeOrder?.id, activeOrder?.status, profile?.role]);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [driverPassengerContact, setDriverPassengerContact] = useState(null);
@@ -3013,7 +3018,18 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {[['ride','pin','Поездки',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],['profile','user','Профиль',() => setTab('profile')]].map(([id,icon,label,action]) => <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected: tab === id || (id === 'driver' && tab === 'apply') }}><View style={[st.navIcon, (tab === id || (id === 'driver' && tab === 'apply')) && st.navIconActive]}><LineIcon name={icon} size={22} color={(tab === id || (id === 'driver' && tab === 'apply')) ? P.green : '#87938A'}/></View><Text style={[st.navLabel, (tab === id || (id === 'driver' && tab === 'apply')) && st.navActive]}>{label}</Text></TouchableOpacity>)}
+      {[
+        ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
+        ['orders','clock','История',() => setTab('orders')],
+        ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
+        ['profile','user','Профиль',() => setTab('profile')]
+      ].map(([id,icon,label,action]) => {
+        const selected = tab === id || (id === 'ride' && tab === 'orders' && activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status)) || (id === 'support' && tab === 'support');
+        return <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected }}>
+          <View style={[st.navIcon, selected && st.navIconActive]}><LineIcon name={icon} size={22} color={selected ? P.green : '#87938A'}/></View>
+          <Text style={[st.navLabel, selected && st.navActive]}>{label}</Text>
+        </TouchableOpacity>;
+      })}
     </View>
     {incomingOffer && profile?.role === 'driver' && <View style={st.offerOverlay}>
       <View style={st.offerCard}>
