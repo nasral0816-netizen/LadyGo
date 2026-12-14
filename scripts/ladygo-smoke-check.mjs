@@ -32,7 +32,7 @@ const androidWorkflow = readFileSync(new URL('../.github/workflows/android-apk.y
 assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow rejects APKs below Android 9');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
-assert.ok(app.includes('buildYandexDrivingRoute') && app.includes("supabase.functions.invoke('pricing-service'") && app.includes("action: 'route'"), 'Passenger and driver road routes use server-side OSRM through pricing-service');
+assert.ok(app.includes('buildRoadRoute') && app.includes("supabase.functions.invoke('pricing-service'") && app.includes("action: 'route'"), 'Passenger and driver road routes use server-side OSRM through pricing-service');
 assert.ok(app.includes('routeZoom = span > 1.2') && app.includes('route?.[route.length - 1]?.longitude'), 'Map viewport frames the full route when live vehicle following is unavailable');
 assert.ok(app.includes('function buildYandexNavigatorUrl(order, currentLocation)') && app.includes('yandexnavi://build_route_on_map?') && app.includes('Открыть в Яндекс Навигаторе'), 'Driver can launch a destination route in Yandex Navigator');
 assert.ok(!/VPN/i.test(app), 'No VPN advice or dependency is shown in app UI');
@@ -129,8 +129,8 @@ assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВА�
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('OpenStreetMap address search'), 'Address search uses the OpenStreetMap Photon geocoder');
 assert.ok(app.includes('boundingBox: explicitlyNamedOutsideCity ? undefined : kmvBounds'), 'Default address search remains geographically biased while explicit outside-region queries are allowed');
-assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('searchPoint(coordinates, { zoom: 17 })') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex only');
-assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('geocodeAddress(clean, {'), 'Forward address search uses Yandex only and returns an empty result on failure');
+assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('formatOpenStreetMapAddress') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Photon only');
+assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('https://photon.komoot.io/api/'), 'Forward address search uses Photon only and returns an empty result on failure');
 assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
 assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('limit: \'12\''), 'Photon address search is bounded to twelve results');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
@@ -168,7 +168,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, Yandex MapKit configuration, quote/order flow, notification inbox, live address bias, 30-second offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, MapLibre configuration, quote/order flow, notification inbox, live address bias, 30-second offer timer/duplicate guard, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
