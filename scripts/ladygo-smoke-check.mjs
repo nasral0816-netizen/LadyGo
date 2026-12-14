@@ -97,7 +97,7 @@ assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
 assert.ok(!app.includes('Доступность карты зависит от сети') && !app.includes('карта не загрузилась'), 'No obsolete map-network warning remains in app UI');
 assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible Yandex map');
-assert.ok(app.includes('title={activeOrder ? "Ваша поездка" : "История поездок"}') && app.includes('title="Уведомления"') && app.includes('title="Панель водителя"') && app.includes('title="Анкета водителя"') && app.includes('title="Поддержка"') && app.includes('title="Профиль"'), 'Passenger, driver and account screens use the shared screen-header system');
+assert.ok(app.includes('title={activeOrder ? "Ваша поездка" : "История поездок"}') && app.includes('title="Уведомления"') && app.includes('title={active[0] ? "Текущая поездка" : "Панель водителя"}') && app.includes('title="Анкета водителя"') && app.includes('title="Поддержка"') && app.includes('title="Профиль"'), 'Passenger, driver and account screens use the shared screen-header system');
 assert.ok(app.includes('Linking.openSettings()') && app.includes('Избранные адреса'), 'Profile exposes real system settings and saved-place shortcuts');
 assert.ok(app.includes("tab === 'settings'") && app.includes('Notifications.getPermissionsAsync()') && app.includes('Location.getForegroundPermissionsAsync()') && app.includes('ImagePicker.getCameraPermissionsAsync()'), 'Settings screen reads actual notification, location and camera permission states');
 const androidBuildProperties = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')?.[1]?.android;
@@ -145,6 +145,9 @@ assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || l
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
+const driverScreen = app.slice(app.indexOf("tab === 'driver'"), app.indexOf("tab === 'admin'"));
+assert.ok(driverScreen.includes("driverOrders.filter(o=>o.status==='completed')") && !driverScreen.includes('estimated_price_rub') && !driverScreen.includes('fmt(order.price_rub'), 'Driver UI only aggregates fares from completed trips and never renders an unfinished order amount');
+assert.ok(app.includes("ladygo_get_assigned_passenger_contact") && app.includes("driverPassengerContact?.phone"), 'Driver can access only the assigned passenger contact during an active trip');
 assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includes("supabase.from('orders').select('*').eq('driver_id'"), 'Driver orders are loaded through the sanitized server RPC, not direct table reads');
 assert.ok(!app.includes('p_price: price') && !app.includes('driverPrices'), 'Driver client never reads or sends an order fare when accepting a trip');
 assert.ok(farePrivacyMigration.includes('as restrictive') && farePrivacyMigration.includes('ladygo_get_driver_orders') && farePrivacyMigration.includes("case when o.status = 'completed' then o.price_rub else null end"), 'Database denies direct driver reads and exposes fare only for completed trips');
