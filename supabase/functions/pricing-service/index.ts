@@ -6,53 +6,46 @@ const FREE = ["luggage_help","text_only","quiet_ride","wheelchair"];
 const PAID:Record<string,number>={child_seat:45,pet:35,bulky_luggage:35};
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
-// Server-authoritative routing: client-supplied distance, duration and polyline are never trusted.
+// Server-authoritative routing through the public OSRM demo endpoint.
+// No paid Yandex Router API key is required. Keep requests bounded and validate
+// every response; the public demo is best-effort and rate-limited, not an SLA.
 const routeApiError = (message:string,status:number) => Object.assign(new Error(message),{status});
-async function getYandexRouterRoute(points:any[]) {
-  const apiKey=Deno.env.get("YANDEX_ROUTER_API_KEY");
-  if(!apiKey){console.error("YANDEX_ROUTER_API_KEY is not configured");throw routeApiError("Сервис маршрутизации временно недоступен. Попробуйте позже.",503);}
+async function getRoadRoute(points:any[]) {
   const validPoint=(point:any)=>point && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude))
     && Math.abs(Number(point.latitude))<=90 && Math.abs(Number(point.longitude))<=180;
   if(!Array.isArray(points)||points.length<2||points.length>50||!points.every(validPoint))
     throw routeApiError("Укажи от двух до пятидесяти корректных точек маршрута.",400);
 
-  const waypoints=points.map((point:any)=>Number(point.latitude)+","+Number(point.longitude)).join("|");
-  const params=new URLSearchParams({
-    apikey:apiKey,
-    waypoints,
-    mode:"driving",
-    departure_time:String(Math.floor(Date.now()/1000))
-  });
+  const coordinatePath=points.map((point:any)=>Number(point.longitude)+","+Number(point.latitude)).join(";");
+  const params=new URLSearchParams({overview:"full",geometries:"geojson",steps:"false",alternatives:"false"});
   let response:Response;
   try {
-    response=await fetch("https://api.routing.yandex.net/v2/route?"+params.toString(),{
+    response=await fetch("https://router.project-osrm.org/route/v1/driving/"+coordinatePath+"?"+params.toString(),{
       method:"GET",
+      headers:{"Accept":"application/json","User-Agent":"LadyGo/2.0 (https://ladygo-download.onrender.com)"},
       signal:AbortSignal.timeout(15000)
     });
   } catch {
-    throw routeApiError("Не удалось связаться с официальным автомобильным маршрутизатором Яндекса. Повторите попытку.",502);
+    throw routeApiError("Бесплатный сервис построения маршрута временно недоступен. Повторите попытку.",502);
   }
   if(!response.ok) {
-    console.error("Yandex Router API returned HTTP",response.status);
-    throw routeApiError("Яндекс не смог построить автомобильный маршрут. Проверьте доступ и ключ Router API.",502);
+    console.error("OSRM routing returned HTTP",response.status);
+    throw routeApiError("Не удалось получить автомобильный маршрут. Повторите попытку позже.",502);
   }
   const payload:any=await response.json().catch(()=>null);
-  const legs=Array.isArray(payload?.route?.legs)?payload.route.legs:[];
-  if(!legs.length||legs.some((leg:any)=>leg?.status&&leg.status!=="OK"))
-    throw routeApiError("Яндекс не построил маршрут для выбранных адресов.",422);
+  if(payload?.code!=="Ok"||!Array.isArray(payload?.routes)||!payload.routes.length)
+    throw routeApiError("Не удалось построить автомобильный маршрут для выбранных адресов.",422);
 
-  const steps=legs.flatMap((leg:any)=>Array.isArray(leg?.steps)?leg.steps:[]);
-  const distance=steps.reduce((sum:number,step:any)=>sum+n(step?.length),0);
-  const duration=steps.reduce((sum:number,step:any)=>sum+n(step?.duration)+n(step?.waiting_duration),0);
-  const rawCoordinates=steps.flatMap((step:any)=>Array.isArray(step?.polyline?.points)?step.polyline.points:[])
-    .filter((point:any)=>Array.isArray(point)&&point.length>=2)
-    .map((point:any)=>[Number(point[1]),Number(point[0])]);
-  const coordinates=rawCoordinates.filter((point:number[],index:number)=>index===0
-    || point[0]!==rawCoordinates[index-1][0] || point[1]!==rawCoordinates[index-1][1]);
+  const selected=payload.routes[0];
+  const distance=n(selected?.distance),duration=n(selected?.duration);
+  const rawCoordinates=Array.isArray(selected?.geometry?.coordinates)?selected.geometry.coordinates:[];
+  const coordinates=rawCoordinates.filter((point:any)=>Array.isArray(point)&&point.length>=2)
+    .map((point:any)=>[Number(point[0]),Number(point[1])])
+    .filter((point:number[])=>Number.isFinite(point[0])&&Number.isFinite(point[1])
+      &&Math.abs(point[0])<=180&&Math.abs(point[1])<=90);
   if(!Number.isFinite(distance)||distance<30||distance>10000000
-    ||!Number.isFinite(duration)||duration<20||duration>604800||coordinates.length<2
-    ||!coordinates.every((point:number[])=>Number.isFinite(point[0])&&Number.isFinite(point[1])&&Math.abs(point[0])<=180&&Math.abs(point[1])<=90))
-    throw routeApiError("Яндекс вернул неполные данные автомобильного маршрута.",422);
+    ||!Number.isFinite(duration)||duration<20||duration>604800||coordinates.length<2)
+    throw routeApiError("Сервис маршрутизации вернул неполные данные автомобильного маршрута.",422);
 
   const toRad=(value:number)=>value*Math.PI/180;
   const haversine=(a:any,b:any)=>{
@@ -63,16 +56,17 @@ async function getYandexRouterRoute(points:any[]) {
   const first={latitude:coordinates[0][1],longitude:coordinates[0][0]};
   const last={latitude:coordinates[coordinates.length-1][1],longitude:coordinates[coordinates.length-1][0]};
   if(haversine(first,points[0])>1500||haversine(last,points[points.length-1])>1500)
-    throw routeApiError("Маршрут Яндекса не совпадает с выбранными точками отправления и назначения.",422);
+    throw routeApiError("Построенный маршрут не совпадает с выбранными точками отправления и назначения.",422);
   const direct=haversine(points[0],points[points.length-1]);
   if(distance<direct*0.9||distance>direct*8+1000)
     throw routeApiError("Расстояние маршрута не соответствует выбранным адресам.",422);
 
   const maxGeometryPoints=500;
   const geometry=coordinates.length>maxGeometryPoints
-    ? coordinates.filter((_:number[],index:number)=>index===0||index===coordinates.length-1||index%(Math.ceil(coordinates.length/maxGeometryPoints))===0)
+    ? coordinates.filter((_:number[],index:number)=>index===0||index===coordinates.length-1
+      ||index%(Math.ceil(coordinates.length/maxGeometryPoints))===0)
     : coordinates;
-  return {distance,duration,estimated:false,coordinates:geometry,hasTolls:payload?.route?.flags?.hasTolls===true};
+  return {distance,duration,estimated:false,coordinates:geometry,hasTolls:false};
 }
 
 Deno.serve(async req=>{
@@ -212,7 +206,7 @@ Deno.serve(async req=>{
   }
   if(action==="route"){
     const routeInput=Array.isArray(body.points)?body.points:[];
-    const route=await getYandexRouterRoute(routeInput);
+    const route=await getRoadRoute(routeInput);
     const routePoints=route.coordinates.map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}));
     return json({route_points:routePoints,distance_km:+(route.distance/1000).toFixed(2),duration_min:Math.round(route.duration/60),route_estimated:false});
   }
@@ -256,7 +250,7 @@ Deno.serve(async req=>{
   const isNationalDefault=pricingCity==="russia_default";
   const points=Array.isArray(body.points)?body.points:[];
   if(points.length<2||!points.every((p:any)=>Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude))))return json({error:"Сначала построй маршрут на карте."},400);
-  const route=await getYandexRouterRoute(points);
+  const route=await getRoadRoute(points);
   const routeKm=route.distance/1000,routeMin=route.duration/60,start=points[0],end=points[points.length-1];
   // Avoid city-specific coordinate polygons. Until a proper city-boundary dataset
   // is configured, apply the intercity rate band to long routes (>35 km).
@@ -342,7 +336,7 @@ Deno.serve(async req=>{
     .map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}))
     .filter((point:any)=>Math.abs(point.latitude)<=90&&Math.abs(point.longitude)<=180);
   const safeRoutePoints=routePoints.length>=2?routePoints:[{latitude:n(start.latitude),longitude:n(start.longitude)},{latitude:n(end.latitude),longitude:n(end.longitude)}];
-  const breakdown={tariff:t.name,route_provider:"Yandex Router API",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"Детский тариф":tariffId==="comfort_plus"?"Доставка":"Без надбавки",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
+  const breakdown={tariff:t.name,route_provider:"OSRM / OpenStreetMap",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"Детский тариф":tariffId==="comfort_plus"?"Доставка":"Без надбавки",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
   const {data:q,error:qe}=await db.from("price_quotes").insert({passenger_id:waitOrder?.passenger_id||who.user.id,city_id:pricingCity,tariff_id:tariffId,route_km:routeKm,route_min:routeMin,amount_rub:total,pickup_lat:n(start.latitude),pickup_lng:n(start.longitude),destination_lat:n(end.latitude),destination_lng:n(end.longitude),breakdown,expires_at:new Date(Date.now()+240000).toISOString()}).select("id,amount_rub,expires_at,breakdown").single();
   if(qe)throw qe;
   if(waitOrder){
