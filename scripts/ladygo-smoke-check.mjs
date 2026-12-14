@@ -101,7 +101,7 @@ assert.ok(app.includes('Passenger ETA is derived from the latest driver GPS poin
 assert.ok(app.includes('driverLocationFresh') && app.includes('<= 90000'), 'Stale driver GPS is discarded instead of leaving a misleading arrival estimate on screen');
 assert.ok(app.includes("['orders','clock','Статус'") && app.includes("['notifications','bell','Уведомления'"), 'Passenger Status and Notifications navigation are available');
 assert.ok(app.includes("setPickupText(resolvedAddress || 'Адрес не найден — уточните точку на карте')") && !app.includes('coordinateFallback'), 'Pickup never displays raw coordinates when reverse geocoding fails');
-assert.ok(app.includes("setOfferSecondsLeft(15)") && app.includes("useState(15)"), 'Driver offer timer is 15 seconds');
+assert.ok(app.includes("setOfferSecondsLeft(25)") && app.includes("useState(25)"), 'Driver offer timer is 25 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
 assert.ok(!/попробуйте включить VPN/i.test(app), 'Passenger UI does not tell users to enable VPN');
 assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI does not make an unverified claim about VPN/network availability');
@@ -170,11 +170,11 @@ assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPl
 assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180'), 'Saved place coordinates are validated before saving and use');
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
-assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
+assert.ok(app.includes('order.price_rub || order.estimated_price_rub || 0'), 'Assigned driver sees the fare after accepting the order');
 const driverScreenStart = app.indexOf("{tab === 'driver' && profile?.role === 'driver' && (() => {");
 const driverScreenEnd = app.indexOf("{tab === 'apply' &&", driverScreenStart);
 const driverScreen = app.slice(driverScreenStart, driverScreenEnd);
-assert.ok(driverScreen.includes('Заработано за сутки') && driverScreen.includes('fmt(order.price_rub') && driverScreen.includes("order.status === 'completed'") && !driverScreen.includes('estimated_price_rub'), 'Driver sees the fare only after trip completion and a separate daily earnings total');
+assert.ok(driverScreen.includes('Заработано за сутки') && driverScreen.includes('fmt(order.price_rub') && driverScreen.includes("['accepted','arrived','in_progress'].includes(order.status)"), 'Driver sees the fare after accepting and during the active trip, plus daily earnings');
 assert.ok(app.includes("ladygo_get_assigned_passenger_contact") && app.includes("driverPassengerContact?.phone"), 'Driver can access only the assigned passenger contact during an active trip');
 assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includes("supabase.from('orders').select('*').eq('driver_id'"), 'Driver orders are loaded through the sanitized server RPC, not direct table reads');
 assert.ok(!app.includes('p_price: price') && !app.includes('driverPrices'), 'Driver client never reads or sends an order fare when accepting a trip');
@@ -199,7 +199,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, 15-second offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, 25-second offer timer/duplicate guard, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
