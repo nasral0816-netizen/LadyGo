@@ -1,6 +1,33 @@
 -- Keep unfinished fares inaccessible to driver clients at the database/API layer.
 -- Driver trip data is exposed only through an allowlisted RPC; completed fares become visible after completion.
 
+-- Driver accounts must not be able to reconstruct an unfinished fare from public tariff tables.
+drop policy if exists "drivers cannot read city tariff prices" on public.city_tariff_configs;
+create policy "drivers cannot read city tariff prices"
+on public.city_tariff_configs
+as restrictive
+for select
+to authenticated
+using (
+  not exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'driver'
+  )
+);
+
+drop policy if exists "drivers cannot read legacy tariff prices" on public.tariff_rates;
+create policy "drivers cannot read legacy tariff prices"
+on public.tariff_rates
+as restrictive
+for select
+to authenticated
+using (
+  not exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'driver'
+  )
+);
+
 drop policy if exists "drivers cannot directly read order rows" on public.orders;
 create policy "drivers cannot directly read order rows"
 on public.orders
