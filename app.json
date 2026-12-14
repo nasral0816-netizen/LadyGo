@@ -2,7 +2,7 @@
   "expo": {
     "name": "LadyGo",
     "slug": "guga",
-    "version": "2.0.18",
+    "version": "2.0.19",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "ladygo",
@@ -12,7 +12,7 @@
     "icon": "./icon.png",
     "android": {
       "package": "com.ladygo.app",
-      "versionCode": 108,
+      "versionCode": 109,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
         "backgroundColor": "#F3F7F4"
@@ -66,8 +66,7 @@
           "cameraPermission": "LadyGo использует камеру, когда вы фотографируете документы или меняете фото профиля водителя.",
           "microphonePermission": false
         }
-      ],
-      "@maplibre/maplibre-react-native"
+      ]
     ],
     "extra": {
       "eas": {
