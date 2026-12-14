@@ -3029,8 +3029,7 @@ export default function LadyGoApp() {
           <View style={st.rowBetween}><Text style={st.orderPrice}>{o.price_rub?fmt(o.price_rub):o.estimated_price_rub?fmt(o.estimated_price_rub):'Цена не указана'}</Text><Text style={st.muted}>ID: {String(o.id).slice(0,8)}</Text></View>
         </View>)}
       </>}
-      <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
-    </ScrollView></StatusScreenBoundary>}
+      </ScrollView></StatusScreenBoundary>}
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
       <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки" action={<TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading} style={st.adminRefresh}>{notificationsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
       {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
