@@ -220,12 +220,16 @@ Deno.serve(async req=>{
   const toRadCity = (v:number) => v*Math.PI/180;
   const nearestCity = (point:any) => {
     if (!point || !Number.isFinite(Number(point.latitude)) || !Number.isFinite(Number(point.longitude))) return null;
-    return knownCities.map((city:any)=>{
+    const nearest = knownCities.map((city:any)=>{
       const dLat=toRadCity(Number(city.latitude)-Number(point.latitude));
       const dLon=toRadCity(Number(city.longitude)-Number(point.longitude));
       const h=Math.sin(dLat/2)**2+Math.cos(toRadCity(Number(point.latitude)))*Math.cos(toRadCity(Number(city.latitude)))*Math.sin(dLon/2)**2;
       return {city,distance:6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))};
-    }).filter((x:any)=>x.distance<=Number(x.city.radius_km)).sort((a:any,b:any)=>a.distance-b.distance)[0]?.city ?? null;
+    }).sort((a:any,b:any)=>a.distance-b.distance)[0];
+    // Choose the geographically closest city first. If it is outside its
+    // service radius, use the national tariff instead of incorrectly assigning
+    // a farther city whose radius happens to overlap this point.
+    return nearest && nearest.distance<=Number(nearest.city.radius_km) ? nearest.city : null;
   };
   if (cityPoints.length) {
     const { data: cities, error: cityError } = await db.from("service_cities")
