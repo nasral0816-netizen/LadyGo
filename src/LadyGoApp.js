@@ -284,7 +284,7 @@ async function reverseGeocodeAddress(point) {
 }
 
 async function findAddresses(query, userPosition = null) {
-  const clean = String(query || '').replace(/\\s+/g, ' ').trim();
+  const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   // A city typed after the street is an explicit search constraint. Put it
   // first for Yandex and remove the current-location bias in that case.
@@ -3156,11 +3156,9 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {(profile?.role === 'driver'
+      {(profile?.role === 'driver' && tab === 'driver'
         ? [
-            ['driver','car','Заказы водителя',() => { setTab('driver'); loadDriverOrders(); }],
-            ['ride','pin','Пассажир',() => { setTab('ride'); loadOrders(); }],
-            ['orders','clock','Мои поездки',() => { setTab('orders'); loadOrders(); }],
+            ['driver','car','Заказы',() => { setTab('driver'); loadDriverOrders(); }],
             ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
             ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
             ['profile','user','Профиль',() => setTab('profile')]
