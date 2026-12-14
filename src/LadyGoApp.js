@@ -3019,17 +3019,32 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {[
-        ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
-        ['orders','clock','История',() => setTab('orders')],
-        ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
-        ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
-        ['profile','user','Профиль',() => setTab('profile')]
-      ].map(([id,icon,label,action]) => {
-        const selected = tab === id || (id === 'ride' && tab === 'orders' && activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status)) || (id === 'support' && tab === 'support');
+      {(profile?.role === 'driver'
+        ? [
+            ['driver','car','Заказы',() => { setTab('driver'); loadDriverOrders(); }],
+            ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
+            ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
+            ['profile','user','Профиль',() => setTab('profile')]
+          ]
+        : profile?.role === 'admin'
+          ? [
+              ['admin','gear','Панель',() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }],
+              ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
+              ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
+              ['profile','user','Профиль',() => setTab('profile')]
+            ]
+          : [
+              ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
+              ['orders','clock','История',() => setTab('orders')],
+              ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
+              ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
+              ['profile','user','Профиль',() => setTab('profile')]
+            ]
+      ).map(([id,icon,label,action]) => {
+        const selected = tab === id || (id === 'ride' && tab === 'orders' && activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
         return <TouchableOpacity key={id} style={st.navItem} onPress={action} accessibilityRole="button" accessibilityState={{ selected }}>
           <View style={[st.navIcon, selected && st.navIconActive]}><LineIcon name={icon} size={22} color={selected ? P.green : '#87938A'}/></View>
-          <Text style={[st.navLabel, selected && st.navActive]}>{label}</Text>
+          <Text style={[st.navLabel, selected && st.navActive]} numberOfLines={1}>{label}</Text>
         </TouchableOpacity>;
       })}
     </View>
