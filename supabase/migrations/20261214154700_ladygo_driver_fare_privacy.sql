@@ -41,7 +41,10 @@ using (
     where p.id = (select auth.uid())
       and p.role = 'driver'
   )
-  or passenger_id = (select auth.uid())
+  or (
+    passenger_id = (select auth.uid())
+    and driver_id is distinct from (select auth.uid())
+  )
 );
 
 create or replace function public.ladygo_get_driver_orders()
@@ -286,3 +289,63 @@ $function$;
 
 revoke all on function public.ladygo_update_trip_status(uuid, text) from public, anon;
 grant execute on function public.ladygo_update_trip_status(uuid, text) to authenticated;
+
+-- Passenger notifications do not need to include the fare; this also prevents
+-- accidental disclosure if one account is both passenger and driver.
+create or replace function public.ladygo_notify_order_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = 'public', 'pg_temp'
+as $function$
+declare
+  v_title text;
+  v_body text;
+begin
+  if new.status is not distinct from old.status then
+    return new;
+  end if;
+
+  v_title := case new.status
+    when 'accepted' then 'Водитель принял заказ'
+    when 'arrived' then 'Водитель прибыл'
+    when 'in_progress' then 'Поездка началась'
+    when 'completed' then 'Поездка завершена'
+    when 'cancelled' then 'Заказ отменён'
+    when 'declined' then 'Заявка отклонена'
+    else 'Обновление поездки'
+  end;
+
+  v_body := case new.status
+    when 'accepted' then 'Водитель назначен. Откройте приложение, чтобы увидеть актуальную поездку.'
+    when 'arrived' then 'Водитель ожидает у места подачи.'
+    when 'in_progress' then 'Поездка началась.'
+    when 'completed' then 'Спасибо, что выбрали LadyGo.'
+    when 'cancelled' then 'Поездка отменена. Статус и согласованная сумма сохранены в истории.'
+    when 'declined' then 'Водитель не смог принять заявку.'
+    else 'Статус вашей поездки изменился.'
+  end;
+
+  insert into public.notifications(user_id, order_id, kind, title, body)
+  values (new.passenger_id, new.id, new.status, v_title, v_body);
+
+  if new.driver_id is not null and new.driver_id is distinct from old.driver_id then
+    insert into public.notifications(user_id, order_id, kind, title, body)
+    values (new.driver_id, new.id, 'assigned', 'Новый заказ назначен вам', 'Откройте LadyGo, чтобы посмотреть детали.');
+  elsif new.status = 'cancelled' and new.driver_id is not null then
+    insert into public.notifications(user_id, order_id, kind, title, body)
+    values (
+      new.driver_id,
+      new.id,
+      'cancelled',
+      'Поездка отменена',
+      case
+        when old.status = 'in_progress' then 'Поездка остановлена во время выполнения.'
+        else 'Пассажир отменил поездку до её начала.'
+      end
+    );
+  end if;
+
+  return new;
+end;
+$function$;
