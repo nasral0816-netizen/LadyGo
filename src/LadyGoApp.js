@@ -2542,43 +2542,131 @@ export default function LadyGoApp() {
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
-    {tab === 'ride' && <View style={{ flex: 1 }}>
+    {tab === 'ride' && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
       <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
-      <ScrollView style={st.sheet} contentContainerStyle={st.sheetContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
-        <View style={st.sheetIntro}><View style={st.rowBetween}><View style={st.cityPill}><Text style={st.cityPillText}>Кавказ · LADYGO</Text></View><Text style={st.sheetSubtitle}>Поездки с заботой</Text></View><Text style={st.sheetTitle}>Куда едем?</Text><Text style={st.sheetSubtitle}>Укажите маршрут — покажем стоимость и время в пути</Text></View>
-        <View {...mapPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="Потяните вверх или вниз, чтобы изменить размер карты" style={st.sheetHandleWrap}><View style={st.sheetHandle}/></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <TouchableOpacity activeOpacity={0.8} style={{ flex: 1 }} onPress={() => { setSearchField('pickup'); setQuery(''); }}><Field label="Откуда" value={pickupText} placeholder="Текущее местоположение" icon="pickup"/></TouchableOpacity>
-          <TouchableOpacity onPress={() => { setPendingSavePlace('pickup'); setSavedPlaceLabel('Дом'); }} accessibilityRole="button" accessibilityLabel="Сохранить адрес подачи" disabled={!pickup} style={{ width: 44, minHeight: 52, borderRadius: 13, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: pickup ? 1 : 0.4 }}><LineIcon name="home" size={18} color={P.green}/></TouchableOpacity>
+      <ScrollView style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:20,gap:15}]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+        <View style={{alignItems:'center',paddingTop:1,gap:7}}>
+          <View style={{width:38,height:4,borderRadius:4,backgroundColor:'#D8E1DA'}}/>
+          <View style={{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <View>
+              <Text style={{color:P.ink,fontSize:23,fontWeight:'900',letterSpacing:-0.5}}>Куда едем?</Text>
+              <Text style={{color:P.muted,fontSize:12,marginTop:3}}>Закажите поездку по Кавказу</Text>
+            </View>
+            <View style={{backgroundColor:'#E8F4EB',paddingHorizontal:11,paddingVertical:7,borderRadius:20,flexDirection:'row',alignItems:'center',gap:6}}>
+              <View style={{width:7,height:7,borderRadius:4,backgroundColor:P.green}}/>
+              <Text style={{color:P.green,fontWeight:'800',fontSize:11}}>LadyGo</Text>
+            </View>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <TouchableOpacity activeOpacity={0.8} style={{ flex: 1 }} onPress={() => { setSearchField('destination'); setQuery(''); }}><Field label="Куда" value={destinationText} placeholder="Куда поедем?" icon="pin"/></TouchableOpacity>
-          <TouchableOpacity onPress={() => { setPendingSavePlace('destination'); setSavedPlaceLabel('Работа'); }} accessibilityRole="button" accessibilityLabel="Сохранить адрес назначения" disabled={!destination} style={{ width: 44, minHeight: 52, borderRadius: 13, borderWidth: 1, borderColor: P.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', opacity: destination ? 1 : 0.4 }}><LineIcon name="briefcase" size={18} color={P.green}/></TouchableOpacity>
-        </View>
-        {savedPlaces.length > 0 && <View style={st.quickPlacesBlock}><SectionHeader title="Избранные адреса" subtitle="Быстрый выбор сохранённого места"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.quickPlacesRow}>{savedPlaces.slice(0,8).map(place=><TouchableOpacity key={place.id} style={st.quickPlaceChip} onPress={()=>chooseSavedPlace(place)}><IconTile size={34}><LineIcon name={/дом|home/i.test(place.label) ? "home" : /работ|work/i.test(place.label) ? "briefcase" : "pin"} size={17}/></IconTile><View style={{flex:1,minWidth:0}}><Text style={st.quickPlaceName} numberOfLines={1}>{place.label}</Text><Text style={st.quickPlaceAddress} numberOfLines={1}>{place.address}</Text></View></TouchableOpacity>)}</ScrollView></View>}
-         
-        {pendingSavePlace && <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, gap: 8 }}>
-          <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>Название избранного адреса</Text>
-          <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{ flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center' }}>
-              {savedPlaceSaving ? <ActivityIndicator color="#FFFFFF"/> : <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Сохранить</Text>}
+
+        <View style={{backgroundColor:'#FFFFFF',borderRadius:22,padding:14,borderWidth:1,borderColor:'#E7EEE8',gap:2}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <View style={{width:25,alignItems:'center',gap:4}}>
+              <View style={{width:10,height:10,borderRadius:5,borderWidth:2,borderColor:P.green,backgroundColor:'#FFFFFF'}}/>
+              <View style={{width:2,height:24,backgroundColor:'#C8D9CD'}}/>
+            </View>
+            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('pickup');setQuery('');}} style={{flex:1,minHeight:54,justifyContent:'center',borderBottomWidth:1,borderBottomColor:'#EEF2EF'}}>
+              <Text style={{color:P.muted,fontSize:10,fontWeight:'800',letterSpacing:0.7}}>ОТКУДА</Text>
+              <Text numberOfLines={1} style={{color:pickupText?P.ink:'#9AA59D',fontSize:15,fontWeight:'700',marginTop:4}}>{pickupText||'Укажите адрес подачи'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setPendingSavePlace('')} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: P.line, justifyContent: 'center' }}>
-              <Text style={{ color: P.ink, fontWeight: '800' }}>Отмена</Text>
+            <TouchableOpacity onPress={locate} accessibilityRole="button" accessibilityLabel="Моё местоположение" style={{width:42,height:42,borderRadius:14,backgroundColor:'#EFF6F0',alignItems:'center',justifyContent:'center'}}>
+              <LineIcon name="navigation" size={19} color={P.green}/>
             </TouchableOpacity>
           </View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <View style={{width:25,alignItems:'center'}}>
+              <View style={{width:10,height:10,borderRadius:2,backgroundColor:P.green}}/>
+            </View>
+            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('destination');setQuery('');}} style={{flex:1,minHeight:58,justifyContent:'center'}}>
+              <Text style={{color:P.muted,fontSize:10,fontWeight:'800',letterSpacing:0.7}}>КУДА</Text>
+              <Text numberOfLines={1} style={{color:destinationText?P.ink:'#9AA59D',fontSize:15,fontWeight:'700',marginTop:4}}>{destinationText||'Куда поедем?'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => {const oldPickup=pickup,oldText=pickupText;setPickup(destination);setPickupText(destinationText);setDestination(oldPickup);setDestinationText(oldText);}} disabled={!pickup&&!destination} accessibilityRole="button" accessibilityLabel="Поменять адреса местами" style={{width:42,height:42,borderRadius:14,borderWidth:1,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:pickup||destination?1:0.35}}>
+              <LineIcon name="arrow-left-right" size={19} color={P.green}/>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {savedPlaces.length>0 && <View style={{gap:9}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Быстрые адреса</Text>
+            <Text style={{color:P.muted,fontSize:11}}>Избранное</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:9,paddingRight:4}}>
+            {savedPlaces.slice(0,8).map(place=><TouchableOpacity key={place.id} onPress={()=>chooseSavedPlace(place)} style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#FFFFFF',borderRadius:15,borderWidth:1,borderColor:'#E6EDE7',paddingHorizontal:12,paddingVertical:10,maxWidth:210}}>
+              <View style={{width:32,height:32,borderRadius:11,backgroundColor:'#EAF4EC',alignItems:'center',justifyContent:'center'}}><LineIcon name={/дом|home/i.test(place.label)?"home":/работ|work/i.test(place.label)?"briefcase":"pin"} size={16} color={P.green}/></View>
+              <View style={{flex:1,minWidth:0}}><Text style={{color:P.ink,fontWeight:'800',fontSize:12}} numberOfLines={1}>{place.label}</Text><Text style={{color:P.muted,fontSize:10,marginTop:2}} numberOfLines={1}>{place.address}</Text></View>
+            </TouchableOpacity>)}
+          </ScrollView>
         </View>}
-        {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
-        {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
-        <SectionHeader title="Выберите тариф" subtitle="Стоимость рассчитывается для выбранного маршрута"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]} accessibilityRole="button" accessibilityState={{ selected: tariff === t.id }}>
-          <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName} numberOfLines={1}>{t.name}</Text><Text style={st.tariffSub} numberOfLines={2}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice} numberOfLines={1}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose} numberOfLines={1}>Выбрать</Text>}
-        </TouchableOpacity>)}</ScrollView>
-        {quoteReady && <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={20}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><LineIcon name="navigation" size={19}/><Text style={st.payText}>Перевод</Text></TouchableOpacity></View>}
-        <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={createOrder} disabled={!pickup || !destination || !quoteReady || busy}>
-          {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : 'Заказать поездку'}</Text>}
-        </TouchableOpacity>
+
+        {pendingSavePlace && <View style={{padding:13,borderRadius:16,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:P.line,gap:8}}>
+          <Text style={{color:P.ink,fontWeight:'900',fontSize:13}}>Название избранного адреса</Text>
+          <TextInput value={savedPlaceLabel} onChangeText={setSavedPlaceLabel} placeholder="Например, Дом или Работа" maxLength={40} style={st.phoneInput}/>
+          <View style={{flexDirection:'row',gap:8}}>
+            <TouchableOpacity onPress={saveCurrentPlace} disabled={savedPlaceSaving} style={{flex:1,minHeight:46,borderRadius:12,backgroundColor:P.green,alignItems:'center',justifyContent:'center'}}>{savedPlaceSaving?<ActivityIndicator color="#FFFFFF"/>:<Text style={{color:'#FFFFFF',fontWeight:'900'}}>Сохранить</Text>}</TouchableOpacity>
+            <TouchableOpacity onPress={()=>setPendingSavePlace('')} style={{minHeight:46,paddingHorizontal:14,borderRadius:12,borderWidth:1,borderColor:P.line,justifyContent:'center'}}><Text style={{color:P.ink,fontWeight:'800'}}>Отмена</Text></TouchableOpacity>
+          </View>
+        </View>}
+
+        {routeInfo && !quoteEstimated && <View style={{flexDirection:'row',alignItems:'center',gap:9,padding:12,borderRadius:15,backgroundColor:'#EAF4EC'}}>
+          <LineIcon name="route" size={19} color={P.green}/>
+          <View style={{flex:1}}><Text style={{color:P.green,fontSize:12,fontWeight:'900'}}>{(authoritativeKm||Number(routeInfo.km)).toFixed(1)} км · {Math.round(authoritativeMinutes||Number(routeInfo.minutes))} мин</Text><Text style={{color:'#66816E',fontSize:10,marginTop:2}}>Ориентировочное время в пути</Text></View>
+          <Text style={{color:P.green,fontSize:12,fontWeight:'900'}}>~ {arrivalLabel}</Text>
+        </View>}
+
+        {!!quoteError && <View style={{padding:12,borderRadius:14,backgroundColor:'#FFF8E9',borderWidth:1,borderColor:'#F3E4C5',gap:8}}>
+          <Text style={{color:'#755B2B',fontSize:12}}>{quoteError}</Text>
+          <TouchableOpacity onPress={()=>setQuoteRefresh(value=>value+1)} accessibilityRole="button" style={{minHeight:44,borderRadius:11,backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:P.green,fontWeight:'900'}}>Повторить расчёт</Text></TouchableOpacity>
+        </View>}
+
+        <View style={{gap:10}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <View><Text style={{color:P.ink,fontSize:17,fontWeight:'900'}}>Выберите тариф</Text><Text style={{color:P.muted,fontSize:11,marginTop:3}}>Подходящий вариант поездки</Text></View>
+            <Text style={{color:P.muted,fontSize:10}}>3 варианта</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingRight:4}}>
+            {TARIFFS.map(t=><TouchableOpacity key={t.id} onPress={()=>setTariff(t.id)} accessibilityRole="button" accessibilityState={{selected:tariff===t.id}} style={{width:148,minHeight:128,borderRadius:19,padding:12,borderWidth:1.5,borderColor:tariff===t.id?P.green:'#E4EAE5',backgroundColor:tariff===t.id?'#F0F7F1':'#FFFFFF',justifyContent:'space-between'}}>
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+                <View style={{width:38,height:38,borderRadius:13,backgroundColor:tariff===t.id?'#DCEFE1':'#F0F3F0',alignItems:'center',justifyContent:'center'}}><LineIcon name={t.icon} size={21} color={P.green}/></View>
+                {tariff===t.id&&<View style={{width:21,height:21,borderRadius:11,backgroundColor:P.green,alignItems:'center',justifyContent:'center'}}><LineIcon name="check" size={13} color="#FFFFFF"/></View>}
+              </View>
+              <View><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>{t.name}</Text><Text style={{color:P.muted,fontSize:10,marginTop:3}} numberOfLines={2}>{t.sub}</Text></View>
+              <Text style={{color:tariff===t.id?P.green:P.muted,fontSize:14,fontWeight:'900'}}>{tariff===t.id?(quoteEstimated?'Нет маршрута':quoteReady?fmt(quotedFare):quoteError?'Недоступно':'Расчёт…'):'Выбрать'}</Text>
+            </TouchableOpacity>)}
+          </ScrollView>
+        </View>
+
+        {quoteReady && <View style={{backgroundColor:'#FFFFFF',borderRadius:18,borderWidth:1,borderColor:'#E7EEE8',padding:14,gap:10}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+            <Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Детали стоимости</Text>
+            <Text style={{color:P.green,fontSize:18,fontWeight:'900'}}>{fmt(quotedFare)}</Text>
+          </View>
+          <View style={{height:1,backgroundColor:'#EDF1ED'}}/>
+          <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:P.muted,fontSize:12}}>Тариф</Text><Text style={{color:P.ink,fontSize:12,fontWeight:'700'}}>{TARIFFS.find(t=>t.id===tariff)?.name||'Поездка'}</Text></View>
+          <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:P.muted,fontSize:12}}>Расстояние</Text><Text style={{color:P.ink,fontSize:12,fontWeight:'700'}}>{authoritativeKm?authoritativeKm.toFixed(1)+' км':'—'}</Text></View>
+          <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:P.muted,fontSize:12}}>Время в пути</Text><Text style={{color:P.ink,fontSize:12,fontWeight:'700'}}>{authoritativeMinutes?Math.round(authoritativeMinutes)+' мин':'—'}</Text></View>
+          <Text style={{color:P.muted,fontSize:10,lineHeight:15}}>Стоимость подтверждена сервером и может измениться только по правилам тарифа при изменении маршрута.</Text>
+        </View>}
+
+        <View style={{gap:9}}>
+          <Text style={{color:P.ink,fontSize:16,fontWeight:'900'}}>Способ оплаты</Text>
+          <View style={{flexDirection:'row',gap:9}}>
+            <TouchableOpacity onPress={()=>setPayment('cash')} style={{flex:1,minHeight:60,borderRadius:15,borderWidth:1.5,borderColor:payment==='cash'?P.green:'#E3EAE4',backgroundColor:payment==='cash'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
+              <LineIcon name="cash" size={21} color={P.green}/><View style={{flex:1}}><Text style={{color:P.ink,fontSize:12,fontWeight:'900'}}>Наличные</Text><Text style={{color:P.muted,fontSize:10,marginTop:2}}>Водителю</Text></View>{payment==='cash'&&<LineIcon name="check-circle" size={17} color={P.green}/>}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={()=>setPayment('transfer_to_driver')} style={{flex:1,minHeight:60,borderRadius:15,borderWidth:1.5,borderColor:payment==='transfer_to_driver'?P.green:'#E3EAE4',backgroundColor:payment==='transfer_to_driver'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
+              <LineIcon name="credit-card" size={21} color={P.green}/><View style={{flex:1}}><Text style={{color:P.ink,fontSize:12,fontWeight:'900'}}>Перевод</Text><Text style={{color:P.muted,fontSize:10,marginTop:2}}>Водителю</Text></View>{payment==='transfer_to_driver'&&<LineIcon name="check-circle" size={17} color={P.green}/>}
+            </TouchableOpacity>
+          </View>
+        </View>
       </ScrollView>
+      <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:12,backgroundColor:'#FFFFFF',borderTopWidth:1,borderTopColor:'#E8EEE9',gap:7}}>
+        <TouchableOpacity style={[st.primaryBtn,{minHeight:56,borderRadius:17,backgroundColor:P.green},(!pickup||!destination||!quoteReady||busy)&&st.disabled]} onPress={createOrder} disabled={!pickup||!destination||!quoteReady||busy} accessibilityRole="button">
+          {busy?<ActivityIndicator color="#FFFFFF"/>:<View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Text style={{color:'#FFFFFF',fontSize:16,fontWeight:'900'}}>{quoteReady?'Заказать поездку':'Укажите маршрут для расчёта'}</Text>{quoteReady&&<Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>· {fmt(quotedFare)}</Text>}</View>}
+        </TouchableOpacity>
+        <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
+      </View>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
