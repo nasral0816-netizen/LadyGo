@@ -75,7 +75,8 @@ assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.inc
 assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload decoder is defined in the production app');
 assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') && app.includes("alphabet.indexOf(normalized[i])"), 'Camera photo upload converts base64 into raw bytes without Node Buffer or browser atob');
 assert.ok(!app.includes('driverMapInteracting') && !app.includes('driverMapCard'), 'Driver dashboard and active order contain no embedded map; navigation uses the dedicated Navigator button');
-assert.ok(app.includes("['orders','clock','Статус'") && !app.includes("['driver','car','Водитель',() => { setTab('driver')"), 'Driver keeps the Status tab and switches work mode using the dedicated top switch');
+assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.includes("['new','accepted','arrived','in_progress'].includes(activeOrder.status)"), 'Any active passenger order, including driver search, automatically opens the trip screen and closes it after completion/cancellation');
+assert.ok(!app.includes("['orders','clock','Статус'") && app.includes("['notifications','bell','Уведомления'"), 'Standalone Status navigation is removed; trip state is opened automatically');
 assert.ok(app.includes("setPickupText(resolvedAddress || 'Адрес не найден — уточните точку на карте')") && !app.includes('coordinateFallback'), 'Pickup never displays raw coordinates when reverse geocoding fails');
 assert.ok(app.includes("setOfferSecondsLeft(30)") && app.includes("useState(30)"), 'Driver offer timer is 30 seconds');
 assert.ok(!app.includes("city_id: 'kislovodsk'"), 'Pricing city is resolved from route coordinates by the server');
