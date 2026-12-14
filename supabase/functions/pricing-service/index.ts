@@ -46,7 +46,7 @@ async function getYandexRouterRoute(points:any[]) {
   const duration=steps.reduce((sum:number,step:any)=>sum+n(step?.duration)+n(step?.waiting_duration),0);
   const rawCoordinates=steps.flatMap((step:any)=>Array.isArray(step?.polyline?.points)?step.polyline.points:[])
     .filter((point:any)=>Array.isArray(point)&&point.length>=2)
-    .map((point:any)=>[Number(point[0]),Number(point[1])]);
+    .map((point:any)=>[Number(point[1]),Number(point[0])]);
   const coordinates=rawCoordinates.filter((point:number[],index:number)=>index===0
     || point[0]!==rawCoordinates[index-1][0] || point[1]!==rawCoordinates[index-1][1]);
   if(!Number.isFinite(distance)||distance<30||distance>10000000
