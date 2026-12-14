@@ -56,6 +56,19 @@ using (
   or not public.ladygo_driver_has_active_assignment()
 );
 
+drop policy if exists "drivers cannot read fixed route prices" on public.fixed_route_prices;
+create policy "drivers cannot read fixed route prices"
+on public.fixed_route_prices
+as restrictive
+for select
+to authenticated
+using (
+  not exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'driver'
+  )
+);
+
 drop policy if exists "drivers cannot read legacy tariff prices" on public.tariff_rates;
 create policy "drivers cannot read legacy tariff prices"
 on public.tariff_rates
@@ -188,6 +201,11 @@ begin
   ) then
     raise exception 'Only verified drivers can accept orders';
   end if;
+
+  perform 1
+  from public.profiles p
+  where p.id = auth.uid()
+  for update;
 
   if public.ladygo_driver_is_frozen(auth.uid()) then
     raise exception 'Водитель заморожен и не может принимать заказы.';
@@ -322,7 +340,11 @@ begin
   end if;
 
   update public.orders
-  set status = p_status
+  set status = p_status,
+      arrived_at = case when p_status = 'arrived' then coalesce(arrived_at, now()) else arrived_at end,
+      started_at = case when p_status = 'in_progress' then coalesce(started_at, now()) else started_at end,
+      completed_at = case when p_status = 'completed' then coalesce(completed_at, now()) else completed_at end,
+      cancelled_at = case when p_status = 'cancelled' then coalesce(cancelled_at, now()) else cancelled_at end
   where id = p_order_id
     and driver_id = auth.uid()
     and (
