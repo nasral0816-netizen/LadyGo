@@ -15,6 +15,31 @@ using (
   )
 );
 
+create or replace function public.ladygo_driver_has_active_assignment()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.orders o
+    where o.driver_id = auth.uid()
+      and o.status in ('accepted', 'arrived', 'in_progress')
+  )
+  or exists (
+    select 1
+    from public.order_offers oo
+    where oo.driver_id = auth.uid()
+      and oo.status = 'pending'
+      and oo.expires_at > now()
+  );
+$function$;
+
+revoke all on function public.ladygo_driver_has_active_assignment() from public, anon;
+grant execute on function public.ladygo_driver_has_active_assignment() to authenticated;
+
 drop policy if exists "drivers cannot read active assignment quotes" on public.price_quotes;
 create policy "drivers cannot read active assignment quotes"
 on public.price_quotes
@@ -27,20 +52,8 @@ using (
     from public.profiles p
     where p.id = (select auth.uid())
       and p.role = 'driver'
-      and (
-        exists (
-          select 1 from public.orders o
-          where o.driver_id = p.id
-            and o.status in ('accepted', 'arrived', 'in_progress')
-        )
-        or exists (
-          select 1 from public.order_offers oo
-          where oo.driver_id = p.id
-            and oo.status = 'pending'
-            and oo.expires_at > now()
-        )
-      )
   )
+  or not public.ladygo_driver_has_active_assignment()
 );
 
 drop policy if exists "drivers cannot read legacy tariff prices" on public.tariff_rates;
