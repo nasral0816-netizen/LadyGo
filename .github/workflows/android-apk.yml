@@ -1,7 +1,7 @@
 name: Android APK Build
 # Build green-design APK with current driver admin controls
 # Successful release/green-design builds are published by the main-branch latest-release workflow.
-# Native map renderer: MapLibre + OpenFreeMap
+# Native map renderer and address search: Yandex MapKit full flavor
 
 on:
   workflow_dispatch:
