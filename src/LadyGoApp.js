@@ -494,7 +494,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         }}><Text style={st.mapControlText}>−</Text></TouchableOpacity>
       </View>
     </View>
-    <View style={st.mapLabel}><View style={st.liveDot}/><View style={{ gap: 2 }}><Text style={st.mapLabelText}>Яндекс Карты{mapLoadState === 'loaded' ? '' : ' · загрузка'}</Text>{route?.length > 1 && <Text style={{ color: P.muted, fontSize: 9, fontWeight: '600' }}>Маршрут OSRM · © OpenStreetMap contributors</Text>}</View></View>
+    <View style={st.mapLabel}><View style={st.liveDot}/><View style={{ gap: 2 }}><Text style={st.mapLabelText}>Яндекс Карты{mapLoadState === 'loaded' ? '' : ' · загрузка'}</Text>{route?.length > 1 && <Text style={{ color: P.muted, fontSize: 9, fontWeight: '600' }}>OSRM · © OpenStreetMap contributors · ODbL 1.0</Text>}</View></View>
   </Animated.View>;
 }
 
