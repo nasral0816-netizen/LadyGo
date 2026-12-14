@@ -33,7 +33,7 @@ assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow 
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
 assert.ok(app.includes('buildRoadRoute') && app.includes("supabase.functions.invoke('pricing-service'") && app.includes("action: 'route'"), 'Passenger and driver road routes use server-side OSRM through pricing-service');
-assert.ok(app.includes('routeZoom = span > 1.2') && app.includes('route?.[route.length - 1]?.longitude'), 'Map viewport frames the full route when live vehicle following is unavailable');
+assert.ok(app.includes('cameraRef.current.fitBounds') && app.includes('validRoute.map(point => [point.longitude, point.latitude])'), 'MapLibre viewport frames the full road route when live vehicle following is unavailable');
 assert.ok(app.includes('function buildYandexNavigatorUrl(order, currentLocation)') && app.includes('yandexnavi://build_route_on_map?') && app.includes('Открыть в Яндекс Навигаторе'), 'Driver can launch a destination route in Yandex Navigator');
 assert.ok(!/VPN/i.test(app), 'No VPN advice or dependency is shown in app UI');
 assert.ok(!app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Inactive driver dashboard does not render a useless map panel');
