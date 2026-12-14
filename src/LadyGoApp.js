@@ -301,9 +301,15 @@ async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
   const parts = clean.split(/[,;]+/).map(part => part.trim()).filter(Boolean);
+  const firstPart = parts.length > 1 ? parts[0] : '';
   const lastPart = parts.length > 1 ? parts[parts.length - 1] : '';
-  const explicitCity = parts.length > 1 && lastPart && !/\d/.test(lastPart) ? lastPart : '';
-  const addressPart = explicitCity ? parts.slice(0, -1).join(', ') : clean;
+  const looksLikeStreet = value => /\d|\b(ул\.?|улица|пр\.?|проспект|пер\.?|переулок|ш\.?|шоссе|дом|д\.?|корп\.?|кв\.?)/i.test(value);
+  const cityAtEnd = parts.length > 1 && lastPart && !looksLikeStreet(lastPart);
+  const cityAtStart = parts.length > 1 && firstPart && !looksLikeStreet(firstPart) && looksLikeStreet(lastPart);
+  const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart : '';
+  const addressPart = explicitCity
+    ? (cityAtStart ? parts.slice(1).join(', ') : parts.slice(0, -1).join(', '))
+    : clean;
   // Yandex ranks "street, city" differently across regions; try both orders.
   const variants = explicitCity ? [clean, explicitCity + ', ' + addressPart, addressPart + ', ' + explicitCity] : [clean];
   const origin = explicitCity ? null : (userPosition || null);
@@ -375,6 +381,31 @@ async function findAddresses(query, userPosition = null) {
     }
   }
   return [...found.values()].slice(0, 12);
+}
+
+class StatusScreenBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error) {
+    console.error('LadyGo Status screen render failed:', error?.stack || error);
+  }
+  render() {
+    if (this.state.failed) {
+      return <View style={{ margin: 20, padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E4EAE5', gap: 12 }}>
+        <Text style={{ color: '#25352B', fontSize: 17, fontWeight: '800' }}>Не удалось открыть статус поездки</Text>
+        <Text style={{ color: '#68766D', fontSize: 13 }}>Данные поездки не потеряны. Обнови экран или вернись к заказу.</Text>
+        <TouchableOpacity onPress={() => this.setState({ failed: false })} style={{ minHeight: 46, borderRadius: 13, backgroundColor: '#13834B', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Повторить</Text>
+        </TouchableOpacity>
+      </View>;
+    }
+    return this.props.children;
+  }
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true, onMapTouchStart, onMapTouchEnd }) {
@@ -2795,7 +2826,7 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+    {tab === 'orders' && <StatusScreenBoundary><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
@@ -2999,7 +3030,7 @@ export default function LadyGoApp() {
         </View>)}
       </>}
       <Text style={st.footnote}>Решение об одобрении принимается после личной проверки возраста, водительских документов и автомобиля.</Text>
-    </ScrollView>}
+    </ScrollView></StatusScreenBoundary>}
     {tab === 'notifications' && <ScrollView contentContainerStyle={st.pageContent}>
       <ScreenHeader eyebrow="Центр событий" title="Уведомления" subtitle="Обновления заказов и ответы поддержки" action={<TouchableOpacity onPress={loadNotifications} disabled={notificationsLoading} style={st.adminRefresh}>{notificationsLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/>
       {notifications.some(item => !item.read_at) && <TouchableOpacity style={st.markAllRead} onPress={markAllNotificationsRead}><Text style={st.markAllReadText}>Отметить все прочитанными</Text></TouchableOpacity>}
