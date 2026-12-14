@@ -1,7 +1,7 @@
 ## 2.0.21 — Dispatch, navigation and address fixes
 
 - Retry pending unassigned orders when an approved driver comes online or returns after a stale GPS heartbeat.
-- Keep passenger trip auto-navigation scoped to passenger mode; driver workspace and passenger Orders navigation no longer override each other.
+- Keep passenger trip auto-navigation scoped to passenger mode; remove a duplicate active-trip state effect that could reset trip navigation; preserve the guarded empty Status screen.
 - Make address suggestions show street/building first and city/region second; an explicitly typed city after a comma takes precedence, otherwise use current or cached GPS without a hardcoded city fallback.
 - Retry Expo driver push-token registration when the driver goes online if the login-time registration did not complete.
 - Open the native Yandex Navigator route directly with pickup/destination coordinates; fall back to Yandex Maps with the same route.
