@@ -201,6 +201,24 @@ begin
     raise exception 'У вас уже есть активный пассажирский заказ. Завершите его, прежде чем принимать новый.';
   end if;
 
+  if exists (
+    select 1 from public.orders x
+    where x.driver_id = auth.uid()
+      and x.status in ('accepted', 'arrived', 'in_progress')
+  ) then
+    raise exception 'У вас уже есть активная поездка водителя. Завершите её, прежде чем принимать следующий заказ.';
+  end if;
+
+  if exists (
+    select 1 from public.order_offers x
+    where x.driver_id = auth.uid()
+      and x.order_id <> p_order_id
+      and x.status = 'pending'
+      and x.expires_at > now()
+  ) then
+    raise exception 'У вас уже есть другое активное предложение. Сначала ответьте на него.';
+  end if;
+
   select * into v_order
   from public.orders
   where id = p_order_id
