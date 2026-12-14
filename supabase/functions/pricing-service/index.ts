@@ -6,26 +6,73 @@ const FREE = ["luggage_help","text_only","quiet_ride","wheelchair"];
 const PAID:Record<string,number>={child_seat:45,pet:35,bulky_luggage:35};
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
-// The native Yandex MapKit full SDK calculates road routes on-device.
-// The authenticated Edge Function validates route geometry and metrics before pricing.
-// Long intercity routes (up to 10,000 km / 7 days) are valid; the previous 1,000 km / 24 h cap rejected Kislovodsk–Moscow.
-function getValidatedYandexRoute(points:any[], body:any) {
+// Server-authoritative routing: client-supplied distance, duration and polyline are never trusted.
+const routeApiError = (message:string,status:number) => Object.assign(new Error(message),{status});
+async function getYandexRouterRoute(points:any[]) {
+  const apiKey=Deno.env.get("YANDEX_ROUTER_API_KEY");
+  if(!apiKey)throw routeApiError("Не настроен серверный ключ Яндекс Router API. Добавьте YANDEX_ROUTER_API_KEY в секреты Edge Functions.",503);
   const validPoint=(point:any)=>point && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude))
     && Math.abs(Number(point.latitude))<=90 && Math.abs(Number(point.longitude))<=180;
-  if(!Array.isArray(points)||points.length<2||points.length>6||!points.every(validPoint)) throw new Error("Укажи от двух до шести корректных точек маршрута.");
-  const raw=Array.isArray(body.route_points)?body.route_points:[];
-  if(raw.length<2||raw.length>500) throw new Error("Яндекс Карты не передали геометрию маршрута. Обнови маршрут и попробуй снова.");
-  const coordinates=raw.map((point:any)=>[Number(point.longitude),Number(point.latitude)]);
-  if(!coordinates.every((point:number[])=>Number.isFinite(point[0])&&Number.isFinite(point[1])&&Math.abs(point[0])<=180&&Math.abs(point[1])<=90)) throw new Error("Геометрия маршрута Яндекс Карт содержит некорректные координаты.");
-  const distance=Number(body.route_distance_m),duration=Number(body.route_duration_s);
-  if(!Number.isFinite(distance)||distance<30||distance>10000000||!Number.isFinite(duration)||duration<20||duration>604800) throw new Error("Яндекс Карты не вернули корректные расстояние и время автомобильного маршрута.");
+  if(!Array.isArray(points)||points.length<2||points.length>50||!points.every(validPoint))
+    throw routeApiError("Укажи от двух до пятидесяти корректных точек маршрута.",400);
+
+  const waypoints=points.map((point:any)=>Number(point.latitude)+","+Number(point.longitude)).join("|");
+  const params=new URLSearchParams({
+    apikey:apiKey,
+    waypoints,
+    mode:"driving",
+    departure_time:String(Math.floor(Date.now()/1000))
+  });
+  let response:Response;
+  try {
+    response=await fetch("https://api.routing.yandex.net/v2/route?"+params.toString(),{
+      method:"GET",
+      signal:AbortSignal.timeout(15000)
+    });
+  } catch {
+    throw routeApiError("Не удалось связаться с официальным автомобильным маршрутизатором Яндекса. Повторите попытку.",502);
+  }
+  if(!response.ok) {
+    console.error("Yandex Router API returned HTTP",response.status);
+    throw routeApiError("Яндекс не смог построить автомобильный маршрут. Проверьте доступ и ключ Router API.",502);
+  }
+  const payload:any=await response.json().catch(()=>null);
+  const legs=Array.isArray(payload?.route?.legs)?payload.route.legs:[];
+  if(!legs.length||legs.some((leg:any)=>leg?.status&&leg.status!=="OK"))
+    throw routeApiError("Яндекс не построил маршрут для выбранных адресов.",422);
+
+  const steps=legs.flatMap((leg:any)=>Array.isArray(leg?.steps)?leg.steps:[]);
+  const distance=steps.reduce((sum:number,step:any)=>sum+n(step?.length),0);
+  const duration=steps.reduce((sum:number,step:any)=>sum+n(step?.duration)+n(step?.waiting_duration),0);
+  const rawCoordinates=steps.flatMap((step:any)=>Array.isArray(step?.polyline?.points)?step.polyline.points:[])
+    .filter((point:any)=>Array.isArray(point)&&point.length>=2)
+    .map((point:any)=>[Number(point[0]),Number(point[1])]);
+  const coordinates=rawCoordinates.filter((point:number[],index:number)=>index===0
+    || point[0]!==rawCoordinates[index-1][0] || point[1]!==rawCoordinates[index-1][1]);
+  if(!Number.isFinite(distance)||distance<30||distance>10000000
+    ||!Number.isFinite(duration)||duration<20||duration>604800||coordinates.length<2
+    ||!coordinates.every((point:number[])=>Number.isFinite(point[0])&&Number.isFinite(point[1])&&Math.abs(point[0])<=180&&Math.abs(point[1])<=90))
+    throw routeApiError("Яндекс вернул неполные данные автомобильного маршрута.",422);
+
   const toRad=(value:number)=>value*Math.PI/180;
-  const haversine=(a:any,b:any)=>{const dLat=toRad(Number(b.latitude)-Number(a.latitude)),dLon=toRad(Number(b.longitude)-Number(a.longitude));const h=Math.sin(dLat/2)**2+Math.cos(toRad(Number(a.latitude)))*Math.cos(toRad(Number(b.latitude)))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));};
-  const first={latitude:coordinates[0][1],longitude:coordinates[0][0]},last={latitude:coordinates[coordinates.length-1][1],longitude:coordinates[coordinates.length-1][0]};
-  if(haversine(first,points[0])>1500||haversine(last,points[points.length-1])>1500) throw new Error("Маршрут Яндекс Карт не совпадает с выбранными точками отправления и назначения.");
+  const haversine=(a:any,b:any)=>{
+    const dLat=toRad(Number(b.latitude)-Number(a.latitude)),dLon=toRad(Number(b.longitude)-Number(a.longitude));
+    const h=Math.sin(dLat/2)**2+Math.cos(toRad(Number(a.latitude)))*Math.cos(toRad(Number(b.latitude)))*Math.sin(dLon/2)**2;
+    return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+  };
+  const first={latitude:coordinates[0][1],longitude:coordinates[0][0]};
+  const last={latitude:coordinates[coordinates.length-1][1],longitude:coordinates[coordinates.length-1][0]};
+  if(haversine(first,points[0])>1500||haversine(last,points[points.length-1])>1500)
+    throw routeApiError("Маршрут Яндекса не совпадает с выбранными точками отправления и назначения.",422);
   const direct=haversine(points[0],points[points.length-1]);
-  if(distance<direct*0.9||distance>direct*8+1000) throw new Error("Расстояние маршрута не соответствует выбранным адресам.");
-  return {distance,duration,estimated:false,coordinates,hasTolls:false};
+  if(distance<direct*0.9||distance>direct*8+1000)
+    throw routeApiError("Расстояние маршрута не соответствует выбранным адресам.",422);
+
+  const maxGeometryPoints=500;
+  const geometry=coordinates.length>maxGeometryPoints
+    ? coordinates.filter((_:number[],index:number)=>index===0||index===coordinates.length-1||index%(Math.ceil(coordinates.length/maxGeometryPoints))===0)
+    : coordinates;
+  return {distance,duration,estimated:false,coordinates:geometry,hasTolls:payload?.route?.flags?.hasTolls===true};
 }
 
 Deno.serve(async req=>{
@@ -165,7 +212,7 @@ Deno.serve(async req=>{
   }
   if(action==="route"){
     const routeInput=Array.isArray(body.points)?body.points:[];
-    const route=getValidatedYandexRoute(routeInput,body);
+    const route=await getYandexRouterRoute(routeInput);
     const routePoints=route.coordinates.map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}));
     return json({route_points:routePoints,distance_km:+(route.distance/1000).toFixed(2),duration_min:Math.round(route.duration/60),route_estimated:false});
   }
@@ -209,7 +256,7 @@ Deno.serve(async req=>{
   const isNationalDefault=pricingCity==="russia_default";
   const points=Array.isArray(body.points)?body.points:[];
   if(points.length<2||!points.every((p:any)=>Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude))))return json({error:"Сначала построй маршрут на карте."},400);
-  const route=getValidatedYandexRoute(points,body);
+  const route=await getYandexRouterRoute(points);
   const routeKm=route.distance/1000,routeMin=route.duration/60,start=points[0],end=points[points.length-1];
   // Avoid city-specific coordinate polygons. Until a proper city-boundary dataset
   // is configured, apply the intercity rate band to long routes (>35 km).
@@ -306,5 +353,5 @@ Deno.serve(async req=>{
   }
   if(waitOrder)return json({ok:true,status:"wait_adjusted"});
   return json({price_token:q.id,amount_rub:q.amount_rub,expires_at:q.expires_at,breakdown,route_estimated:route.estimated===true,route_points:safeRoutePoints});
- }catch(e){console.error("pricing-service",e);const message=e instanceof Error?e.message:"Ошибка расчёта цены.";return json({error:message},400);}
+ }catch(e){const message=e instanceof Error?e.message:"Ошибка расчёта цены.";const status=typeof (e as any)?.status==="number"?(e as any).status:400;console.error("pricing-service",message);return json({error:message},status);}
 });
