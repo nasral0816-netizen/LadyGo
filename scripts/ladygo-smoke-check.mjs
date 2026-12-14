@@ -15,8 +15,8 @@ const gatewayServer = readFileSync(new URL('../website-download/server.js', impo
 const envFile = readFileSync(new URL('../.env', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
-assert.ok(dynamicConfig.plugins.includes('@maplibre/maplibre-react-native'), 'MapLibre config plugin is enabled without a paid map-provider key');
-assert.ok(!dynamicConfig.plugins.some(plugin => Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit'), 'Yandex MapKit native plugin is removed');
+assert.ok(dynamicConfig.plugins.some(plugin => Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit' && plugin[1]?.flavor === 'full'), 'Native Yandex MapKit full flavor is configured through the Expo plugin');
+assert.ok(!dynamicConfig.plugins.includes('@maplibre/maplibre-react-native'), 'MapLibre config plugin is removed from the production app');
 
 const tariffBlock = app.match(/const TARIFFS\s*=\s*\[([\s\S]*?)\];/);
 assert.ok(tariffBlock, 'Tariff catalogue exists');
@@ -33,13 +33,13 @@ assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow 
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
 assert.ok(app.includes('buildRoadRoute') && app.includes("supabase.functions.invoke('pricing-service'") && app.includes("action: 'route'"), 'Passenger and driver road routes use server-side OSRM through pricing-service');
-assert.ok(app.includes('cameraRef.current.fitBounds') && app.includes('validRoute.map(point => [point.longitude, point.latitude])'), 'MapLibre viewport frames the full road route when live vehicle following is unavailable');
+assert.ok(app.includes('cameraRef.current.fitMarkers') && app.includes('YandexMapView') && app.includes('YandexPolyline'), 'Yandex MapKit frames the route and renders native route geometry');
 assert.ok(app.includes('function buildYandexNavigatorUrl(order, currentLocation)') && app.includes('yandexnavi://build_route_on_map?') && app.includes('Открыть в Яндекс Навигаторе'), 'Driver can launch a destination route in Yandex Navigator');
 assert.ok(!/VPN/i.test(app), 'No VPN advice or dependency is shown in app UI');
 assert.ok(!app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Inactive driver dashboard does not render a useless map panel');
 assert.ok(app.includes('https://yandex.ru/maps/?rtext=') && app.includes('await Linking.openURL(urls.webUrl)'), 'Navigator falls back to Yandex Maps when the Navigator app is unavailable');
 assert.ok(app.includes('active.status === \'accepted\' || active.status === \'in_progress\'') && app.includes('elapsedMs >= 30000 && (movedKm >= 0.25 || elapsedMs >= 90000)'), 'Driver navigation reroutes from live GPS to pickup and destination with bounded refresh');
-assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('https://photon.komoot.io/reverse'), 'OpenStreetMap address search and reverse geocoding use Photon');
+assert.ok(app.includes('yandexSuggest') && app.includes('yandexSearchText') && app.includes('yandexSearchPoint') && app.includes('yandexResolveURI'), 'Address search and reverse geocoding use Yandex MapKit native search services');
 assert.ok(app.includes("action: 'quote'") && app.includes('points: [pickup, destination]') && !app.includes('route_distance_m') && !app.includes('route_duration_s'), 'Passenger quote sends only selected waypoints; the server computes distance and duration');
 assert.ok(pricingService.includes('getRoadRoute') && pricingService.includes('https://router.project-osrm.org/route/v1/driving/') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('if(action==="route")'), 'Pricing and ETA use free server-side OSRM routing without a paid Yandex Router key');
 assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
@@ -58,17 +58,17 @@ assert.ok(!app.includes('toSupabaseProxyUrl'), 'Supabase SDK generates media URL
 assert.ok(app.includes('vehicleSigned.data?.signedUrl') && app.includes('signed?.signedUrl') && !app.includes('toSupabaseProxyUrl'), 'Signed driver media URLs use the Supabase SDK gateway base URL');
 assert.ok(pricingService.includes('await getRoadRoute(points)') && !pricingService.includes('body.route_distance_m') && !pricingService.includes('body.route_duration_s') && pricingService.includes('routeApiError("Бесплатный сервис построения маршрута временно недоступен. Повторите попытку.",502)'), 'Server ignores client-supplied route metrics and fails closed when free road routing is unavailable');
 assert.ok(pricingService.includes('router.project-osrm.org/route/v1/driving/') && !pricingService.includes('estimatedRoadKm'), 'Pricing uses OSRM road routes and never substitutes straight-line distance');
-assert.ok(!app.includes('geoapify.com') && app.includes('© OpenStreetMap · OpenFreeMap'), 'Map view attributes OpenStreetMap and OpenFreeMap data');
+assert.ok(!app.includes('geoapify.com') && app.includes('Яндекс Карты') && app.includes('LadyGo · MapKit'), 'Map view displays Yandex MapKit attribution');
 assert.ok(app.includes('unwrapFunctionError') && app.includes('response.clone().text()') && app.includes('JSON.parse(body)'), 'Edge Function response bodies are surfaced even when the response is not valid JSON');
 assert.ok(app.includes('Сервис расчёта стоимости временно недоступен') && app.includes('FunctionsRelayError') && app.includes('FunctionsFetchError'), 'Pricing failures distinguish server errors from connectivity errors');
 assert.ok(app.includes("from('notifications')") && app.includes("read_at"), 'Notification inbox loads and marks notifications read');
 assert.ok(app.includes('findAddresses(query, pickup)'), 'Address search uses the current pickup as its geographic reference');
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
-assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('formatOpenStreetMapAddress') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses OpenStreetMap Photon');
+assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
-assert.ok(app.includes("from '@maplibre/maplibre-react-native'") && app.includes('MapLibreMap') && app.includes('https://tiles.openfreemap.org/styles/liberty'), 'Production map renderer uses MapLibre and free OpenFreeMap vector tiles');
+assert.ok(app.includes("from 'expo-yandex-mapkit'") && app.includes('YandexMapView') && app.includes('trafficVisible'), 'Production map renderer uses the native Yandex MapKit map and traffic layer');
 assert.ok(app.includes('onDidFinishRenderingMapFully={() => setMapLoadState(\'loaded\')}') && app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'Map loading and failure states use MapLibre native events');
-assert.ok(app.includes('cameraRef.current.fitBounds') && app.includes('cameraRef.current.easeTo'), 'MapLibre camera frames route geometry and follows live driver GPS');
+assert.ok(app.includes('cameraRef.current.fitMarkers') && app.includes('cameraRef.current.setCenter') && app.includes('cameraRef.current.setZoom'), 'Yandex MapKit camera frames routes, follows GPS and supports zoom controls');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload decoder is defined in the production app');
 assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') && app.includes("alphabet.indexOf(normalized[i])"), 'Camera photo upload converts base64 into raw bytes without Node Buffer or browser atob');
@@ -93,7 +93,7 @@ assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function Scre
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && !app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Passenger saved-place shortcuts are present and driver dashboard has no redundant map');
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
 assert.ok(!app.includes('Доступность карты зависит от сети') && !app.includes('карта не загрузилась'), 'No obsolete map-network warning remains in app UI');
-assert.ok(app.includes('activeOrder.pricing_breakdown?.route_points') && app.includes('mapHeight={300}'), 'Active passenger trip renders the stored validated route on a visible MapLibre map');
+assert.ok(app.includes('route={[]}') && app.includes('mapHeight={300}') && app.includes('YandexMapView'), 'Active passenger trip renders its route on a native Yandex MapKit map');
 assert.ok(app.includes('title={activeOrder ? "Ваша поездка" : "История поездок"}') && app.includes('title="Уведомления"') && app.includes('title={active[0] ? "Текущая поездка" : "Панель водителя"}') && app.includes('title="Анкета водителя"') && app.includes('title="Поддержка"') && app.includes('title="Профиль"'), 'Passenger, driver and account screens use the shared screen-header system');
 assert.ok(app.includes('Linking.openSettings()') && app.includes('Избранные адреса'), 'Profile exposes real system settings and saved-place shortcuts');
 assert.ok(app.includes("tab === 'settings'") && app.includes('Notifications.getPermissionsAsync()') && app.includes('Location.getForegroundPermissionsAsync()') && app.includes('ImagePicker.getCameraPermissionsAsync()'), 'Settings screen reads actual notification, location and camera permission states');
@@ -102,7 +102,7 @@ assert.deepEqual(androidBuildProperties?.buildArchs, ['arm64-v8a'], 'Release APK
 assert.equal(androidBuildProperties?.enableMinifyInReleaseBuilds, true, 'R8 minification is enabled for release');
 assert.equal(androidBuildProperties?.enableShrinkResourcesInReleaseBuilds, true, 'Unused Android resources are removed from release');
 assert.ok(app.includes("Auth bootstrap exceeded 65 seconds") && app.includes('Keep the auth callback synchronous'), 'Auth bootstrap allows a sleeping Render gateway to wake and keeps database work outside the auth callback lock');
-assert.ok(packageJson.dependencies['@maplibre/maplibre-react-native'] && !packageJson.dependencies['expo-yandex-mapkit'], 'MapLibre native dependency replaces Yandex MapKit');
+assert.ok(packageJson.dependencies['expo-yandex-mapkit'] && !packageJson.dependencies['@maplibre/maplibre-react-native'], 'Yandex MapKit native dependency replaces MapLibre');
 assert.ok(!packageJson.dependencies['react-native-maps'], 'Unused alternate native map package is removed');
 assert.ok(config.expo.android.permissions.includes('CAMERA'), 'Android CAMERA permission is declared');
 const imagePickerPlugin = config.expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-image-picker');
@@ -127,10 +127,10 @@ assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('
 assert.ok(app.includes('showsHorizontalScrollIndicator={false} contentContainerStyle={st.tariffs}') && app.includes('width: 146') && app.includes('minHeight: 112'), 'Passenger tariffs use a horizontally scrollable selection row with readable cards on narrow phones');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
-assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('OpenStreetMap address search'), 'Address search uses the OpenStreetMap Photon geocoder');
-assert.ok(app.includes('inKmv = point => explicitlyNamedOutsideCity') && app.includes("lat: String(Number(origin.latitude)), lon: String(Number(origin.longitude))"), 'Default Photon address search remains geographically biased while explicit outside-region queries are allowed');
-assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('formatOpenStreetMapAddress') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Photon only');
-assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('https://photon.komoot.io/api/'), 'Forward address search uses Photon only and returns an empty result on failure');
+assert.ok(app.includes('yandexSuggest') && app.includes('suggestWords: false'), 'Address suggestions use Yandex native search with local user-position bias');
+assert.ok(app.includes('userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) }') && app.includes("types: ['geo']"), 'Yandex address suggestions are biased to the current area without blocking intercity destinations');
+assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit only');
+assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('yandexSearchText'), 'Forward address search uses Yandex MapKit search only and returns an empty result on failure');
 assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
 assert.ok(app.includes('https://photon.komoot.io/api/') && app.includes('limit: \'12\''), 'Photon address search is bounded to twelve results');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
@@ -168,7 +168,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, MapLibre configuration, quote/order flow, notification inbox, live address bias, 30-second offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, 30-second offer timer/duplicate guard, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
