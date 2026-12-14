@@ -313,8 +313,7 @@ async function findAddresses(query, userPosition = null) {
       }
       if (!point) {
         try {
-          const matches = await yandexSearchText(item?.searchText || item?.title || clean, {
-            userPosition: origin, searchTypes: ['geo'], resultPageSize: 1
+          const matches = await yandexSearchText(item?.searchText || item?.title || searchText, { ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
           });
           resolved = matches?.[0] || null;
           point = resolved?.point || null;
@@ -323,8 +322,8 @@ async function findAddresses(query, userPosition = null) {
       const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
         || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-      const label = String(item?.title || resolved?.name || resolved?.formattedAddress || clean).trim();
-      const detail = String(item?.subtitle || resolved?.formattedAddress || 'Яндекс Карты').trim();
+      const label = String(resolved?.formattedAddress || item?.title || resolved?.name || searchText).trim();
+      const detail = String(item?.subtitle || resolved?.name || 'Яндекс Карты').trim();
       return {
         id: 'yandex:' + index + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5),
         label, detail, latitude, longitude
