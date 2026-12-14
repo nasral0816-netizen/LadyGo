@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["Android APK Build"]
     types: [completed]
-    branches: [release/green-design]
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -42,7 +42,8 @@ jobs:
       - name: Download APK artifact from successful build
         uses: actions/download-artifact@v4
         with:
-          name: LadyGo-Android-APK
+          pattern: LadyGo-*-Android-APK
+          merge-multiple: true
           path: ./dist
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
