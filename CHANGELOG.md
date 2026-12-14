@@ -1,3 +1,9 @@
+## 2.0.23 — Status crash protection, city-aware search and map clarity
+
+- Isolate render errors on the passenger Status screen and show a retry state instead of taking down the app.
+- Search Yandex addresses with city before or after the street, try both query orders, and fall back to direct geocoding when suggestions are empty.
+- Disable the green Yandex traffic overlay so road traffic colors no longer blend into the LadyGo route line.
+
 ## 2.0.22 — Driver online, map loading and location address fixes
 
 - Use a recent cached GPS fix when high-accuracy location acquisition times out while the driver goes online; report a location-permission/GPS issue separately from a server connection issue.
