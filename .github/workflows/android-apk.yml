@@ -11,6 +11,7 @@ on:
     paths:
       - '**'
       - '!README.md'
+      - '!.github/workflows/**'
 
 permissions:
   contents: write
