@@ -1762,7 +1762,6 @@ export default function LadyGoApp() {
         experience: application.experience.trim() || null, license_info: application.license_info.trim() || 'Документы будут проверены администратором лично.',
         vehicle_make: application.vehicle_make.trim(), vehicle_model: application.vehicle_model.trim(),
         vehicle_color: application.vehicle_color.trim() || null, vehicle_plate: application.vehicle_plate.trim() || null,
-        vehicle_year: null,
         avatar_url: applicationAvatar || null, vehicle_photo_url: applicationVehiclePhoto || null,
         vehicle_class: 'economy', status: 'pending'
       });
@@ -1855,7 +1854,7 @@ export default function LadyGoApp() {
         driver_id: session.user.id, display_name: vehicleForm.display_name.trim(), avatar_url: driverPhotoPath || null,
         vehicle_make: vehicleForm.vehicle_make.trim(), vehicle_model: vehicleForm.vehicle_model.trim(),
         vehicle_color: vehicleForm.vehicle_color.trim() || null, vehicle_plate: vehicleForm.vehicle_plate.trim() || null,
-        vehicle_year: null, vehicle_photo_url: vehiclePhotoPath || null, updated_at: new Date().toISOString()
+        vehicle_photo_url: vehiclePhotoPath || null, updated_at: new Date().toISOString()
       }, { onConflict: 'driver_id' });
       if (error) throw error;
       Alert.alert('Сохранено', 'Данные автомобиля обновлены. Пассажир увидит их после назначения поездки.');
