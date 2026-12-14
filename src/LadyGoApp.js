@@ -2692,7 +2692,7 @@ export default function LadyGoApp() {
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
-        <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
+        <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
           <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
           <View style={{ width: 1, height: 26, backgroundColor: P.line }}/>
           <TextInput
@@ -2704,7 +2704,7 @@ export default function LadyGoApp() {
             textContentType="telephoneNumber"
             autoComplete="tel-national"
             maxLength={24}
-            style={{ flex: 1, minHeight: 52, color: P.ink, fontSize: 16, paddingVertical: 8 }}
+            style={{ flex: 1, minHeight: 48, color: P.ink, fontSize: 15, paddingVertical: 8 }}
           />
         </View>
       </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
@@ -2802,7 +2802,7 @@ export default function LadyGoApp() {
               <View style={{width:10,height:10,borderRadius:5,borderWidth:2,borderColor:P.green,backgroundColor:'#FFFFFF'}}/>
               <View style={{width:2,height:24,backgroundColor:'#C8D9CD'}}/>
             </View>
-            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('pickup');setQuery('');}} style={{flex:1,minHeight:54,justifyContent:'center',borderBottomWidth:1,borderBottomColor:'#EEF2EF'}}>
+            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('pickup');setQuery('');}} style={{flex:1,minHeight:50,justifyContent:'center',borderBottomWidth:1,borderBottomColor:'#EEF2EF'}}>
               <Text style={{color:P.muted,fontSize:10,fontWeight:'800',letterSpacing:0.7}}>ОТКУДА</Text>
               <Text numberOfLines={1} style={{color:pickupText?P.ink:'#9AA59D',fontSize:15,fontWeight:'700',marginTop:4}}>{pickupText||'Укажите адрес подачи'}</Text>
             </TouchableOpacity>
@@ -2814,7 +2814,7 @@ export default function LadyGoApp() {
             <View style={{width:25,alignItems:'center'}}>
               <View style={{width:10,height:10,borderRadius:2,backgroundColor:P.green}}/>
             </View>
-            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('destination');setQuery('');}} style={{flex:1,minHeight:58,justifyContent:'center'}}>
+            <TouchableOpacity activeOpacity={0.75} onPress={() => {setSearchField('destination');setQuery('');}} style={{flex:1,minHeight:50,justifyContent:'center'}}>
               <Text style={{color:P.muted,fontSize:10,fontWeight:'800',letterSpacing:0.7}}>КУДА</Text>
               <Text numberOfLines={1} style={{color:destinationText?P.ink:'#9AA59D',fontSize:15,fontWeight:'700',marginTop:4}}>{destinationText||'Куда поедем?'}</Text>
             </TouchableOpacity>
@@ -2890,17 +2890,17 @@ export default function LadyGoApp() {
         <View style={{gap:9}}>
           <Text style={{color:P.ink,fontSize:16,fontWeight:'900'}}>Способ оплаты</Text>
           <View style={{flexDirection:'row',gap:9}}>
-            <TouchableOpacity onPress={()=>setPayment('cash')} style={{flex:1,minHeight:60,borderRadius:15,borderWidth:1.5,borderColor:payment==='cash'?P.green:'#E3EAE4',backgroundColor:payment==='cash'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
+            <TouchableOpacity onPress={()=>setPayment('cash')} style={{flex:1,minHeight:52,borderRadius:13,borderWidth:1.5,borderColor:payment==='cash'?P.green:'#E3EAE4',backgroundColor:payment==='cash'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
               <LineIcon name="cash" size={21} color={P.green}/><View style={{flex:1}}><Text style={{color:P.ink,fontSize:12,fontWeight:'900'}}>Наличные</Text><Text style={{color:P.muted,fontSize:10,marginTop:2}}>Водителю</Text></View>{payment==='cash'&&<LineIcon name="check-circle" size={17} color={P.green}/>}
             </TouchableOpacity>
-            <TouchableOpacity onPress={()=>setPayment('transfer_to_driver')} style={{flex:1,minHeight:60,borderRadius:15,borderWidth:1.5,borderColor:payment==='transfer_to_driver'?P.green:'#E3EAE4',backgroundColor:payment==='transfer_to_driver'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
+            <TouchableOpacity onPress={()=>setPayment('transfer_to_driver')} style={{flex:1,minHeight:52,borderRadius:13,borderWidth:1.5,borderColor:payment==='transfer_to_driver'?P.green:'#E3EAE4',backgroundColor:payment==='transfer_to_driver'?'#EEF7F0':'#FFFFFF',paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:9}}>
               <LineIcon name="credit-card" size={21} color={P.green}/><View style={{flex:1}}><Text style={{color:P.ink,fontSize:12,fontWeight:'900'}}>Перевод</Text><Text style={{color:P.muted,fontSize:10,marginTop:2}}>Водителю</Text></View>{payment==='transfer_to_driver'&&<LineIcon name="check-circle" size={17} color={P.green}/>}
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
       <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:12,backgroundColor:'#FFFFFF',borderTopWidth:1,borderTopColor:'#E8EEE9',gap:7}}>
-        <TouchableOpacity style={[st.primaryBtn,{minHeight:56,borderRadius:17,backgroundColor:P.green},(!pickup||!destination||!quoteReady||busy)&&st.disabled]} onPress={createOrder} disabled={!pickup||!destination||!quoteReady||busy} accessibilityRole="button">
+        <TouchableOpacity style={[st.primaryBtn,{minHeight:50,borderRadius:14,backgroundColor:P.green},(!pickup||!destination||!quoteReady||busy)&&st.disabled]} onPress={createOrder} disabled={!pickup||!destination||!quoteReady||busy} accessibilityRole="button">
           {busy?<ActivityIndicator color="#FFFFFF"/>:<View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Text style={{color:'#FFFFFF',fontSize:16,fontWeight:'900'}}>{quoteReady?'Заказать поездку':'Укажите маршрут для расчёта'}</Text>{quoteReady&&<Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>· {fmt(quotedFare)}</Text>}</View>}
         </TouchableOpacity>
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
@@ -3530,13 +3530,13 @@ const st = StyleSheet.create({
   adminPhoto: { width:64, height:64, borderRadius:15, backgroundColor:P.pale },
   adminCarPhoto: { width:132, height:82, borderRadius:13, backgroundColor:P.pale },
   adminActionRow: { flexDirection:'row', flexWrap:'wrap', gap:9, marginTop:4 },
-  adminApprove: { flex: 1, minWidth: 126, minHeight: 52, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  adminReject: { flex: 1, minWidth: 126, minHeight: 52, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  adminApprove: { flex: 1, minWidth: 126, minHeight: 46, borderRadius: 13, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  adminReject: { flex: 1, minWidth: 126, minHeight: 46, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   adminActionText: { color:'#FFFFFF', fontWeight:'900', fontSize:12 },
   adminRejectText: { color:'#10432F', fontWeight:'900', fontSize:12 },
   applicationStatusCard: { backgroundColor: '#F0F6F1', borderRadius: 19, padding: 18, gap: 10, borderWidth: 1, borderColor: P.line },
   applicationStatusTitle: { color:P.green, fontWeight:'900', fontSize:14 },
-  applicationPhotoButton: { flex: 1, minHeight: 58, padding: 13, borderRadius: 16, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
+  applicationPhotoButton: { flex: 1, minHeight: 50, padding: 11, borderRadius: 13, backgroundColor: P.pale, alignItems: 'center', justifyContent: 'center' },
   applicationPhotoText: { color:P.green, fontSize:11, fontWeight:'900', textAlign:'center' },
   adultConfirm: { padding: 17, borderRadius: 17, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: P.line },
   adultConfirmText: { color:P.ink, fontSize:13, fontWeight:'800' },
@@ -3561,7 +3561,7 @@ const st = StyleSheet.create({
   offerSwipeHint: { color:P.muted, fontSize:11, fontWeight:'700', textAlign:'center' },
   offerSliderTrack: { height: 66, borderRadius: 19, backgroundColor: '#EEF6F0', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingHorizontal: 6, borderWidth: 1, borderColor: P.line },
   offerSliderText: { color:P.green, fontSize:12, fontWeight:'900', letterSpacing:0.7 },
-  offerSliderThumb: { position:'absolute', left:6, top:6, width:54, height:54, borderRadius:16, backgroundColor:P.green, alignItems:'center', justifyContent:'center', elevation:5 },
+  offerSliderThumb: { position:'absolute', left:6, top:6, width:46, height:46, borderRadius:14, backgroundColor:P.green, alignItems:'center', justifyContent:'center', elevation:5 },
   offerSliderArrow: { color:P.white, fontSize:36, fontWeight:'900', lineHeight:39 },
   offerDeclineButton: { minHeight:46, borderRadius:15, borderWidth:1, borderColor:'#E1E9E3', backgroundColor:'#FFFFFF', alignItems:'center', justifyContent:'center' },
   offerDeclineText: { color:P.ink, fontSize:13, fontWeight:'900' },
@@ -3624,7 +3624,7 @@ const st = StyleSheet.create({
   chatTime: { color: P.muted, fontSize: 9, textAlign: 'right' },
   chatComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   chatInput: { flex: 1, minHeight: 50, maxHeight: 120, borderWidth: 1, borderColor: P.line, borderRadius: 16, paddingHorizontal: 15, paddingVertical: 12, color: P.ink, backgroundColor: P.white, fontSize: 15 },
-  chatSend: { width: 50, height: 50, borderRadius: 16, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', elevation: 2 },
+  chatSend: { width: 46, height: 46, borderRadius: 13, backgroundColor: P.green, alignItems: 'center', justifyContent: 'center', elevation: 2 },
   chatSendText: { color: P.white, fontSize: 19, fontWeight: '900' },
   avatarText: { color: P.green, fontWeight: '900', fontSize: 16 },
   map: { flexShrink: 0, backgroundColor: '#EDF4EF', zIndex: 0, elevation: 0, overflow: 'hidden' },
@@ -3691,7 +3691,7 @@ const st = StyleSheet.create({
   paySelected: { borderColor: P.green, backgroundColor: P.pale },
   payIcon: { color: P.green, fontSize: 18, fontWeight: '900' },
   payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
-  phoneInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, color: P.ink, minHeight: 56, backgroundColor: '#FFFFFF' },
+  phoneInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, fontSize: 15, color: P.ink, minHeight: 50, backgroundColor: '#FFFFFF' },
   disabled: { opacity: 0.45 },
   bottomNav: { minHeight: Platform.OS === 'android' ? 82 : 76, flexDirection: 'row', borderTopWidth: 1, borderColor: '#E2EAE4', backgroundColor: '#FFFFFF', paddingHorizontal: 7, paddingBottom: Platform.OS === 'android' ? 9 : 5, paddingTop: 8, zIndex: 30, elevation: 16, shadowColor: '#173A27', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
   navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, paddingHorizontal: 3, paddingVertical: 5 },
@@ -3700,7 +3700,7 @@ const st = StyleSheet.create({
   navLabel: { color: '#87938A', fontSize: IS_NARROW_SCREEN ? 9 : 10, lineHeight: 14, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
   navActive: { color: P.green },
   searchScreen: { flex: 1, backgroundColor: '#FFFFFF' },
-  searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10, minHeight: 64, borderBottomWidth: 1, borderColor: P.line },
+  searchTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 8, minHeight: 56, borderBottomWidth: 1, borderColor: P.line },
   searchInputShell: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, borderRadius: 15, backgroundColor: '#F2F4F2', borderWidth: 1, borderColor: '#E8ECE9' },
   searchRouteContext: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingVertical: 11, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#EEF1EF' },
   searchRouteContextDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: P.green },
@@ -3709,7 +3709,7 @@ const st = StyleSheet.create({
   back: { color: P.green, fontSize: 34, lineHeight: 38 },
   searchInput: { flex: 1, fontSize: 17, color: P.ink, paddingVertical: 15, minHeight: 52 },
   clear: { color: P.muted, fontSize: 26, paddingHorizontal: 5 },
-  suggestion: { flexDirection: 'row', gap: 13, alignItems: 'center', paddingHorizontal: 18, paddingVertical: 15, borderBottomWidth: 1, borderColor: '#EDF2EE', minHeight: 72, backgroundColor: '#FFFFFF' },
+  suggestion: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderColor: '#EDF2EE', minHeight: 62, backgroundColor: '#FFFFFF' },
   suggestionIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#EAF5EE', alignItems: 'center', justifyContent: 'center' },
   suggestionTitle: { color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
