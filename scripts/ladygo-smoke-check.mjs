@@ -70,7 +70,7 @@ assert.ok(app.includes('let searchOrigin = pickup') && app.includes('findAddress
 assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pickup field does not default to the misleading My Location label');
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
-assert.ok(app.includes("from 'expo-yandex-mapkit'") && app.includes('YandexMapView') && app.includes('trafficVisible'), 'Production map renderer uses the native Yandex MapKit map and traffic layer');
+assert.ok(app.includes("from 'expo-yandex-mapkit'") && app.includes('YandexMapView') && app.includes('trafficVisible={false}') && app.includes('strokeColor="#2563EB"'), 'Production map renderer uses native Yandex MapKit with traffic hidden and a blue route distinct from green branding');
 assert.ok(app.includes('onMapLoaded') && app.includes('onMapReady') && app.includes("setMapLoadState('loaded')"), 'Map loading and ready states use native Yandex MapKit events');
 assert.ok(app.includes('cameraRef.current.fitMarkers') && app.includes('cameraRef.current?.setCenter') && app.includes('cameraRef.current?.setZoom'), 'Yandex MapKit camera frames routes, follows GPS and supports zoom controls');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
@@ -81,11 +81,11 @@ assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.inclu
 assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
 assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).length, 1, 'Active trip ref is declared once');
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
-assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes("История поездок пока пуста"), 'Status screen has a guarded empty state when no active order or history exists');
+assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes("История поездок пока пуста") && app.includes("class StatusScreenBoundary") && app.includes("<StatusScreenBoundary><ScrollView"), 'Status screen has a guarded empty state and an error boundary for render crashes');
 
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
 assert.ok(app.includes('const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart :') && app.includes('const looksLikeStreet = value =>'), 'Address search detects city before or after street and avoids mistaking house numbers for cities');
-assert.ok(app.includes("const label = String(item?.title || resolved?.name || addressPart || searchText)") && app.includes("const detail = String(item?.subtitle || resolved?.formattedAddress"), 'Address suggestion displays street/building first and city/region second');
+assert.ok(app.includes("const label = String(item?.title || resolved?.name || addressPart || clean)") && app.includes("yandexSearchText(clean") && app.includes("const variants = explicitCity ? [clean, explicitCity + ', ' + addressPart, addressPart + ', ' + explicitCity]"), 'Address search tries both city/street orders and a direct Yandex geocoder fallback');
 assert.ok(app.includes("const addressLabel = [primary, secondaryWithoutPrimary].filter(Boolean).join(', ')") && app.includes("includeDetail: false"), 'Selected pickup and destination fields keep street first, append locality, and do not append saved-place labels');
 assert.ok(!app.includes("{item.detail || 'Кисловодск'}"), 'Address suggestions do not inject a hardcoded city when locality is missing');
 
