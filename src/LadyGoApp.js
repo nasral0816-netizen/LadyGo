@@ -2571,29 +2571,39 @@ export default function LadyGoApp() {
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
-      {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
+      {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
           <StatusPill label={STATUS[activeOrder.status]||activeOrder.status} tone={activeOrder.status==='completed'?'success':activeOrder.status==='cancelled'?'danger':activeOrder.status==='new'?'warning':'neutral'}/>
           <Text style={st.orderDate}>{activeOrder.created_at?new Date(activeOrder.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
         </View>
-        <Text style={st.orderAddress}>● {activeOrder.pickup_address}</Text>
-        <Text style={st.orderAddress}>● {activeOrder.destination_address}</Text>
-        <View style={{ gap: 9, paddingVertical: 7 }}>
-          {TRIP_PROGRESS.map((step, index) => {
-            const currentIndex = TRIP_PROGRESS.findIndex(item => item.status === activeOrder.status);
-            const done = currentIndex >= index;
-            return <View key={step.status} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-              <Text style={{ color: done ? P.green : '#B8B8B8', fontSize: 16, fontWeight: '900' }}>{done ? '●' : '○'}</Text>
-              <Text style={{ color: done ? P.ink : P.muted, fontSize: 12, fontWeight: done ? '800' : '500' }}>{step.label}</Text>
+        <Text style={st.activeTripTitle} accessibilityLiveRegion="polite">
+          {activeOrder.status==='new' ? 'Подбираем ближайшего водителя' : activeOrder.status==='accepted' ? 'Водитель уже едет к вам' : activeOrder.status==='arrived' ? 'Водитель ожидает у подачи' : activeOrder.status==='in_progress' ? 'Вы в пути' : activeOrder.status==='completed' ? 'Поездка завершена' : 'Поездка отменена'}
+        </Text>
+        <Text style={st.activeTripSub}>
+          {activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+driverEta.minutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
+        </Text>
+        <View style={st.activeTripRoute}>
+          <View style={st.activeTripRouteRail}><View style={st.activeTripDotStart}/><View style={st.activeTripRailLine}/><View style={st.activeTripDotEnd}/></View>
+          <View style={st.activeTripRouteLabels}>
+            <View style={st.activeTripRoutePoint}><Text style={st.activeTripRouteCaption}>ОТКУДА</Text><Text style={st.activeTripRouteAddress} numberOfLines={2}>{activeOrder.pickup_address}</Text></View>
+            <View style={st.activeTripRoutePoint}><Text style={st.activeTripRouteCaption}>КУДА</Text><Text style={st.activeTripRouteAddress} numberOfLines={2}>{activeOrder.destination_address}</Text></View>
+          </View>
+        </View>
+        <View style={st.activeTripProgress}>
+          {TRIP_PROGRESS.map((step,index)=>{
+            const currentIndex=TRIP_PROGRESS.findIndex(item=>item.status===activeOrder.status);
+            const done=currentIndex>=index;
+            return <View key={step.status} style={st.activeTripProgressItem}>
+              <View style={[st.activeTripProgressDot,done&&st.activeTripProgressDotDone]}/>
+              <Text style={[st.activeTripProgressText,done&&st.activeTripProgressTextDone]} numberOfLines={2}>{step.label}</Text>
             </View>;
           })}
-          <Text style={{ color: P.muted, fontSize: 10 }}>Статус поездки обновляется автоматически.</Text>
         </View>
         <View style={st.rowBetween}>
+          <Text style={st.activeTripPriceLabel}>{activeOrder.status==='completed'?'Итого':'Стоимость заказа'}</Text>
           <Text style={st.orderPrice}>{fmt(activeOrder.price_rub||activeOrder.estimated_price_rub||0)}</Text>
-          {activeOrder.status==='new' ? <Text style={{color:P.green,fontWeight:'800'}}>Ищем водителя…</Text> : null}
         </View>
-        {['new','accepted','arrived','in_progress'].includes(activeOrder.status) && <TouchableOpacity onPress={()=>cancelOrder(activeOrder)}><Text style={st.cancelText}>Отменить поездку</Text></TouchableOpacity>}
+        {['new','accepted','arrived','in_progress'].includes(activeOrder.status) && <TouchableOpacity onPress={()=>cancelOrder(activeOrder)} style={st.activeTripCancel}><Text style={st.cancelText}>Отменить поездку</Text></TouchableOpacity>}
       </View>}
       {activeOrder?.driver_id && ['accepted','arrived','in_progress'].includes(activeOrder.status) && <>
         <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Поездка началась':'Водитель едет к вам'}</Text>
@@ -3356,6 +3366,26 @@ const st = StyleSheet.create({
   emptyIcon: { color: P.green, fontSize: 38 },
   muted: { color: P.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' },
   orderCard: { borderWidth: 1, borderColor: '#DFE9E2', borderRadius: 24, padding: 19, gap: 14, backgroundColor: P.white, shadowColor: '#14251B', shadowOpacity: 0.045, shadowRadius: 15, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  activeTripHero: { borderWidth: 1.5, borderRadius: 26, padding: 18, gap: 13, backgroundColor: '#FFFFFF', shadowColor: '#173A27', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  activeTripTitle: { color: P.ink, fontSize: 22, lineHeight: 28, fontWeight: '900', letterSpacing: -0.5 },
+  activeTripSub: { color: P.muted, fontSize: 13, lineHeight: 19, fontWeight: '600', marginTop: -7 },
+  activeTripRoute: { flexDirection: 'row', gap: 12, paddingVertical: 7 },
+  activeTripRouteRail: { width: 16, alignItems: 'center', paddingTop: 4, paddingBottom: 5 },
+  activeTripDotStart: { width: 10, height: 10, borderRadius: 5, backgroundColor: P.green },
+  activeTripRailLine: { flex: 1, minHeight: 25, width: 2, backgroundColor: '#C8DCCF', marginVertical: 4 },
+  activeTripDotEnd: { width: 10, height: 10, borderRadius: 2, backgroundColor: '#183D2A' },
+  activeTripRouteLabels: { flex: 1, gap: 13 },
+  activeTripRoutePoint: { gap: 3 },
+  activeTripRouteCaption: { color: P.muted, fontSize: 9, letterSpacing: 1, fontWeight: '900' },
+  activeTripRouteAddress: { color: P.ink, fontSize: 14, lineHeight: 20, fontWeight: '700' },
+  activeTripProgress: { flexDirection: 'row', gap: 4, paddingVertical: 5 },
+  activeTripProgressItem: { flex: 1, gap: 6, alignItems: 'center' },
+  activeTripProgressDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#DDE6E0' },
+  activeTripProgressDotDone: { backgroundColor: P.green },
+  activeTripProgressText: { color: P.muted, fontSize: 9, lineHeight: 12, fontWeight: '600', textAlign: 'center' },
+  activeTripProgressTextDone: { color: P.green, fontWeight: '900' },
+  activeTripPriceLabel: { color: P.muted, fontSize: 12, fontWeight: '700' },
+  activeTripCancel: { minHeight: 46, justifyContent: 'center', alignItems: 'center', borderRadius: 14, backgroundColor: '#F5F8F6' },
   orderStatus: { color: P.green, fontSize: 14, lineHeight: 20, fontWeight: '900' },
   orderDate: { color: P.muted, fontSize: 12, lineHeight: 17 },
   orderAddress: { color: P.ink, fontSize: 15, lineHeight: 23, flexShrink: 1 },
