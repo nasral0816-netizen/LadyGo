@@ -86,6 +86,9 @@ assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
 assert.ok(app.includes("const explicitCity = parts.length > 1 && lastPart && !/\\d/.test(lastPart)"), 'Address search treats a trailing city as a search constraint without mistaking a house number for a city');
 assert.ok(app.includes("const label = String(item?.title || resolved?.name || addressPart || searchText)") && app.includes("const detail = String(item?.subtitle || resolved?.formattedAddress"), 'Address suggestion displays street/building first and city/region second');
+assert.ok(app.includes("const addressLabel = [primary, secondaryWithoutPrimary].filter(Boolean).join(', ')") && app.includes("includeDetail: false"), 'Selected pickup and destination fields keep street first, append locality, and do not append saved-place labels');
+assert.ok(!app.includes("{item.detail || 'Кисловодск'}"), 'Address suggestions do not inject a hardcoded city when locality is missing');
+
 assert.ok(app.includes("await Linking.openURL(urls.nativeUrl)") && app.includes("await Linking.openURL(urls.webUrl)"), 'Driver route button opens Yandex Navigator with prefilled coordinates and falls back to prefilled Yandex Maps');
 assert.ok(app.includes("Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })") && app.includes("const origin = explicitCity ? null : (userPosition || null)"), 'Address search uses current/cached device location and never biases to a hardcoded city');
 assert.ok(app.includes("ladygo_register_push_token") && app.includes("if (!pushTokenRef.current && Device.isDevice)"), 'Driver push token registration is retried when the driver goes online');
