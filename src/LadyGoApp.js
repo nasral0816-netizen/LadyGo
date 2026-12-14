@@ -300,57 +300,81 @@ async function reverseGeocodeAddress(point) {
 async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\s+/g, ' ').trim();
   if (clean.length < 2) return [];
-  // A city typed after the street is an explicit search constraint. Put it
-  // first for Yandex and remove the current-location bias in that case.
   const parts = clean.split(/[,;]+/).map(part => part.trim()).filter(Boolean);
-  // A trailing number is usually a building/house number, not a city.
   const lastPart = parts.length > 1 ? parts[parts.length - 1] : '';
   const explicitCity = parts.length > 1 && lastPart && !/\d/.test(lastPart) ? lastPart : '';
   const addressPart = explicitCity ? parts.slice(0, -1).join(', ') : clean;
-  const searchText = explicitCity ? explicitCity + ', ' + addressPart : clean;
+  // Yandex ranks "street, city" differently across regions; try both orders.
+  const variants = explicitCity ? [clean, explicitCity + ', ' + addressPart, addressPart + ', ' + explicitCity] : [clean];
   const origin = explicitCity ? null : (userPosition || null);
-  try {
-    const suggestions = await yandexSuggest(searchText, {
-      ...(origin ? { userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) } } : {}),
-      types: ['geo'],
-      suggestWords: false
-    });
-    const results = await Promise.all((Array.isArray(suggestions) ? suggestions : []).slice(0, 10).map(async (item, index) => {
-      let point = item?.center || null;
-      let resolved = null;
-      if (!point && item?.uri) {
-        try {
-          const matches = await yandexResolveURI(item.uri, {
-            ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
-          });
-          resolved = matches?.[0] || null;
-          point = resolved?.point || null;
-        } catch (_) {}
-      }
-      if (!point) {
-        try {
-          const matches = await yandexSearchText(item?.searchText || item?.title || searchText, { ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
-          });
-          resolved = matches?.[0] || null;
-          point = resolved?.point || null;
-        } catch (_) {}
-      }
-      const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
-        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-      // Keep the street/building as the primary line and city/region as secondary.
-      const label = String(item?.title || resolved?.name || addressPart || searchText).trim();
-      const detail = String(item?.subtitle || resolved?.formattedAddress || '').trim();
-      return {
-        id: 'yandex:' + index + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5),
-        label, detail, latitude, longitude
-      };
-    }));
-    return results.filter(Boolean).slice(0, 12);
-  } catch (error) {
-    console.warn('LadyGo Yandex address search failed:', error?.message || error);
-    return [];
+  const found = new Map();
+  for (const searchText of [...new Set(variants)]) {
+    try {
+      const suggestions = await yandexSuggest(searchText, {
+        ...(origin ? { userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) } } : {}),
+        types: ['geo'], suggestWords: false
+      });
+      const items = Array.isArray(suggestions) ? suggestions.slice(0, 8) : [];
+      const resolvedItems = await Promise.all(items.map(async item => {
+        let resolved = null;
+        let point = item?.center || null;
+        if (!point && item?.uri) {
+          try {
+            const matches = await yandexResolveURI(item.uri, {
+              ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
+            });
+            resolved = matches?.[0] || null;
+            point = resolved?.point || null;
+          } catch (_) {}
+        }
+        if (!point) {
+          try {
+            const matches = await yandexSearchText(item?.searchText || item?.title || searchText, {
+              ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
+            });
+            resolved = matches?.[0] || null;
+            point = resolved?.point || null;
+          } catch (_) {}
+        }
+        if (!point) return null;
+        const latitude = Number(point.latitude), longitude = Number(point.longitude);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+          || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+        const key = latitude.toFixed(5) + ':' + longitude.toFixed(5);
+        return {
+          id: 'yandex:' + key,
+          label: String(item?.title || resolved?.name || addressPart || clean).trim(),
+          detail: String(item?.subtitle || resolved?.formattedAddress || '').trim(),
+          latitude, longitude
+        };
+      }));
+      for (const item of resolvedItems) if (item && !found.has(item.id)) found.set(item.id, item);
+      if (found.size >= 8) break;
+    } catch (error) {
+      console.warn('LadyGo Yandex address variant failed:', searchText, error?.message || error);
+    }
   }
+  if (!found.size) {
+    try {
+      const direct = await yandexSearchText(clean, {
+        ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 8
+      });
+      for (const item of Array.isArray(direct) ? direct : []) {
+        const point = item?.point;
+        const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+          || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) continue;
+        const key = latitude.toFixed(5) + ':' + longitude.toFixed(5);
+        found.set('yandex:' + key, {
+          id: 'yandex:' + key, label: String(item?.name || addressPart || clean),
+          detail: String(item?.formattedAddress || ''), latitude, longitude
+        });
+      }
+    } catch (error) {
+      console.warn('LadyGo Yandex direct geocoding failed:', error?.message || error);
+    }
+  }
+  return [...found.values()].slice(0, 12);
 }
 
 function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true, onMapTouchStart, onMapTouchEnd }) {
@@ -436,7 +460,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         tilt: is3D ? 38 : 0
       }}
       mapType="vector"
-      trafficVisible
+      trafficVisible={false}
       showUserPosition={false}
       rotateGesturesEnabled={false}
       tiltGesturesEnabled={false}
