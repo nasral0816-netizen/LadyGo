@@ -10,7 +10,7 @@ const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 const routeApiError = (message:string,status:number) => Object.assign(new Error(message),{status});
 async function getYandexRouterRoute(points:any[]) {
   const apiKey=Deno.env.get("YANDEX_ROUTER_API_KEY");
-  if(!apiKey)throw routeApiError("Не настроен серверный ключ Яндекс Router API. Добавьте YANDEX_ROUTER_API_KEY в секреты Edge Functions.",503);
+  if(!apiKey){console.error("YANDEX_ROUTER_API_KEY is not configured");throw routeApiError("Сервис маршрутизации временно недоступен. Попробуйте позже.",503);}
   const validPoint=(point:any)=>point && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude))
     && Math.abs(Number(point.latitude))<=90 && Math.abs(Number(point.longitude))<=180;
   if(!Array.isArray(points)||points.length<2||points.length>50||!points.every(validPoint))
