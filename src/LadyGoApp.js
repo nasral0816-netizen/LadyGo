@@ -191,7 +191,6 @@ const translateError = error => {
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
   if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
-  if (/driver_profiles_vehicle_year_check|driver_applications_vehicle_year_check|vehicle_year_check/.test(message)) return 'В анкете указан неверный год выпуска автомобиля. Укажи год от 1950 до текущего года или следующего года и отправь заявку повторно.';
   if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
   if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
   if (/duplicate key|unique constraint|orders_one_active_per_passenger_idx/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
@@ -693,7 +692,7 @@ export default function LadyGoApp() {
   const [driverRouteRefresh, setDriverRouteRefresh] = useState(0);
   const driverRouteRequestRef = useRef({ key: '', at: 0, latitude: null, longitude: null });
   const [driverVehicle, setDriverVehicle] = useState(null);
-  const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '' });
+  const [vehicleForm, setVehicleForm] = useState({ display_name: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '' });
   const [vehiclePhotoPath, setVehiclePhotoPath] = useState('');
   const [vehiclePhotoPreview, setVehiclePhotoPreview] = useState('');
   const [driverPhotoPath, setDriverPhotoPath] = useState('');
@@ -717,7 +716,7 @@ export default function LadyGoApp() {
   const [adminAccountsLoading, setAdminAccountsLoading] = useState(false);
   const [adminSelectedDriverId, setAdminSelectedDriverId] = useState(null);
   const [adminSection, setAdminSection] = useState('applications');
-  const [application, setApplication] = useState({ full_name: '', phone: '', experience: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', vehicle_year: '', license_info: '' });
+  const [application, setApplication] = useState({ full_name: '', phone: '', experience: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', license_info: '' });
   const [applicationAdult, setApplicationAdult] = useState(false);
   const [applicationAvatar, setApplicationAvatar] = useState('');
   const [applicationVehiclePhoto, setApplicationVehiclePhoto] = useState('');
@@ -1063,7 +1062,45 @@ export default function LadyGoApp() {
     return () => { supabase.removeChannel(channel); };
   }, [activeOrder?.driver_id, activeOrder?.status]);
 
-  // Passenger ETA is derived from the latest driver GPS point and a fresh OSRM road route.
+  // Realtime can be unavailable on mobile networks; poll the driver's last
+  // committed GPS fix as a bounded fallback so passenger ETA remains current.
+  useEffect(() => {
+    const driverId = activeOrder?.driver_id;
+    if (!driverId || !['accepted','arrived','in_progress'].includes(activeOrder.status) || !supabase) return;
+    let alive = true;
+    let refreshing = false;
+    const refreshDriverLocation = async () => {
+      if (refreshing || !alive) return;
+      refreshing = true;
+      try {
+        const { data, error } = await supabase.from('driver_locations')
+          .select('latitude,longitude,heading,updated_at')
+          .eq('driver_id', driverId)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error) throw error;
+        if (!alive || !data) return;
+        const latitude = Number(data.latitude), longitude = Number(data.longitude);
+        const age = data.updated_at ? Date.now() - new Date(data.updated_at).getTime() : Infinity;
+        if (Number.isFinite(latitude) && Number.isFinite(longitude)
+          && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && age <= 90000) {
+          setDriverLocation(current => current?.updated_at === data.updated_at ? current : {
+            latitude, longitude, heading: data.heading, updated_at: data.updated_at
+          });
+        }
+      } catch (error) {
+        console.warn('LadyGo passenger driver GPS polling failed:', error?.message || error);
+      } finally {
+        refreshing = false;
+      }
+    };
+    void refreshDriverLocation();
+    const timer = setInterval(refreshDriverLocation, 8000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [activeOrder?.driver_id, activeOrder?.status]);
+
+  // Passenger ETA is derived from the latest driver GPS point and a fresh road route.
   // Never substitute a fixed or straight-line estimate when routing is unavailable.
   useEffect(() => {
     if (!activeOrder?.id || activeOrder.status !== 'accepted' || !driverLocation || !supabase) {
@@ -1114,7 +1151,8 @@ export default function LadyGoApp() {
           orderId: activeOrder.id,
           minutes: Math.max(1, Math.round(minutes)),
           distanceKm: distanceKm.toFixed(1),
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
+          arrivalAt: Date.now() + Math.max(1, Math.round(minutes)) * 60000
         });
       }).catch(error => {
         console.warn('LadyGo passenger ETA route failed:', error?.message || error);
@@ -1444,10 +1482,10 @@ export default function LadyGoApp() {
       if (driverIds.length) {
         const [profileResult, applicationResult] = await Promise.all([
           supabase.from('driver_profiles')
-            .select('driver_id,display_name,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year')
+            .select('driver_id,display_name,vehicle_make,vehicle_model,vehicle_color,vehicle_plate')
             .in('driver_id', driverIds),
           supabase.from('driver_applications')
-            .select('user_id,full_name,vehicle_make,vehicle_model,vehicle_plate,vehicle_color,vehicle_year,status')
+            .select('user_id,full_name,vehicle_make,vehicle_model,vehicle_plate,vehicle_color,status')
             .in('user_id', driverIds).eq('status', 'approved')
         ]);
         if (profileResult.error) throw profileResult.error;
@@ -1466,8 +1504,7 @@ export default function LadyGoApp() {
           driver_vehicle_make: driver.vehicle_make || application.vehicle_make || '',
           driver_vehicle_model: driver.vehicle_model || application.vehicle_model || '',
           driver_vehicle_plate: driver.vehicle_plate || application.vehicle_plate || '',
-          driver_vehicle_color: driver.vehicle_color || application.vehicle_color || '',
-          driver_vehicle_year: driver.vehicle_year || application.vehicle_year || ''
+          driver_vehicle_color: driver.vehicle_color || application.vehicle_color || ''
         };
       }));
     } catch (e) {
@@ -1710,13 +1747,6 @@ export default function LadyGoApp() {
     if (!application.full_name.trim() || !application.phone.trim() || !application.vehicle_make.trim() || !application.vehicle_model.trim()) {
       Alert.alert('Заполни обязательные поля', 'Нужны ФИО, телефон, марка и модель автомобиля.'); return;
     }
-    const vehicleYearText = application.vehicle_year.trim();
-    const vehicleYear = vehicleYearText ? Number(vehicleYearText) : null;
-    const maxVehicleYear = new Date().getFullYear() + 1;
-    if (vehicleYearText && (!Number.isInteger(vehicleYear) || vehicleYear < 1950 || vehicleYear > maxVehicleYear)) {
-      Alert.alert('Проверь год выпуска', `Укажи корректный год выпуска автомобиля — от 1950 до ${maxVehicleYear}.`);
-      return;
-    }
     setApplicationSaving(true);
     try {
       const { data: pendingApplication, error: pendingError } = await supabase.from('driver_applications')
@@ -1733,7 +1763,7 @@ export default function LadyGoApp() {
         experience: application.experience.trim() || null, license_info: application.license_info.trim() || 'Документы будут проверены администратором лично.',
         vehicle_make: application.vehicle_make.trim(), vehicle_model: application.vehicle_model.trim(),
         vehicle_color: application.vehicle_color.trim() || null, vehicle_plate: application.vehicle_plate.trim() || null,
-        vehicle_year: vehicleYear,
+        vehicle_year: null,
         avatar_url: applicationAvatar || null, vehicle_photo_url: applicationVehiclePhoto || null,
         vehicle_class: 'economy', status: 'pending'
       });
@@ -1750,9 +1780,9 @@ export default function LadyGoApp() {
     let alive = true;
     if (profile?.role !== 'driver' || !session?.user?.id || !supabase) return () => { alive = false; };
     (async () => {
-      const { data } = await supabase.from('driver_profiles').select('display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_year,vehicle_photo_url').eq('driver_id', session.user.id).maybeSingle();
+      const { data } = await supabase.from('driver_profiles').select('display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_photo_url').eq('driver_id', session.user.id).maybeSingle();
       if (!alive) return;
-      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: data?.vehicle_plate || '', vehicle_year: data?.vehicle_year ? String(data.vehicle_year) : '' });
+      setVehicleForm({ display_name: data?.display_name || '', vehicle_make: data?.vehicle_make || '', vehicle_model: data?.vehicle_model || '', vehicle_color: data?.vehicle_color || '', vehicle_plate: data?.vehicle_plate || '' });
       setVehiclePhotoPath(data?.vehicle_photo_url || '');
       setDriverPhotoPath(data?.avatar_url || '');
       if (data?.avatar_url) {
@@ -1820,15 +1850,13 @@ export default function LadyGoApp() {
   const saveVehicleProfile = async () => {
     if (!session?.user?.id || vehicleSaving) return;
     if (!vehicleForm.vehicle_make.trim() || !vehicleForm.vehicle_model.trim()) { Alert.alert('Заполни данные машины', 'Укажи марку и модель автомобиля.'); return; }
-    const year = vehicleForm.vehicle_year.trim() ? Number(vehicleForm.vehicle_year) : null;
-    if (year !== null && (!Number.isInteger(year) || year < 1950 || year > new Date().getFullYear() + 1)) { Alert.alert('Проверь год выпуска', 'Укажи корректный год автомобиля.'); return; }
     setVehicleSaving(true);
     try {
       const { error } = await supabase.from('driver_profiles').upsert({
         driver_id: session.user.id, display_name: vehicleForm.display_name.trim(), avatar_url: driverPhotoPath || null,
         vehicle_make: vehicleForm.vehicle_make.trim(), vehicle_model: vehicleForm.vehicle_model.trim(),
         vehicle_color: vehicleForm.vehicle_color.trim() || null, vehicle_plate: vehicleForm.vehicle_plate.trim() || null,
-        vehicle_year: year, vehicle_photo_url: vehiclePhotoPath || null, updated_at: new Date().toISOString()
+        vehicle_year: null, vehicle_photo_url: vehiclePhotoPath || null, updated_at: new Date().toISOString()
       }, { onConflict: 'driver_id' });
       if (error) throw error;
       Alert.alert('Сохранено', 'Данные автомобиля обновлены. Пассажир увидит их после назначения поездки.');
@@ -2910,10 +2938,10 @@ export default function LadyGoApp() {
         <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Поездка началась':'Водитель едет к вам'}</Text>
         {activeOrder.status === 'accepted' && <View style={{ backgroundColor: '#E8F5EC', borderColor: '#C8E6D2', borderWidth: 1, borderRadius: 18, padding: 16, gap: 5 }}>
           <Text style={{ color: P.green, fontSize: 22, fontWeight: '900' }}>
-            {driverEta?.orderId === activeOrder.id ? 'Водитель приедет через ' + driverEta.minutes + ' мин' : 'Уточняем время прибытия'}
+            {driverEta?.orderId === activeOrder.id ? 'Водитель будет около ' + new Date(driverEta.arrivalAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + ' · через ' + driverEta.minutes + ' мин' : 'Уточняем время прибытия'}
           </Text>
           <Text style={{ color: P.muted, fontSize: 12 }}>
-            {driverEta?.orderId === activeOrder.id ? 'Около ' + driverEta.distanceKm + ' км · маршрут Яндекса обновлён ' + new Date(driverEta.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : 'Время появится после получения актуальной геопозиции и дорожного маршрута'}
+            {driverEta?.orderId === activeOrder.id ? 'Около ' + driverEta.distanceKm + ' км · расчёт обновлён ' + new Date(driverEta.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : 'Время появится после получения актуальной геопозиции и дорожного маршрута'}
           </Text>
         </View>}
         {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14 }}><Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text></View>}
@@ -2996,7 +3024,7 @@ export default function LadyGoApp() {
             <View style={st.rowBetween}><Text style={st.adminApplicantName}>{item.full_name||'Без имени'}</Text><Text style={[st.adminStatus,item.status==='pending'?st.adminStatusPending:item.status==='approved'?st.adminStatusApproved:st.adminStatusRejected]}>{item.status==='pending'?'На проверке':item.status==='approved'?'Одобрена':'Отклонена'}</Text></View>
             <Text style={st.adminDetail}>Стаж: {item.experience||'Не указан'}</Text>
             <Text style={st.adminDetail}>Автомобиль: {[item.vehicle_make,item.vehicle_model,item.vehicle_color].filter(Boolean).join(' ')||'Не указан'}</Text>
-            <Text style={st.adminDetail}>Номер: {item.vehicle_plate||'Не указан'} {item.vehicle_year||''}</Text>
+            <Text style={st.adminDetail}>Номер: {item.vehicle_plate||'Не указан'}</Text>
             {item.license_info ? <Text style={st.adminDetail}>Документы: {item.license_info}</Text>:null}
             <Text style={st.adminDate}>Подана: {new Date(item.created_at).toLocaleString('ru-RU')}</Text>
             <View style={st.adminPhotoRow}>
@@ -3024,7 +3052,7 @@ export default function LadyGoApp() {
                 <Text style={st.adminTabText}>{expanded ? 'Скрыть ▲' : 'История ▼'}</Text>
               </View>
               <Text style={st.adminDetail}>{[d.vehicle_color,d.vehicle_make,d.vehicle_model].filter(Boolean).join(' ')||'Автомобиль не заполнен'}</Text>
-              <Text style={st.adminDetail}>{d.vehicle_plate||'Номер не указан'} {d.vehicle_year||''}</Text>
+              <Text style={st.adminDetail}>{d.vehicle_plate||'Номер не указан'}</Text>
               {d.presence?.updated_at ? <Text style={st.adminDate}>Последний сигнал: {new Date(d.presence.updated_at).toLocaleString('ru-RU')}</Text> : <Text style={st.adminDate}>Ещё не выходил на линию</Text>}
               {d.freeze ? <Text style={[st.adminDetail,{color:'#16834B',fontWeight:'800'}]}>Причина: {d.freeze.reason} · До {new Date(d.freeze.expires_at).toLocaleString('ru-RU')}</Text> : null}
               <View style={[st.adminActionRow,{marginTop:8}]}>
@@ -3223,7 +3251,6 @@ export default function LadyGoApp() {
           </View>
           <View style={st.vehicleInputRow}>
             <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_color} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_color:v}))} placeholder="Цвет" maxLength={40}/>
-            <TextInput style={[st.phoneInput,{flex:1}]} value={vehicleForm.vehicle_year} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} placeholder="Год выпуска" keyboardType="number-pad" maxLength={4}/>
           </View>
           <TextInput style={st.phoneInput} value={vehicleForm.vehicle_plate} onChangeText={v=>setVehicleForm(p=>({...p,vehicle_plate:v.toUpperCase()}))} placeholder="Государственный номер" maxLength={24} autoCapitalize="characters"/>
           <TouchableOpacity style={st.vehicleSaveButton} onPress={saveVehicleProfile} disabled={vehicleSaving || vehicleUploading}>
@@ -3252,8 +3279,6 @@ export default function LadyGoApp() {
       <TextInput style={st.authInput} placeholder="Например: белый" placeholderTextColor="#8A8377" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
       <Text style={st.formLabel}>Государственный номер</Text>
       <TextInput style={st.authInput} placeholder="Например: А123ВС 26" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
-      <Text style={st.formLabel}>Год выпуска</Text>
-      <TextInput style={st.authInput} placeholder="Например: 2020" placeholderTextColor="#8A8377" keyboardType="number-pad" value={application.vehicle_year} onChangeText={v=>setApplication(p=>({...p,vehicle_year:v.replace(/[^0-9]/g,'').slice(0,4)}))} maxLength={4}/>
       <Text style={st.formLabel}>Водительские документы</Text>
       <TextInput style={st.authInput} placeholder="Укажи категорию и дополнительные сведения" placeholderTextColor="#8A8377" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
       <Text style={st.sectionTitle}>Фотографии</Text>
