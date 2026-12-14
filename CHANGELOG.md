@@ -1,3 +1,10 @@
+## 2.0.22 — Driver online, map loading and location address fixes
+
+- Use a recent cached GPS fix when high-accuracy location acquisition times out while the driver goes online; report a location-permission/GPS issue separately from a server connection issue.
+- Register Expo push notifications asynchronously so a slow push endpoint cannot block the shift activation after the server accepts the driver heartbeat.
+- Hide the Yandex Maps loading overlay as soon as the native map reports that it is ready.
+- Format GPS reverse-geocoded addresses with the street/place name first, followed by the full locality address.
+
 ## 2.0.21 — Dispatch, navigation and address fixes
 
 - Retry pending unassigned orders when an approved driver comes online or returns after a stale GPS heartbeat.
