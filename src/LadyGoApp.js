@@ -647,7 +647,7 @@ export default function LadyGoApp() {
   const [driverEarnings, setDriverEarnings] = useState({ amount_rub: 0, reset_at: null });
   const [driverPassengerContact, setDriverPassengerContact] = useState(null);
   const [incomingOffer, setIncomingOffer] = useState(null);
-  const [offerSecondsLeft, setOfferSecondsLeft] = useState(15);
+  const [offerSecondsLeft, setOfferSecondsLeft] = useState(25);
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
@@ -1981,7 +1981,7 @@ export default function LadyGoApp() {
 
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at) {
-      setOfferSecondsLeft(15);
+      setOfferSecondsLeft(25);
       Vibration.cancel();
       return;
     }
@@ -2008,7 +2008,7 @@ export default function LadyGoApp() {
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
 
-  // Loop the bundled offer tone continuously while the 15-second offer is active.
+  // Loop the bundled offer tone continuously while the 25-second offer is active.
   // The player is stopped and rewound immediately when the offer ends or is handled.
   useEffect(() => {
     if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
@@ -2442,22 +2442,29 @@ export default function LadyGoApp() {
     setEmail('');
   };
   const cancelOrder = async order => {
-    if (!order?.id || !session?.user?.id || busy) return;
+    if (!order?.id || !session?.user?.id || busy || !supabase) return;
+    const orderId = order.id;
     Alert.alert('Отменить поездку?', 'Заказ будет отменён. Если водитель уже назначен, он получит обновлённый статус.', [
       { text: 'Назад', style: 'cancel' },
       { text: 'Отменить поездку', style: 'destructive', onPress: async () => {
         setBusy(true);
         try {
-          const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: order.id });
+          const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: orderId });
           if (error) throw error;
           const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled' };
-          setActiveOrder(current => current?.id === order.id ? null : current);
-          setOrders(current => [cancelled, ...current.filter(item => item.id !== order.id)]);
-          await loadOrders();
+          setActiveOrder(current => current?.id === orderId ? null : current);
+          setOrders(current => [cancelled, ...current.filter(item => item.id !== orderId)]);
           Alert.alert('Поездка отменена', 'Заказ больше не активен.');
+          // Refresh is deliberately isolated: a failed follow-up read must not turn a
+          // successful cancellation into an error path or trigger a second state transition.
+          Promise.resolve().then(() => loadOrders()).catch(refreshError => {
+            console.warn('LadyGo orders refresh after cancellation failed:', refreshError?.message || refreshError);
+          });
         } catch (e) {
           Alert.alert('Не удалось отменить поездку', translateError(e));
-          await loadOrders();
+          Promise.resolve().then(() => loadOrders()).catch(refreshError => {
+            console.warn('LadyGo orders refresh after failed cancellation:', refreshError?.message || refreshError);
+          });
         } finally { setBusy(false); }
       }}
     ]);
@@ -3126,6 +3133,10 @@ export default function LadyGoApp() {
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
           {order.driver_id === session.user.id && order.status === 'completed' && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
           <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
+          {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ backgroundColor:'#E8F5EC', borderRadius:13, padding:12, marginTop:8, marginBottom:4, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
+            <Text style={{ color:P.ink, fontSize:13, fontWeight:'800' }}>Стоимость поездки</Text>
+            <Text style={{ color:P.green, fontSize:21, fontWeight:'900' }}>{fmt(order.price_rub || order.estimated_price_rub || 0)}</Text>
+          </View>}
           {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: P.line, marginTop: 4 }}>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ color: P.ink, fontWeight: '900', fontSize: 13 }}>{driverPassengerContact?.full_name || 'Пассажир'}</Text>
