@@ -1,5 +1,5 @@
 -- Driver sees the fixed server fare only after accepting the order.
--- The 12-hour earnings counter resets at 00:00 and 12:00 Moscow time;
+-- The 24-hour earnings counter resets at 00:00 Moscow time;
 -- completed trip records remain in history and are never deleted.
 
 create or replace function public.ladygo_get_driver_orders()
@@ -233,8 +233,8 @@ begin
   end if;
 
   -- Two fixed 12-hour earning periods per day, aligned to Moscow time (UTC+03).
-  v_period_start := date_bin(interval '12 hours', now(), timestamptz '2000-01-01 00:00:00+03');
-  v_reset_at := v_period_start + interval '12 hours';
+  v_period_start := date_bin(interval '24 hours', now(), timestamptz '2000-01-01 00:00:00+03');
+  v_reset_at := v_period_start + interval '24 hours';
 
   select coalesce(sum(o.price_rub), 0)::numeric(12,2)
     into v_amount
