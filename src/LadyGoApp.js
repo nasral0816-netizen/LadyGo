@@ -270,13 +270,27 @@ async function withLocationTimeout(promise, timeoutMessage, timeoutMs = 5500) {
   }
 }
 
+function formatStreetFirstAddress(result) {
+  const streetOrPlace = String(result?.name || '').trim();
+  const fullAddress = String(result?.formattedAddress || '').trim();
+  if (!streetOrPlace) return fullAddress;
+  if (!fullAddress || streetOrPlace.toLocaleLowerCase() === fullAddress.toLocaleLowerCase()) return streetOrPlace;
+  const lowerFull = fullAddress.toLocaleLowerCase();
+  const lowerPrimary = streetOrPlace.toLocaleLowerCase();
+  const exactIndex = lowerFull.indexOf(lowerPrimary);
+  const remainder = exactIndex >= 0
+    ? (fullAddress.slice(0, exactIndex) + fullAddress.slice(exactIndex + streetOrPlace.length)).replace(/^[,\\s]+|[,\\s]+$/g, '').trim()
+    : fullAddress;
+  return remainder ? streetOrPlace + ', ' + remainder : streetOrPlace;
+}
+
 async function reverseGeocodeAddress(point) {
   const latitude = Number(point?.latitude), longitude = Number(point?.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
     || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return '';
   try {
     const results = await yandexSearchPoint({ latitude, longitude }, { resultPageSize: 1, zoom: 16 });
-    return String(results?.[0]?.formattedAddress || results?.[0]?.name || '').trim();
+    return formatStreetFirstAddress(results?.[0]);
   } catch (error) {
     console.warn('LadyGo Yandex reverse geocoding failed:', error?.message || error);
     return '';
@@ -428,7 +442,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
       tiltGesturesEnabled={false}
       minZoom={3}
       maxZoom={20}
-      onMapReady={() => setMapLoadState('ready')}
+      onMapReady={() => setMapLoadState('loaded')}
       onMapLoaded={() => setMapLoadState('loaded')}
       onMapPress={event => {
         if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
@@ -1791,37 +1805,61 @@ export default function LadyGoApp() {
           Alert.alert('Нужна геолокация', 'Разреши доступ к местоположению, чтобы получать заказы поблизости.');
           return;
         }
-        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        // Retry push-token registration when the driver explicitly goes online.
-        // This recovers devices that skipped the first permission prompt at login.
-        if (!pushTokenRef.current && Device.isDevice) {
-          let pushPermission = await Notifications.getPermissionsAsync();
-          if (pushPermission.status !== 'granted') {
-            pushPermission = await Notifications.requestPermissionsAsync();
+        let position = null;
+        try {
+          position = await withLocationTimeout(
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true }),
+            'GPS position timeout',
+            10000
+          );
+        } catch (gpsError) {
+          console.warn('LadyGo online GPS timed out; using recent location:', gpsError?.message || gpsError);
+          try {
+            const cached = await Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 });
+            if (cached?.coords && Number.isFinite(cached.coords.latitude) && Number.isFinite(cached.coords.longitude)
+              && Date.now() - Number(cached.timestamp || 0) <= 120000) position = cached;
+          } catch (cachedError) {
+            console.warn('LadyGo cached GPS unavailable:', cachedError?.message || cachedError);
           }
-          if (pushPermission.status === 'granted') {
-            const tokenResult = await Notifications.getExpoPushTokenAsync({
-              projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
-            });
-            if (tokenResult?.data) {
-              const { error: tokenError } = await supabase.rpc('ladygo_register_push_token', {
-                p_expo_push_token: tokenResult.data,
-                p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
-              });
-              if (tokenError) console.warn('LadyGo driver push registration failed:', tokenError.message);
-              else pushTokenRef.current = tokenResult.data;
-            }
-          }
+        }
+        if (!position?.coords || !Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude)) {
+          Alert.alert('Не удалось определить местоположение', 'Включи геолокацию и попробуй ещё раз. Можно также проверить разрешение LadyGo на доступ к местоположению.');
+          return;
         }
         const { error } = await supabase.rpc('ladygo_driver_heartbeat', {
           p_is_online: true,
           p_latitude: position.coords.latitude,
           p_longitude: position.coords.longitude,
-          p_heading: position.coords.heading
+          p_heading: Number.isFinite(position.coords.heading) ? position.coords.heading : null
         });
         if (error) throw error;
         setDriverOnline(true);
         Alert.alert('Вы на линии', 'LadyGo ищет заказы рядом с вами.');
+        // Push registration is best-effort: a temporary Expo push service issue
+        // must never prevent the driver from going online.
+        if (!pushTokenRef.current && Device.isDevice) {
+          try {
+            let pushPermission = await Notifications.getPermissionsAsync();
+            if (pushPermission.status !== 'granted') {
+              pushPermission = await Notifications.requestPermissionsAsync();
+            }
+            if (pushPermission.status === 'granted') {
+              const tokenResult = await Notifications.getExpoPushTokenAsync({
+                projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
+              });
+              if (tokenResult?.data) {
+                const { error: tokenError } = await supabase.rpc('ladygo_register_push_token', {
+                  p_expo_push_token: tokenResult.data,
+                  p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+                });
+                if (tokenError) console.warn('LadyGo driver push registration failed:', tokenError.message);
+                else pushTokenRef.current = tokenResult.data;
+              }
+            }
+          } catch (pushError) {
+            console.warn('LadyGo driver push registration deferred:', pushError?.message || pushError);
+          }
+        }
         await loadDriverOrders();
       }
     } catch (e) {
