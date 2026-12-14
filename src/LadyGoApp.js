@@ -573,12 +573,6 @@ export default function LadyGoApp() {
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
-  useEffect(() => {
-    activeTripScreenRef.current = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
-    if (profile?.role === 'passenger' && activeOrder && ['new', 'accepted', 'arrived', 'in_progress'].includes(activeOrder.status)) {
-      setTab('orders');
-    }
-  }, [activeOrder?.id, activeOrder?.status, profile?.role]);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [driverEarnings, setDriverEarnings] = useState({ amount_rub: 0, reset_at: null });
