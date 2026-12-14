@@ -587,6 +587,8 @@ export default function LadyGoApp() {
   const [driverFreeze, setDriverFreeze] = useState(null);
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
+  const [driverEta, setDriverEta] = useState(null);
+  const driverEtaRequestRef = useRef({ orderId: null, at: 0, latitude: null, longitude: null });
   const [driverRoute, setDriverRoute] = useState([]);
   const [driverRouteInfo, setDriverRouteInfo] = useState(null);
   const [driverRouteError, setDriverRouteError] = useState('');
@@ -916,6 +918,64 @@ export default function LadyGoApp() {
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [activeOrder?.driver_id, activeOrder?.status]);
+
+  // Passenger ETA is derived from the latest driver GPS point and a fresh Yandex road route.
+  // Never substitute a fixed or straight-line estimate when routing is unavailable.
+  useEffect(() => {
+    if (!activeOrder?.id || activeOrder.status !== 'accepted' || !driverLocation) {
+      setDriverEta(null);
+      driverEtaRequestRef.current = { orderId: null, at: 0, latitude: null, longitude: null };
+      return;
+    }
+    const pickupPoint = activeOrder.pickup_lat != null && activeOrder.pickup_lng != null
+      ? { latitude: Number(activeOrder.pickup_lat), longitude: Number(activeOrder.pickup_lng) }
+      : null;
+    const origin = { latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) };
+    if (!pickupPoint || !Number.isFinite(origin.latitude) || !Number.isFinite(origin.longitude)) {
+      setDriverEta(null);
+      return;
+    }
+    const locationAge = driverLocation.updated_at
+      ? Date.now() - new Date(driverLocation.updated_at).getTime()
+      : Number.POSITIVE_INFINITY;
+    if (!Number.isFinite(locationAge) || locationAge > 90000) {
+      setDriverEta(null);
+      return;
+    }
+    const previous = driverEtaRequestRef.current;
+    const elapsed = Date.now() - previous.at;
+    const movedKm = previous.latitude == null ? Number.POSITIVE_INFINITY
+      : Math.hypot((origin.latitude - previous.latitude) * 111, (origin.longitude - previous.longitude) * 70);
+    const shouldRefresh = previous.orderId !== activeOrder.id
+      || (elapsed >= 30000 && (movedKm >= 0.15 || elapsed >= 90000));
+    if (!shouldRefresh) return;
+
+    let alive = true;
+    driverEtaRequestRef.current = {
+      orderId: activeOrder.id, at: Date.now(),
+      latitude: origin.latitude, longitude: origin.longitude
+    };
+    buildYandexDrivingRoute([origin, pickupPoint]).then(result => {
+      if (!alive) return;
+      const minutes = Math.round(Number(result?.durationSeconds) / 60);
+      const distanceKm = Number(result?.distance) / 1000;
+      if (!Number.isFinite(minutes) || minutes < 1 || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+        setDriverEta(null);
+        return;
+      }
+      setDriverEta({
+        orderId: activeOrder.id,
+        minutes: Math.max(1, minutes),
+        distanceKm: distanceKm.toFixed(1),
+        updatedAt: Date.now()
+      });
+    }).catch(error => {
+      console.warn('LadyGo passenger ETA route failed:', error?.message || error);
+      if (alive) setDriverEta(null);
+    });
+    return () => { alive = false; };
+  }, [activeOrder?.id, activeOrder?.status, activeOrder?.pickup_lat, activeOrder?.pickup_lng,
+      driverLocation?.latitude, driverLocation?.longitude, driverLocation?.updated_at]);
 
   useEffect(() => {
     if (profile?.role !== 'driver' || !session?.user?.id || !driverOnline || !supabase) return;
@@ -2508,7 +2568,7 @@ export default function LadyGoApp() {
       </ScrollView>
     </View>}
     {tab === 'orders' && <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
-      <ScreenHeader eyebrow="Личная поездка" title="Мои поездки" subtitle="Текущие заказы и история поездок"/>
+      <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.orderCard,{borderColor:P.green,borderWidth:1}]}>
         <View style={st.rowBetween}>
           <StatusPill label={STATUS[activeOrder.status]||activeOrder.status} tone={activeOrder.status==='completed'?'success':activeOrder.status==='cancelled'?'danger':activeOrder.status==='new'?'warning':'neutral'}/>
@@ -2534,7 +2594,16 @@ export default function LadyGoApp() {
         {['new','accepted','arrived','in_progress'].includes(activeOrder.status) && <TouchableOpacity onPress={()=>cancelOrder(activeOrder)}><Text style={st.cancelText}>Отменить поездку</Text></TouchableOpacity>}
       </View>}
       {activeOrder?.driver_id && ['accepted','arrived','in_progress'].includes(activeOrder.status) && <>
-        <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Вы в пути':'Водитель едет к вам'}</Text>
+        <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Поездка началась':'Водитель едет к вам'}</Text>
+        {activeOrder.status === 'accepted' && <View style={{ backgroundColor: '#E8F5EC', borderColor: '#C8E6D2', borderWidth: 1, borderRadius: 18, padding: 16, gap: 5 }}>
+          <Text style={{ color: P.green, fontSize: 22, fontWeight: '900' }}>
+            {driverEta?.orderId === activeOrder.id ? 'Водитель приедет через ' + driverEta.minutes + ' мин' : 'Уточняем время прибытия'}
+          </Text>
+          <Text style={{ color: P.muted, fontSize: 12 }}>
+            {driverEta?.orderId === activeOrder.id ? 'Около ' + driverEta.distanceKm + ' км · маршрут Яндекса обновлён ' + new Date(driverEta.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : 'Время появится после получения актуальной геопозиции и дорожного маршрута'}
+          </Text>
+        </View>}
+        {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14 }}><Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text></View>}
         <MapPanel pickup={activeOrder.pickup_lat && activeOrder.pickup_lng ? { latitude: activeOrder.pickup_lat, longitude: activeOrder.pickup_lng } : null}
           destination={activeOrder.destination_lat && activeOrder.destination_lng ? { latitude: activeOrder.destination_lat, longitude: activeOrder.destination_lng } : null}
           route={Array.isArray(activeOrder.pricing_breakdown?.route_points) ? activeOrder.pricing_breakdown.route_points : []} driverLocation={driverLocation} mapHeight={300} onLocate={async () => driverLocation} allowPickDestination={false}/>
