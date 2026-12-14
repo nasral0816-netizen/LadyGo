@@ -291,7 +291,7 @@ async function findAddresses(query, userPosition = null) {
   const parts = clean.split(/[,;]+/).map(part => part.trim()).filter(Boolean);
   // A trailing number is usually a building/house number, not a city.
   const lastPart = parts.length > 1 ? parts[parts.length - 1] : '';
-  const explicitCity = parts.length > 1 && lastPart && !/\\d/.test(lastPart) ? lastPart : '';
+  const explicitCity = parts.length > 1 && lastPart && !/\d/.test(lastPart) ? lastPart : '';
   const addressPart = explicitCity ? parts.slice(0, -1).join(', ') : clean;
   const searchText = explicitCity ? explicitCity + ', ' + addressPart : clean;
   const origin = explicitCity ? null : (userPosition || { latitude: 43.9052, longitude: 42.7168 });
