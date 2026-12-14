@@ -15,6 +15,34 @@ using (
   )
 );
 
+drop policy if exists "drivers cannot read active assignment quotes" on public.price_quotes;
+create policy "drivers cannot read active assignment quotes"
+on public.price_quotes
+as restrictive
+for select
+to authenticated
+using (
+  not exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and p.role = 'driver'
+      and (
+        exists (
+          select 1 from public.orders o
+          where o.driver_id = p.id
+            and o.status in ('accepted', 'arrived', 'in_progress')
+        )
+        or exists (
+          select 1 from public.order_offers oo
+          where oo.driver_id = p.id
+            and oo.status = 'pending'
+            and oo.expires_at > now()
+        )
+      )
+  )
+);
+
 drop policy if exists "drivers cannot read legacy tariff prices" on public.tariff_rates;
 create policy "drivers cannot read legacy tariff prices"
 on public.tariff_rates
