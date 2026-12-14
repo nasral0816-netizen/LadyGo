@@ -326,7 +326,7 @@ async function findAddresses(query, userPosition = null) {
         || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
       // Keep the street/building as the primary line and city/region as secondary.
       const label = String(item?.title || resolved?.name || addressPart || searchText).trim();
-      const detail = String(item?.subtitle || resolved?.formattedAddress || 'Яндекс Карты').trim();
+      const detail = String(item?.subtitle || resolved?.formattedAddress || '').trim();
       return {
         id: 'yandex:' + index + ':' + latitude.toFixed(5) + ':' + longitude.toFixed(5),
         label, detail, latitude, longitude
@@ -2118,8 +2118,19 @@ export default function LadyGoApp() {
 
   const chooseSuggestion = async item => {
     const point = { latitude: item.latitude, longitude: item.longitude };
-    if (searchField === 'pickup') { setPickup(point); setPickupText(item.label); }
-    else { setDestination(point); setDestinationText(item.label); }
+    const primary = String(item?.label || '').trim();
+    const secondary = item?.includeDetail === false ? '' : String(item?.detail || '').trim();
+    const secondaryWithoutPrimary = secondary && primary
+      ? (() => {
+          const index = secondary.toLocaleLowerCase().indexOf(primary.toLocaleLowerCase());
+          return index >= 0
+            ? (secondary.slice(0, index) + secondary.slice(index + primary.length)).replace(/^[,\\s]+|[,\\s]+$/g, '').trim()
+            : secondary;
+        })()
+      : secondary;
+    const addressLabel = [primary, secondaryWithoutPrimary].filter(Boolean).join(', ');
+    if (searchField === 'pickup') { setPickup(point); setPickupText(addressLabel || primary); }
+    else { setDestination(point); setDestinationText(addressLabel || primary); }
     setSuggestions([]); setSearchField(''); setQuery(''); Keyboard.dismiss();
   };
 
@@ -2579,7 +2590,7 @@ export default function LadyGoApp() {
         </View>)}
       </View>}
       {suggestions.map(item => <TouchableOpacity key={item.id} style={st.suggestion} onPress={() => chooseSuggestion(item)}>
-        <View style={st.suggestionIcon}><LineIcon name="pin" size={19}/></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Кисловодск'}</Text></View>
+        <View style={st.suggestionIcon}><LineIcon name="pin" size={19}/></View><View style={{ flex: 1 }}><Text style={st.suggestionTitle}>{item.label}</Text><Text style={st.suggestionSub}>{item.detail || 'Уточните город'}</Text></View>
       </TouchableOpacity>)}
       {!searching && query.length > 1 && suggestions.length === 0 && <Text style={st.empty}>Не получилось найти адрес. Проверь написание или попробуй указать улицу и номер дома.</Text>}
     </ScrollView>
