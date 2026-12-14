@@ -294,7 +294,7 @@ async function findAddresses(query, userPosition = null) {
   const explicitCity = parts.length > 1 && lastPart && !/\d/.test(lastPart) ? lastPart : '';
   const addressPart = explicitCity ? parts.slice(0, -1).join(', ') : clean;
   const searchText = explicitCity ? explicitCity + ', ' + addressPart : clean;
-  const origin = explicitCity ? null : (userPosition || { latitude: 43.9052, longitude: 42.7168 });
+  const origin = explicitCity ? null : (userPosition || null);
   try {
     const suggestions = await yandexSuggest(searchText, {
       ...(origin ? { userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) } } : {}),
@@ -1306,8 +1306,19 @@ export default function LadyGoApp() {
     let alive = true;
     const timer = setTimeout(async () => {
       setSearching(true);
-      try { const result = await findAddresses(query, pickup); if (alive) setSuggestions(result); }
-      catch (_) { if (alive) setSuggestions([]); }
+      try {
+        let searchOrigin = pickup;
+        if (!searchOrigin) {
+          try {
+            const cached = await Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 });
+            if (cached?.coords && Number.isFinite(cached.coords.latitude) && Number.isFinite(cached.coords.longitude)) {
+              searchOrigin = { latitude: cached.coords.latitude, longitude: cached.coords.longitude };
+            }
+          } catch (_) {}
+        }
+        const result = await findAddresses(query, searchOrigin);
+        if (alive) setSuggestions(result);
+      } catch (_) { if (alive) setSuggestions([]); }
       finally { if (alive) setSearching(false); }
     }, 400);
     return () => { alive = false; clearTimeout(timer); };
@@ -1787,6 +1798,27 @@ export default function LadyGoApp() {
           return;
         }
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        // Retry push-token registration when the driver explicitly goes online.
+        // This recovers devices that skipped the first permission prompt at login.
+        if (!pushTokenRef.current && Device.isDevice) {
+          let pushPermission = await Notifications.getPermissionsAsync();
+          if (pushPermission.status !== 'granted') {
+            pushPermission = await Notifications.requestPermissionsAsync();
+          }
+          if (pushPermission.status === 'granted') {
+            const tokenResult = await Notifications.getExpoPushTokenAsync({
+              projectId: '95ac82ec-010d-4770-9aba-9f52878e1b3b'
+            });
+            if (tokenResult?.data) {
+              const { error: tokenError } = await supabase.rpc('ladygo_register_push_token', {
+                p_expo_push_token: tokenResult.data,
+                p_device_platform: Platform.OS === 'ios' ? 'ios' : 'android'
+              });
+              if (tokenError) console.warn('LadyGo driver push registration failed:', tokenError.message);
+              else pushTokenRef.current = tokenResult.data;
+            }
+          }
+        }
         const { error } = await supabase.rpc('ladygo_driver_heartbeat', {
           p_is_online: true,
           p_latitude: position.coords.latitude,
