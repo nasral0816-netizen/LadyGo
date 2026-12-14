@@ -79,7 +79,7 @@ assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') 
 assert.ok(!app.includes('driverMapInteracting') && !app.includes('driverMapCard'), 'Driver dashboard and active order contain no embedded map; navigation uses the dedicated Navigator button');
 assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.includes("['new','accepted','arrived','in_progress'].includes(activeOrder.status)"), 'Any active passenger order, including driver search, automatically opens the trip screen and closes it after completion/cancellation');
 assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
-assert.equal((app.match(/const activeTripScreenRef = useRef\\(false\\)/g) || []).length, 1, 'Active trip ref is declared once');
+assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).length, 1, 'Active trip ref is declared once');
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
 assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes("История поездок пока пуста"), 'Status screen has a guarded empty state when no active order or history exists');
 
