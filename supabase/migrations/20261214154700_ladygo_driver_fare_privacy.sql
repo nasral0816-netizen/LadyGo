@@ -101,6 +101,25 @@ using (
   )
 );
 
+drop policy if exists "drivers cannot directly update order rows" on public.orders;
+create policy "drivers cannot directly update order rows"
+on public.orders
+as restrictive
+for update
+to authenticated
+using (
+  not exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'driver'
+  )
+)
+with check (
+  not exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'driver'
+  )
+);
+
 create or replace function public.ladygo_get_driver_orders()
 returns setof jsonb
 language plpgsql
