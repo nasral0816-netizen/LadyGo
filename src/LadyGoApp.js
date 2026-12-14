@@ -954,7 +954,7 @@ export default function LadyGoApp() {
   // Passenger ETA is derived from the latest driver GPS point and a fresh Yandex road route.
   // Never substitute a fixed or straight-line estimate when routing is unavailable.
   useEffect(() => {
-    if (!activeOrder?.id || activeOrder.status !== 'accepted' || !driverLocation) {
+    if (!activeOrder?.id || activeOrder.status !== 'accepted' || !driverLocation || !supabase) {
       setDriverEta(null);
       driverEtaRequestRef.current = { orderId: null, at: 0, latitude: null, longitude: null };
       return;
