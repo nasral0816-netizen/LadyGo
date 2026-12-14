@@ -1,3 +1,11 @@
+## 2.0.21 — Dispatch, navigation and address fixes
+
+- Retry pending unassigned orders when an approved driver comes online or returns after a stale GPS heartbeat.
+- Keep passenger trip auto-navigation scoped to passenger mode; driver workspace and passenger Orders navigation no longer override each other.
+- Make address suggestions show street/building first and city/region second; an explicitly typed city after a comma takes precedence over current-location bias.
+- Open the native Yandex Navigator route directly with pickup/destination coordinates; fall back to Yandex Maps with the same route.
+- Preserve Android package and signing identity while incrementing versionCode to 111 for safe installation over 2.0.20.
+
 # LadyGo — журнал изменений
 
 ## 2.0.0 — Grand Redesign: новая визуальная система и интерфейсы всех ролей
