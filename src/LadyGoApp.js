@@ -2124,7 +2124,7 @@ export default function LadyGoApp() {
       ? (() => {
           const index = secondary.toLocaleLowerCase().indexOf(primary.toLocaleLowerCase());
           return index >= 0
-            ? (secondary.slice(0, index) + secondary.slice(index + primary.length)).replace(/^[,\\s]+|[,\\s]+$/g, '').trim()
+            ? (secondary.slice(0, index) + secondary.slice(index + primary.length)).replace(/^[,\s]+|[,\s]+$/g, '').trim()
             : secondary;
         })()
       : secondary;
