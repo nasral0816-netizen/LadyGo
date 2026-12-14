@@ -69,8 +69,20 @@ Deno.serve(async req=>{
     const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",who.user.id).maybeSingle();
     if(profileError)throw profileError;
     if(profile?.role!=="passenger" && profile?.role!=="driver" && profile?.role!=="admin")return json({error:"Этот аккаунт не может создавать поездки."},403);
-    // A driver may also place an order as a passenger. Keep the profile role
-    // unchanged; driver-only approval is required for accepting rides, not booking one.
+    if(profile?.role==="driver"){
+       const [pendingOffer,activeTrip]=await Promise.all([
+         db.from("order_offers").select("id").eq("driver_id",who.user.id).eq("status","pending")
+           .gt("expires_at",new Date().toISOString()).limit(1).maybeSingle(),
+         db.from("orders").select("id").eq("driver_id",who.user.id)
+           .in("status",["accepted","arrived","in_progress"]).limit(1).maybeSingle()
+       ]);
+       if(pendingOffer.error)throw pendingOffer.error;
+       if(activeTrip.error)throw activeTrip.error;
+       if(pendingOffer.data||activeTrip.data){
+         return json({error:"У вас уже есть активное назначение водителя. Завершите текущую поездку, прежде чем создавать новый заказ."},409);
+       }
+     }
+    //
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(quoteId))return json({error:"Некорректная фиксация цены."},400);
     if(!validPoint(pickup)||!validPoint(destination)||pickupAddress.length<2||destinationAddress.length<2)return json({error:"Укажи корректные адреса и точки маршрута."},400);
     const {data:existing,error:existingError}=await userClient.from("orders").select("*").eq("passenger_id",who.user.id).in("status",["new","accepted","arrived","in_progress"]).maybeSingle();
