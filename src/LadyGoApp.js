@@ -49,12 +49,15 @@ async function openLadyGoNavigator(order, currentLocation) {
     return;
   }
   try {
-    await Linking.openURL(urls.nativeUrl);
+    // Open Yandex Navigator directly; if it is not installed Android falls
+    // back to the pre-filled Yandex Maps route.
+    const canOpenNavigator = await Linking.canOpenURL(urls.nativeUrl).catch(() => false);
+    await Linking.openURL(canOpenNavigator ? urls.nativeUrl : urls.webUrl);
   } catch (error) {
     try {
       await Linking.openURL(urls.webUrl);
     } catch (fallbackError) {
-      Alert.alert('Не удалось открыть навигацию', 'Установите Яндекс Навигатор или Яндекс Карты и повторите попытку.');
+      Alert.alert('Не удалось открыть маршрут', 'Проверьте подключение и установку Яндекс Карт или Яндекс Навигатора.');
     }
   }
 }
@@ -283,10 +286,16 @@ async function reverseGeocodeAddress(point) {
 async function findAddresses(query, userPosition = null) {
   const clean = String(query || '').replace(/\\s+/g, ' ').trim();
   if (clean.length < 2) return [];
-  const origin = userPosition || { latitude: 43.9052, longitude: 42.7168 };
+  // A city typed after the street is an explicit search constraint. Put it
+  // first for Yandex and remove the current-location bias in that case.
+  const parts = clean.split(/[,;]+/).map(part => part.trim()).filter(Boolean);
+  const explicitCity = parts.length > 1 ? parts[parts.length - 1] : '';
+  const addressPart = parts.length > 1 ? parts.slice(0, -1).join(', ') : clean;
+  const searchText = explicitCity ? explicitCity + ', ' + addressPart : clean;
+  const origin = explicitCity ? null : (userPosition || { latitude: 43.9052, longitude: 42.7168 });
   try {
-    const suggestions = await yandexSuggest(clean, {
-      userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) },
+    const suggestions = await yandexSuggest(searchText, {
+      ...(origin ? { userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) } } : {}),
       types: ['geo'],
       suggestWords: false
     });
@@ -296,7 +305,7 @@ async function findAddresses(query, userPosition = null) {
       if (!point && item?.uri) {
         try {
           const matches = await yandexResolveURI(item.uri, {
-            userPosition: origin, searchTypes: ['geo'], resultPageSize: 1
+            ...(origin ? { userPosition: origin } : {}), searchTypes: ['geo'], resultPageSize: 1
           });
           resolved = matches?.[0] || null;
           point = resolved?.point || null;
@@ -3150,7 +3159,9 @@ export default function LadyGoApp() {
     <View style={st.bottomNav}>
       {(profile?.role === 'driver'
         ? [
-            ['driver','car','Заказы',() => { setTab('driver'); loadDriverOrders(); }],
+            ['driver','car','Заказы водителя',() => { setTab('driver'); loadDriverOrders(); }],
+            ['ride','pin','Пассажир',() => { setTab('ride'); loadOrders(); }],
+            ['orders','clock','Мои поездки',() => { setTab('orders'); loadOrders(); }],
             ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
             ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
             ['profile','user','Профиль',() => setTab('profile')]
