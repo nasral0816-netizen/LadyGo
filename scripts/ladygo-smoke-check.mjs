@@ -145,7 +145,9 @@ assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || l
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
-const driverScreen = app.slice(app.indexOf("tab === 'driver'"), app.indexOf("tab === 'admin'"));
+const driverScreenStart = app.indexOf("{tab === 'driver' && profile?.role === 'driver' && (() => {");
+const driverScreenEnd = app.indexOf("{tab === 'apply' &&", driverScreenStart);
+const driverScreen = app.slice(driverScreenStart, driverScreenEnd);
 assert.ok(driverScreen.includes("driverOrders.filter(o=>o.status==='completed')") && !driverScreen.includes('estimated_price_rub') && !driverScreen.includes('fmt(order.price_rub'), 'Driver UI only aggregates fares from completed trips and never renders an unfinished order amount');
 assert.ok(app.includes("ladygo_get_assigned_passenger_contact") && app.includes("driverPassengerContact?.phone"), 'Driver can access only the assigned passenger contact during an active trip');
 assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includes("supabase.from('orders').select('*').eq('driver_id'"), 'Driver orders are loaded through the sanitized server RPC, not direct table reads');
