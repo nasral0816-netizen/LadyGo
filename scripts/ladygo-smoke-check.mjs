@@ -85,7 +85,7 @@ assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes
 
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
 assert.ok(app.includes('const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart :') && app.includes('const looksLikeStreet = value =>'), 'Address search detects city before or after street and avoids mistaking house numbers for cities');
-assert.ok(app.includes("const label = String(item?.title || resolved?.name || addressPart || clean)") && app.includes("yandexSearchText(clean") && app.includes("const variants = explicitCity ? [clean, explicitCity + ', ' + addressPart, addressPart + ', ' + explicitCity]"), 'Address search tries both city/street orders and a direct Yandex geocoder fallback');
+assert.ok(app.includes("const variants = explicitCity ? [clean, explicitCity + ', ' + addressPart, addressPart + ', ' + explicitCity]") && app.includes("const direct = await yandexSearchText(clean") && app.includes("LadyGo Yandex direct geocoding failed"), 'Address search tries both city/street orders and a direct Yandex geocoder fallback');
 assert.ok(app.includes("const addressLabel = [primary, secondaryWithoutPrimary].filter(Boolean).join(', ')") && app.includes("includeDetail: false"), 'Selected pickup and destination fields keep street first, append locality, and do not append saved-place labels');
 assert.ok(!app.includes("{item.detail || 'Кисловодск'}"), 'Address suggestions do not inject a hardcoded city when locality is missing');
 
