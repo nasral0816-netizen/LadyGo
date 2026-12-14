@@ -276,7 +276,8 @@ async function reverseGeocodeAddress(point) {
   try {
     const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), lang: 'ru' });
     const response = await fetch('https://photon.komoot.io/reverse?' + params.toString(), {
-      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' }
+      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' },
+      signal: AbortSignal.timeout(9000)
     });
     if (!response.ok) throw new Error('Photon reverse geocoder HTTP ' + response.status);
     const payload = await response.json();
@@ -303,7 +304,8 @@ async function findAddresses(query, userPosition = null) {
       lat: String(Number(origin.latitude)), lon: String(Number(origin.longitude)), zoom: '12'
     });
     const response = await fetch('https://photon.komoot.io/api/?' + params.toString(), {
-      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' }
+      headers: { Accept: 'application/geo+json', 'User-Agent': 'LadyGo/2.0 (https://ladygo-download.onrender.com)' },
+      signal: AbortSignal.timeout(9000)
     });
     if (!response.ok) throw new Error('Photon address search HTTP ' + response.status);
     const payload = await response.json();
@@ -371,7 +373,8 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     cameraRef.current.easeTo({ center: [longitude, latitude], zoom: driverLocation ? 16 : zoom, pitch: is3D ? 45 : 0, duration: 450 });
   }, [mapLoadState, mapAttempt, pickup?.latitude, pickup?.longitude, destination?.latitude,
     destination?.longitude, driverLocation?.latitude, driverLocation?.longitude,
-    validRoute.length, is3D]);
+    validRoute.length, route?.[0]?.latitude, route?.[0]?.longitude,
+    route?.[route.length - 1]?.latitude, route?.[route.length - 1]?.longitude, is3D]);
 
   const retryMap = () => { setMapLoadState('loading'); setMapAttempt(value => value + 1); };
   const handleLocate = async () => {
