@@ -127,7 +127,7 @@ assert.ok(supabaseClient.includes('SUPABASE_DIRECT_URL') && supabaseClient.inclu
 assert.ok(supabaseClient.includes('Never replay order creation') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin"), 'Network fallback never replays order creation, payments, or other mutations');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
-assert.ok(app.includes('minWidth: IS_NARROW_SCREEN ? \'46%\' : 88'), 'Passenger tariff cards adapt to narrow phone widths');
+assert.ok(app.includes("flexWrap: 'nowrap'") && app.includes('minWidth: 0') && app.includes('minHeight: 94'), 'Passenger tariffs stay in a compact horizontal row on narrow phone widths');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('geocodeAddress(clean, {') && app.includes('Yandex geocoder timeout'), 'Address search uses only the Yandex geocoder with a timeout');
