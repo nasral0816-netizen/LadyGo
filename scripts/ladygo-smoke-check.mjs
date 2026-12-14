@@ -8,6 +8,7 @@ const ui = readFileSync(new URL('../src/LadyGoUI.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
+const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const gatewayServer = readFileSync(new URL('../website-download/server.js', import.meta.url), 'utf8');
@@ -139,6 +140,10 @@ assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || l
 assert.ok(app.includes('markAllNotificationsRead'), 'Bulk notification read action exists');
 assert.ok(!app.includes("onPress={() => Alert.alert('Уведомления', 'Новых уведомлений пока нет.')"), 'Notification button is not a placeholder');
 assert.ok(!app.includes('order.price_rub||order.estimated_price_rub||0'), 'Driver order cards do not expose fare values');
+assert.ok(app.includes("supabase.rpc('ladygo_get_driver_orders'") && !app.includes("supabase.from('orders').select('*').eq('driver_id'"), 'Driver orders are loaded through the sanitized server RPC, not direct table reads');
+assert.ok(!app.includes('p_price: price') && !app.includes('driverPrices'), 'Driver client never reads or sends an order fare when accepting a trip');
+assert.ok(farePrivacyMigration.includes('as restrictive') && farePrivacyMigration.includes('ladygo_get_driver_orders') && farePrivacyMigration.includes("case when o.status = 'completed' then o.price_rub else null end"), 'Database denies direct driver reads and exposes fare only for completed trips');
+assert.ok(farePrivacyMigration.includes('returns jsonb') && farePrivacyMigration.includes('ladygo_accept_order') && farePrivacyMigration.includes('ladygo_update_trip_status'), 'Driver RPC responses do not return full order rows with unfinished fares');
 assert.ok(packageJson.scripts?.['test:smoke'], 'Smoke test script is registered');
 const shiftCleanup = app.slice(app.indexOf("if (profile?.role !== 'driver' || !session?.user?.id || !driverOnline || !supabase) return;"), app.indexOf("  }, [profile?.role, session?.user?.id, driverOnline]);"));
 assert.ok(shiftCleanup.includes('Promise.resolve().then(() => supabase.rpc('), 'Driver shift cleanup wraps Supabase RPC in a native Promise');
