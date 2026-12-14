@@ -507,7 +507,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
         });
       }}
     >
-      {validRoute.length > 1 && <YandexPolyline points={validRoute} strokeColor={P.green} strokeWidth={5} outlineColor="#FFFFFF" outlineWidth={2}/>}
+      {validRoute.length > 1 && <YandexPolyline points={validRoute} strokeColor="#2563EB" strokeWidth={6} outlineColor="#FFFFFF" outlineWidth={2}/>}
       {pickup && <YandexMarker point={{ latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) }} identifier="ladygo-pickup" zIndex={10}>
         <View style={{ backgroundColor: P.green, borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, elevation: 4 }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>А</Text>
