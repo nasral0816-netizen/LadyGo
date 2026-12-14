@@ -67,7 +67,7 @@ assert.ok(app.includes("const [pickupText, setPickupText] = useState('')"), 'Pic
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('formatOpenStreetMapAddress') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses OpenStreetMap Photon');
 assert.ok(!app.includes('Точка на карте ('), 'Pickup and destination fields never display raw GPS coordinates as an address');
 assert.ok(app.includes("from '@maplibre/maplibre-react-native'") && app.includes('MapLibreMap') && app.includes('https://tiles.openfreemap.org/styles/liberty'), 'Production map renderer uses MapLibre and free OpenFreeMap vector tiles');
-assert.ok(app.includes('onDidFinishLoadingMap={() => setMapLoadState(\'loaded\')}') && app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'Map loading and failure states use MapLibre native events');
+assert.ok(app.includes('onDidFinishRenderingMapFully={() => setMapLoadState(\'loaded\')}') && app.includes('onDidFailLoadingMap={() => setMapLoadState(\'failed\')}'), 'Map loading and failure states use MapLibre native events');
 assert.ok(app.includes('cameraRef.current.fitBounds') && app.includes('cameraRef.current.easeTo'), 'MapLibre camera frames route geometry and follows live driver GPS');
 assert.ok(app.includes('ImagePicker.requestCameraPermissionsAsync()') && app.includes("ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1]"), 'Driver profile photo is captured with the camera');
 assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload decoder is defined in the production app');
