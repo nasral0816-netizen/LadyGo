@@ -2979,7 +2979,7 @@ export default function LadyGoApp() {
         {!active[0] && <View style={st.adminStats}>
           <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon={<LineIcon name="navigation" size={16}/>}/>
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
-          <MetricCard value={fmt(driverEarnings.amount_rub || 0)} label="Заработано за 12 часов" detail={driverEarnings.reset_at ? 'Сброс в ' + new Date(driverEarnings.reset_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Обновляется автоматически'} icon={<LineIcon name="cash" size={16}/>}/>
+          <MetricCard value={fmt(driverEarnings.amount_rub || 0)} label="Заработано за сутки" detail={driverEarnings.reset_at ? 'Сброс в ' + new Date(driverEarnings.reset_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Сброс ежедневно в 00:00 МСК'} icon={<LineIcon name="cash" size={16}/>}/>
         </View>}
         {!active[0] && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
