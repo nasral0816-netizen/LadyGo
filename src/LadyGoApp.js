@@ -685,6 +685,16 @@ export default function LadyGoApp() {
   const [driverPresenceLoading, setDriverPresenceLoading] = useState(false);
   const [driverLocation, setDriverLocation] = useState(null);
   const [driverEta, setDriverEta] = useState(null);
+  const [etaClockNow, setEtaClockNow] = useState(Date.now());
+  useEffect(() => {
+    if (!driverEta?.arrivalAt || driverEta.orderId !== activeOrder?.id) return;
+    setEtaClockNow(Date.now());
+    const timer = setInterval(() => setEtaClockNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [driverEta?.arrivalAt, driverEta?.orderId, activeOrder?.id]);
+  const etaRemainingMinutes = driverEta?.arrivalAt
+    ? Math.max(0, Math.ceil((driverEta.arrivalAt - etaClockNow) / 60000))
+    : driverEta?.minutes;
   const driverEtaRequestRef = useRef({ orderId: null, at: 0, latitude: null, longitude: null });
   const [driverRoute, setDriverRoute] = useState([]);
   const [driverRouteInfo, setDriverRouteInfo] = useState(null);
@@ -2907,7 +2917,7 @@ export default function LadyGoApp() {
           {activeOrder.status==='new' ? 'Подбираем ближайшего водителя' : activeOrder.status==='accepted' ? 'Водитель уже едет к вам' : activeOrder.status==='arrived' ? 'Водитель ожидает у подачи' : activeOrder.status==='in_progress' ? 'Вы в пути' : activeOrder.status==='completed' ? 'Поездка завершена' : 'Поездка отменена'}
         </Text>
         <Text style={st.activeTripSub}>
-          {activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+driverEta.minutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
+          {activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+etaRemainingMinutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
         </Text>
         <View style={st.activeTripRoute}>
           <View style={st.activeTripRouteRail}><View style={st.activeTripDotStart}/><View style={st.activeTripRailLine}/><View style={st.activeTripDotEnd}/></View>
@@ -2936,7 +2946,7 @@ export default function LadyGoApp() {
         <Text style={st.heading}>{activeOrder.status==='arrived'?'Водитель на месте':activeOrder.status==='in_progress'?'Поездка началась':'Водитель едет к вам'}</Text>
         {activeOrder.status === 'accepted' && <View style={{ backgroundColor: '#E8F5EC', borderColor: '#C8E6D2', borderWidth: 1, borderRadius: 18, padding: 16, gap: 5 }}>
           <Text style={{ color: P.green, fontSize: 22, fontWeight: '900' }}>
-            {driverEta?.orderId === activeOrder.id ? 'Водитель будет около ' + new Date(driverEta.arrivalAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + ' · через ' + driverEta.minutes + ' мин' : 'Уточняем время прибытия'}
+            {driverEta?.orderId === activeOrder.id ? 'Водитель будет около ' + new Date(driverEta.arrivalAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + ' · через ' + etaRemainingMinutes + ' мин' : 'Уточняем время прибытия'}
           </Text>
           <Text style={{ color: P.muted, fontSize: 12 }}>
             {driverEta?.orderId === activeOrder.id ? 'Около ' + driverEta.distanceKm + ' км · расчёт обновлён ' + new Date(driverEta.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : 'Время появится после получения актуальной геопозиции и дорожного маршрута'}
