@@ -391,7 +391,8 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
       logo={false}
       compass
       compassPosition={{ top: 16, right: 16 }}
-      onDidFinishLoadingMap={() => setMapLoadState('loaded')}
+      onDidFinishLoadingMap={() => setMapLoadState('ready')}
+      onDidFinishRenderingMapFully={() => setMapLoadState('loaded')}
       onDidFailLoadingMap={() => setMapLoadState('failed')}
       onPress={event => {
         if (!allowPickDestination || !pickingDestination || !onPickDestination) return;
