@@ -530,10 +530,10 @@ export default function LadyGoApp() {
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
-  const expandedMapHeight = Math.round(Math.min(250, Math.max(160, Dimensions.get('window').height * 0.26)));
+  const expandedMapHeight = Math.round(Math.min(390, Math.max(260, Dimensions.get('window').height * 0.43)));
   const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
   const animateMapHeight = useCallback((collapsed) => {
-    Animated.spring(mapHeight, { toValue: collapsed ? 145 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
+    Animated.spring(mapHeight, { toValue: collapsed ? 170 : expandedMapHeight, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
   }, [mapHeight, expandedMapHeight]);
   const mapPanResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
@@ -2560,9 +2560,9 @@ export default function LadyGoApp() {
         </View>}
         {routeInfo && !quoteEstimated && <View style={st.routeMeta}><Text style={st.routeMetaText}>{(authoritativeKm || Number(routeInfo.km)).toFixed(1)} км · В пути около {Math.round(authoritativeMinutes || Number(routeInfo.minutes))} мин · Прибытие ~ {arrivalLabel}</Text></View>}
         {!!quoteError && <View style={{ padding: 11, borderRadius: 13, backgroundColor: '#F0F6F1', borderWidth: 1, borderColor: '#E4F3E9', gap: 8 }}><Text style={{ color: P.ink, fontSize: 12 }}>{quoteError}</Text><TouchableOpacity onPress={() => setQuoteRefresh(value => value + 1)} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: P.green, fontWeight: '900' }}>Повторить расчёт</Text></TouchableOpacity></View>}
-        <SectionHeader title="Выберите поездку" subtitle="Три понятных тарифа без лишних опций"/><View style={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]}>
-          <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName} numberOfLines={1}>{t.name}</Text><Text style={st.tariffSub} numberOfLines={1}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice} numberOfLines={1}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose} numberOfLines={1}>Выбрать</Text>}
-        </TouchableOpacity>)}</View>
+        <SectionHeader title="Выберите тариф" subtitle="Стоимость рассчитывается для выбранного маршрута"/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.tariffs}>{TARIFFS.map(t => <TouchableOpacity key={t.id} onPress={() => setTariff(t.id)} style={[st.tariff, tariff === t.id && st.tariffSelected]} accessibilityRole="button" accessibilityState={{ selected: tariff === t.id }}>
+          <View style={[st.tariffIconWrap, tariff === t.id && st.tariffIconWrapSelected]}><LineIcon name={t.icon} size={26} color={P.green}/></View><Text style={st.tariffName} numberOfLines={1}>{t.name}</Text><Text style={st.tariffSub} numberOfLines={2}>{t.sub}</Text>{tariff === t.id ? <Text style={st.tariffPrice} numberOfLines={1}>{quoteEstimated ? 'Маршрут недоступен' : quoteReady ? fmt(quotedFare) : quoteError ? 'Ошибка расчёта' : 'Расчёт…'}</Text> : <Text style={st.tariffChoose} numberOfLines={1}>Выбрать</Text>}
+        </TouchableOpacity>)}</ScrollView>
         {quoteReady && <View style={st.payRow}><TouchableOpacity onPress={() => setPayment('cash')} style={[st.payOption, payment === 'cash' && st.paySelected]}><View style={st.payIcon}><LineIcon name="cash" size={20}/></View><Text style={st.payText}>Наличные</Text></TouchableOpacity><TouchableOpacity onPress={() => setPayment('transfer_to_driver')} style={[st.payOption, payment === 'transfer_to_driver' && st.paySelected]}><LineIcon name="navigation" size={19}/><Text style={st.payText}>Перевод</Text></TouchableOpacity></View>}
         <TouchableOpacity style={[st.primaryBtn, (!pickup || !destination || !quoteReady || busy) && st.disabled]} onPress={createOrder} disabled={!pickup || !destination || !quoteReady || busy}>
           {busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{quoteEstimated ? 'Точный маршрут недоступен' : quoteError ? 'Повторить расчёт позже' : !quote?.price_token ? 'Рассчитываем стоимость…' : 'Заказать поездку'}</Text>}
@@ -3318,8 +3318,8 @@ const st = StyleSheet.create({
   routeMeta: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#EFF7F1', padding: 15, borderRadius: 18, minHeight: 60, borderWidth: 1, borderColor: '#DDEBE2' },
   routeMetaText: { color: P.muted, fontSize: 13, lineHeight: 20, fontWeight: '700', flexShrink: 1 },
   sectionTitle: { color: P.ink, fontSize: 17, lineHeight: 24, fontWeight: '900', marginTop: 10, marginBottom: 3 },
-  tariffs: { flexDirection: 'row', flexWrap: 'nowrap', gap: 7, marginTop: 2 },
-  tariff: { flex: 1, minWidth: 0, minHeight: 100, borderWidth: 1, borderColor: '#E4EAE6', borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, paddingVertical: 8, gap: 5, backgroundColor: P.white },
+  tariffs: { flexDirection: 'row', alignItems: 'stretch', gap: 10, paddingRight: 4, paddingVertical: 2 },
+  tariff: { width: 146, minHeight: 112, borderWidth: 1, borderColor: '#E4EAE6', borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, paddingVertical: 9, gap: 5, backgroundColor: P.white },
   tariffSelected: { borderColor: P.green, backgroundColor: '#F1F8F3', borderWidth: 1.7, elevation: 2, shadowColor: P.green, shadowOpacity: 0.055, shadowRadius: 7, shadowOffset: { width: 0, height: 3 } },
   tariffIcon: { color: P.green, fontSize: 22, fontWeight: '900' },
   tariffName: { color: P.ink, fontSize: 13, lineHeight: 17, fontWeight: '900', textAlign: 'center', flexShrink: 1 },
