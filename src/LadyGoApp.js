@@ -924,7 +924,7 @@ export default function LadyGoApp() {
     return () => { supabase.removeChannel(channel); };
   }, [activeOrder?.driver_id, activeOrder?.status]);
 
-  // Passenger ETA is derived from the latest driver GPS point and a fresh Yandex road route.
+  // Passenger ETA is derived from the latest driver GPS point and a fresh OSRM road route.
   // Never substitute a fixed or straight-line estimate when routing is unavailable.
   useEffect(() => {
     if (!activeOrder?.id || activeOrder.status !== 'accepted' || !driverLocation || !supabase) {
