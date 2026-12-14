@@ -736,11 +736,14 @@ export default function LadyGoApp() {
         vehicle_photo_signed_url: vehicleSigned.data?.signedUrl || null,
         driver_photo_signed_url: driverSigned.data?.signedUrl || null
       } : null);
-      setDriverLocation(locationResult.data ? {
-        latitude: Number(locationResult.data.latitude),
-        longitude: Number(locationResult.data.longitude),
-        heading: locationResult.data.heading,
-        updated_at: locationResult.data.updated_at
+      const latestDriverLocation = locationResult.data;
+      const driverLocationFresh = latestDriverLocation?.updated_at
+        && Date.now() - new Date(latestDriverLocation.updated_at).getTime() <= 90000;
+      setDriverLocation(latestDriverLocation && driverLocationFresh ? {
+        latitude: Number(latestDriverLocation.latitude),
+        longitude: Number(latestDriverLocation.longitude),
+        heading: latestDriverLocation.heading,
+        updated_at: latestDriverLocation.updated_at
       } : null);
     } else {
       setDriverVehicle(null);
