@@ -349,3 +349,97 @@ begin
   return new;
 end;
 $function$;
+
+-- These participant policies previously used direct SELECTs from public.orders.
+-- Since drivers no longer have direct order-row visibility, use a narrow boolean
+-- SECURITY DEFINER helper so chat, tracks, contact leases and audit history keep working.
+create or replace function public.ladygo_is_order_participant(
+  p_order_id uuid,
+  p_active_only boolean default false
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.orders o
+    where o.id = p_order_id
+      and (o.passenger_id = auth.uid() or o.driver_id = auth.uid())
+      and (
+        not p_active_only
+        or o.status in ('accepted', 'arrived', 'in_progress')
+      )
+  );
+$function$;
+
+revoke all on function public.ladygo_is_order_participant(uuid, boolean) from public, anon;
+grant execute on function public.ladygo_is_order_participant(uuid, boolean) to authenticated;
+
+drop policy if exists "active trip participants read contact lease" on public.contact_shares;
+create policy "active trip participants read contact lease"
+on public.contact_shares
+for select
+to authenticated
+using (
+  ((select auth.uid()) = passenger_id or (select auth.uid()) = driver_id)
+  and expires_at > now()
+  and public.ladygo_is_order_participant(order_id, true)
+);
+
+drop policy if exists "participants and admins read order events" on public.order_events;
+create policy "participants and admins read order events"
+on public.order_events
+for select
+to authenticated
+using (
+  ladygo_is_admin()
+  or public.ladygo_is_order_participant(order_id, false)
+);
+
+drop policy if exists "Trip participants can read messages" on public.trip_messages;
+create policy "Trip participants can read messages"
+on public.trip_messages
+for select
+to authenticated
+using (public.ladygo_is_order_participant(order_id, false));
+
+drop policy if exists "Trip participants can send messages" on public.trip_messages;
+create policy "Trip participants can send messages"
+on public.trip_messages
+for insert
+to authenticated
+with check (
+  sender_id = (select auth.uid())
+  and public.ladygo_is_order_participant(order_id, true)
+);
+
+drop policy if exists "trip participants read tracks" on public.trip_tracks;
+create policy "trip participants read tracks"
+on public.trip_tracks
+for select
+to authenticated
+using (
+  public.ladygo_is_order_participant(order_id, false)
+  or ladygo_is_admin()
+);
+
+drop policy if exists "passengers rate own completed trips" on public.order_ratings;
+create policy "passengers rate own completed trips"
+on public.order_ratings
+for insert
+to authenticated
+with check (
+  passenger_id = (select auth.uid())
+  and public.ladygo_is_order_participant(order_id, false)
+  and exists (
+    select 1
+    from public.orders o
+    where o.id = order_ratings.order_id
+      and o.passenger_id = (select auth.uid())
+      and o.driver_id = order_ratings.driver_id
+      and o.status = 'completed'
+  )
+);
