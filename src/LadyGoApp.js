@@ -571,6 +571,7 @@ export default function LadyGoApp() {
   }, [activeOrder?.id, activeOrder?.status, profile?.role]);
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
+  const [driverEarnings, setDriverEarnings] = useState({ amount_rub: 0, reset_at: null });
   const [driverPassengerContact, setDriverPassengerContact] = useState(null);
   const [incomingOffer, setIncomingOffer] = useState(null);
   const [offerSecondsLeft, setOfferSecondsLeft] = useState(30);
@@ -1713,17 +1714,20 @@ export default function LadyGoApp() {
     if (!session?.user?.id || profile?.role !== 'driver' || !supabase) return;
     setDriverLoading(true);
     try {
-      const [presenceResult, driverOrdersResult, freezeResult] = await Promise.all([
+      const [presenceResult, driverOrdersResult, earningsResult, freezeResult] = await Promise.all([
         supabase.from('driver_presence').select('is_online,updated_at').eq('driver_id', session.user.id).maybeSingle(),
         supabase.rpc('ladygo_get_driver_orders'),
+        supabase.rpc('ladygo_get_driver_earnings'),
         supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
       ]);
       if (presenceResult.error && presenceResult.error.code !== 'PGRST116') throw presenceResult.error;
       if (driverOrdersResult.error) throw driverOrdersResult.error;
+      if (earningsResult.error) throw earningsResult.error;
       if (freezeResult.error) throw freezeResult.error;
       setDriverFreeze(freezeResult.data || null);
       const safeOrders = Array.isArray(driverOrdersResult.data) ? driverOrdersResult.data : [];
       setDriverOrders(safeOrders);
+      setDriverEarnings(earningsResult.data || { amount_rub: 0, reset_at: null });
       const presenceFresh = presenceResult.data?.updated_at &&
         Date.now() - new Date(presenceResult.data.updated_at).getTime() < 90000;
       setDriverOnline(Boolean(presenceResult.data?.is_online && presenceFresh));
@@ -2975,7 +2979,7 @@ export default function LadyGoApp() {
         {!active[0] && <View style={st.adminStats}>
           <MetricCard value={driverOrders.filter(o=>o.offer_id).length} label="Предложения" icon={<LineIcon name="navigation" size={16}/>}/>
           <MetricCard value={driverOrders.filter(o=>['accepted','arrived','in_progress'].includes(o.status)).length} label="Активные" icon="●"/>
-          <MetricCard value={fmt(driverOrders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.price_rub||0),0))} label="Заработано" icon={<LineIcon name="cash" size={16}/>}/>
+          <MetricCard value={fmt(driverEarnings.amount_rub || 0)} label="Заработано за 12 часов" detail={driverEarnings.reset_at ? 'Сброс в ' + new Date(driverEarnings.reset_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Обновляется автоматически'} icon={<LineIcon name="cash" size={16}/>}/>
         </View>}
         {!active[0] && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.adminTabs} keyboardShouldPersistTaps="handled">
           {tabs.map(([id,label])=><TouchableOpacity key={id} onPress={()=>setDriverSection(id)} style={[st.adminTab,driverSection===id&&st.adminTabActive]}>
@@ -2993,6 +2997,7 @@ export default function LadyGoApp() {
           </View>
           <Text style={st.orderAddress}>● {order.pickup_address}</Text>
           <Text style={st.orderAddress}>● {order.destination_address}</Text>
+          {order.driver_id === session.user.id && ['accepted','arrived','in_progress','completed'].includes(order.status) && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
           <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
           {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: P.line, marginTop: 4 }}>
             <View style={{ flex: 1, gap: 3 }}>
