@@ -581,7 +581,6 @@ export default function LadyGoApp() {
   const offerSlideX = useRef(new Animated.Value(0)).current;
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
-  const [driverPrices, setDriverPrices] = useState({});
   const [driverSection, setDriverSection] = useState('overview');
   const [driverLoading, setDriverLoading] = useState(false);
   const [driverOnline, setDriverOnline] = useState(false);
@@ -988,10 +987,10 @@ export default function LadyGoApp() {
     const channel = supabase.channel('ladygo-driver-dispatch-' + session.user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_offers',
         filter: 'driver_id=eq.' + session.user.id }, () => loadDriverOrders())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
-        filter: 'driver_id=eq.' + session.user.id }, () => loadDriverOrders())
       .subscribe();
-    const refresh = setInterval(loadDriverOrders, 15000);
+    // Driver order rows are served by a fare-redacting RPC, not direct table SELECT.
+    // Poll active trip state while order-table Realtime visibility is intentionally restricted.
+    const refresh = setInterval(loadDriverOrders, 5000);
     return () => { clearInterval(refresh); supabase.removeChannel(channel); };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
@@ -1623,33 +1622,17 @@ export default function LadyGoApp() {
     if (!session?.user?.id || profile?.role !== 'driver' || !supabase) return;
     setDriverLoading(true);
     try {
-      const [presenceResult, offersResult, mineResult, freezeResult] = await Promise.all([
+      const [presenceResult, driverOrdersResult, freezeResult] = await Promise.all([
         supabase.from('driver_presence').select('is_online,updated_at').eq('driver_id', session.user.id).maybeSingle(),
-        supabase.from('order_offers').select('id,order_id,expires_at')
-          .eq('driver_id', session.user.id).eq('status', 'pending')
-          .gt('expires_at', new Date().toISOString()).order('offered_at', { ascending: false }),
-        supabase.from('orders').select('*').eq('driver_id', session.user.id)
-          .order('created_at', { ascending: false }).limit(50),
+        supabase.rpc('ladygo_get_driver_orders'),
         supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
       ]);
       if (presenceResult.error && presenceResult.error.code !== 'PGRST116') throw presenceResult.error;
-      if (offersResult.error) throw offersResult.error;
-      if (mineResult.error) throw mineResult.error;
+      if (driverOrdersResult.error) throw driverOrdersResult.error;
       if (freezeResult.error) throw freezeResult.error;
       setDriverFreeze(freezeResult.data || null);
-      const offers = offersResult.data || [];
-      const ids = offers.map(o => o.order_id);
-      let offered = [];
-      if (ids.length) {
-        const { data, error } = await supabase.from('orders').select('*').in('id', ids);
-        if (error) throw error;
-        offered = (data || []).map(order => {
-          const offer = offers.find(item => item.order_id === order.id);
-          return { ...order, offer_id: offer?.id, offer_expires_at: offer?.expires_at };
-        });
-      }
-      const assigned = mineResult.data || [];
-      setDriverOrders([...offered, ...assigned.filter(o => !offered.some(x => x.id === o.id))]);
+      const safeOrders = Array.isArray(driverOrdersResult.data) ? driverOrdersResult.data : [];
+      setDriverOrders(safeOrders);
       const presenceFresh = presenceResult.data?.updated_at &&
         Date.now() - new Date(presenceResult.data.updated_at).getTime() < 90000;
       setDriverOnline(Boolean(presenceResult.data?.is_online && presenceFresh));
@@ -1713,17 +1696,10 @@ export default function LadyGoApp() {
     offerAutoHandled.current = true;
     handledOfferId.current = order.offer_id;
     Vibration.cancel();
-    const price = Number(order.estimated_price_rub || order.price_rub || driverPrices[order.id]);
-    if (!Number.isFinite(price) || price <= 0) {
-      offerAutoHandled.current = false;
-      handledOfferId.current = null;
-      Alert.alert('Цена не рассчитана', 'Заказ нельзя принять: отсутствует подтверждённая стоимость.');
-      return;
-    }
     setBusy(true);
     try {
       const { error } = await supabase.rpc('ladygo_accept_order', {
-        p_order_id: order.id, p_price: price
+        p_order_id: order.id
       });
       if (error) throw error;
       setIncomingOffer(null);
