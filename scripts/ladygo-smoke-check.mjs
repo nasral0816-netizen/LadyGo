@@ -78,6 +78,12 @@ assert.match(app, /function decodeBase64Image\(value\)/, 'Camera base64 payload 
 assert.ok(app.includes('new Uint8Array(Math.floor(normalized.length * 3 / 4))') && app.includes("alphabet.indexOf(normalized[i])"), 'Camera photo upload converts base64 into raw bytes without Node Buffer or browser atob');
 assert.ok(!app.includes('driverMapInteracting') && !app.includes('driverMapCard'), 'Driver dashboard and active order contain no embedded map; navigation uses the dedicated Navigator button');
 assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.includes("['new','accepted','arrived','in_progress'].includes(activeOrder.status)"), 'Any active passenger order, including driver search, automatically opens the trip screen and closes it after completion/cancellation');
+assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
+assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
+assert.ok(app.includes("const explicitCity = parts.length > 1 && lastPart && !/\\d/.test(lastPart)"), 'Address search treats a trailing city as a search constraint without mistaking a house number for a city');
+assert.ok(app.includes("const label = String(item?.title || resolved?.name || addressPart || searchText)") && app.includes("const detail = String(item?.subtitle || resolved?.formattedAddress"), 'Address suggestion displays street/building first and city/region second');
+assert.ok(app.includes("await Linking.openURL(urls.nativeUrl)") && app.includes("await Linking.openURL(urls.webUrl)"), 'Driver route button opens Yandex Navigator with prefilled coordinates and falls back to prefilled Yandex Maps');
+
 assert.ok(app.includes('Выберите тариф') && app.includes('TARIFFS.map') && app.includes('showsHorizontalScrollIndicator={false}') && app.includes('onPress={createOrder}') && app.includes('Способ оплаты') && app.includes('Детали стоимости'), 'Passenger taxi booking includes selectable tariffs, authoritative fare details, payment choice and order action');
 assert.ok(app.includes("const shown = active.length ? active") && app.includes("ladygo_get_assigned_passenger_contact") && app.includes("const activeDriverOrder = driverOrders.find(order => order.driver_id === session?.user?.id"), 'Active driver trips take priority on the driver dashboard and passenger contact is loaded only for the assigned driver');
 assert.ok(app.includes('Back returns to the active trip when one exists') && app.includes("setTab(hasActiveTrip ? 'orders' : 'ride')"), 'Android back navigation cannot expose the new-order form while a trip is active');
@@ -175,7 +181,7 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 console.log('LadyGo static smoke checks: PASS');
-console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, 30-second offer timer/duplicate guard, driver fare privacy.');
+console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, 15-second offer timer/duplicate guard, driver fare privacy.');
 
 assert.match(app, /useAudioPlayer\(require\('\.\.\/assets\/sounds\/driver_order\.wav'\)\)/, 'Driver offer uses bundled audio player');
 assert.match(app, /offerAudioPlayer\.loop = true/, 'Driver offer tone loops continuously');
