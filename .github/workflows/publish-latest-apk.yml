@@ -92,7 +92,7 @@ jobs:
           else
             gh release upload "$TAG" ./publish/LadyGo.apk "$VERSIONED_APK" --clobber
           fi
-          gh release view "$TAG" --json tagName,isLatest,assets > ./release-check.json
+          gh release view "$TAG" --json tagName,assets > ./release-check.json
           grep -q '"name": "LadyGo.apk"' ./release-check.json
           grep -q '"name": "LadyGo.'"$VERSION"'.apk"' ./release-check.json
           test -s ./publish/LadyGo.apk
