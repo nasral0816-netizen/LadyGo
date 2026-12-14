@@ -44,6 +44,7 @@ assert.ok(app.includes("action: 'quote'") && app.includes('points: [pickup, dest
 assert.ok(pricingService.includes('getRoadRoute') && pricingService.includes('https://router.project-osrm.org/route/v1/driving/') && !pricingService.includes('YANDEX_ROUTER_API_KEY') && pricingService.includes('if(action==="route")'), 'Pricing and ETA use free server-side OSRM routing without a paid Yandex Router key');
 assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
 assert.ok(app.includes('yandexFindDrivingRoutes') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map draws Yandex MapKit road geometry and blocks approximate-price confirmation');
+assert.ok(app.includes('const [rideOptions, setRideOptions] = useState([])') && app.includes('options: rideOptions') && app.includes('child_seat') && app.includes('quiet_ride'), 'Taxi extras are sent into the server-authoritative quote and recalculate the fare');
 assert.ok(pricingService.includes('route_provider:"OSRM / OpenStreetMap"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the free road-routing provider and persists its geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
