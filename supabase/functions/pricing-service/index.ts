@@ -2,8 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.0";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const FREE = ["luggage_help","text_only","quiet_ride","wheelchair"];
-const PAID:Record<string,number>={child_seat:45,pet:35,bulky_luggage:35};
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
 // Server-authoritative routing through the public OSRM demo endpoint.
@@ -80,7 +78,7 @@ Deno.serve(async req=>{
  if(authErr||!who.user)return json({error:"Сессия недействительна."},401);
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
-  const body=await req.json(),requestedCity=String(body.city_id||"russia_default"),tariffId=String(body.tariff_id||"standard"),action=String(body.action||"quote");
+  const body=await req.json(),requestedCity=String(body.city_id||"russia_default"),tariffId=String(body.tariff_id||"standard"),pricingTariffId=(tariffId==="comfort"||tariffId==="comfort_plus")?"economy":tariffId,action=String(body.action||"quote");
   if(action==="quote"){
      const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",who.user.id).maybeSingle();
      if(profileError)throw profileError;
@@ -238,7 +236,7 @@ Deno.serve(async req=>{
     destinationCityId=nearestCity(cityPoints[cityPoints.length-1])?.city_id ?? null;
     if (originCityId) pricingCity=originCityId;
   }
-  let {data:t,error:te}=await db.from("city_tariff_configs").select("*").eq("city_id",pricingCity).eq("tariff_id",tariffId).eq("active",true).maybeSingle();
+  let {data:t,error:te}=await db.from("city_tariff_configs").select("*").eq("city_id",pricingCity).eq("tariff_id",pricingTariffId).eq("active",true).maybeSingle();
   if(te)throw te;
   if(!t && pricingCity!=="russia_default"){
     pricingCity="russia_default";
@@ -264,7 +262,7 @@ Deno.serve(async req=>{
   if (originCityId && destinationCityId && originCityId!==destinationCityId && routeKm>35) {
     const { data: fixedRoute, error: fixedRouteError } = await db.from("intercity_route_prices")
       .select("fixed_price_rub").eq("from_city_id",originCityId).eq("to_city_id",destinationCityId)
-      .eq("tariff_id",tariffId).eq("is_active",true).maybeSingle();
+      .eq("tariff_id",pricingTariffId).eq("is_active",true).maybeSingle();
     if (fixedRouteError) throw fixedRouteError;
     if (fixedRoute?.fixed_price_rub != null) {
       fixedRoutePrice=n(fixedRoute.fixed_price_rub);
@@ -272,8 +270,9 @@ Deno.serve(async req=>{
     }
   }
   const pickupKm=0,pickupMin=0,pickupCost=0;
-  const opts=Array.isArray(body.options)?body.options.filter((x:string)=>FREE.includes(x)||Object.hasOwn(PAID,x)):[];
-  const optionsCost=opts.reduce((sum:number,x:string)=>sum+(PAID[x]||0),0);
+  // Order extras are intentionally disabled; only the selected tariff changes the fare.
+  const opts:string[]=[];
+  const optionsCost=0;
 
   // Moscow time is used consistently for KМВ tariff windows.
   const localParts = new Intl.DateTimeFormat("en-US", {
@@ -313,8 +312,8 @@ Deno.serve(async req=>{
   const surgeThreshold = Math.max(0, Math.floor(n(t.surge_driver_threshold)));
   const surge = surgeThreshold > 0 && availableDrivers < surgeThreshold ? Math.max(1,n(t.surge_multiplier)) : 1;
   const surgeReason = surge > 1 ? `Мало свободных водителей рядом: ${availableDrivers}` : "Достаточно свободных водителей";
-  const tariffSurcharge = tariffId === "comfort" ? n(t.child_surcharge_rub)
-    : tariffId === "comfort_plus" ? n(t.delivery_surcharge_rub) : 0;
+  const tariffMultiplier = tariffId === "comfort" ? 1.20 : tariffId === "comfort_plus" ? 1.25 : 1;
+  const tariffSurcharge = 0;
   const timeMultiplier = nightMultiplier * peakMultiplier * weekendMultiplier;
   const demandMultiplier = surge;
   let waitMinutes=0;
@@ -328,7 +327,8 @@ Deno.serve(async req=>{
   const waitCost=Math.max(0,waitMinutes-n(t.free_wait_min))*n(t.wait_per_min_rub);
   const tolls=0,discount=0;
   const subtotal=baseFareRub+routeCost+optionsCost+tariffSurcharge+tolls+waitCost-discount;
-  const total=Math.round(Math.max(n(t.min_price_rub),subtotal*timeMultiplier*demandMultiplier));
+  const femaleFare=Math.max(n(t.min_price_rub),subtotal*timeMultiplier*demandMultiplier);
+  const total=Math.round(femaleFare*tariffMultiplier);
   const rawRoutePoints=Array.isArray(route.coordinates)?route.coordinates:[];
   const routeStride=Math.max(1,Math.ceil(rawRoutePoints.length/250));
   const routePoints=rawRoutePoints
@@ -336,7 +336,7 @@ Deno.serve(async req=>{
     .map((point:any)=>({latitude:Number(point[1]),longitude:Number(point[0])}))
     .filter((point:any)=>Math.abs(point.latitude)<=90&&Math.abs(point.longitude)<=180);
   const safeRoutePoints=routePoints.length>=2?routePoints:[{latitude:n(start.latitude),longitude:n(start.longitude)},{latitude:n(end.latitude),longitude:n(end.longitude)}];
-  const breakdown={tariff:t.name,route_provider:"OSRM / OpenStreetMap",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"Детский тариф":tariffId==="comfort_plus"?"Доставка":"Без надбавки",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
+  const breakdown={tariff:t.name,route_provider:"OSRM / OpenStreetMap",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_multiplier:tariffMultiplier,tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"+20% к Женскому":tariffId==="comfort_plus"?" +25% к Женскому":"Базовый тариф",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:waitMinutes,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
   const {data:q,error:qe}=await db.from("price_quotes").insert({passenger_id:waitOrder?.passenger_id||who.user.id,city_id:pricingCity,tariff_id:tariffId,route_km:routeKm,route_min:routeMin,amount_rub:total,pickup_lat:n(start.latitude),pickup_lng:n(start.longitude),destination_lat:n(end.latitude),destination_lng:n(end.longitude),breakdown,expires_at:new Date(Date.now()+240000).toISOString()}).select("id,amount_rub,expires_at,breakdown").single();
   if(qe)throw qe;
   if(waitOrder){
