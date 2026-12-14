@@ -987,24 +987,27 @@ export default function LadyGoApp() {
       orderId: activeOrder.id, at: Date.now(),
       latitude: origin.latitude, longitude: origin.longitude
     };
-    buildYandexDrivingRoute([origin, pickupPoint]).then(result => {
-      if (!alive) return;
-      const minutes = Math.round(Number(result?.durationSeconds) / 60);
-      const distanceKm = Number(result?.distance) / 1000;
-      if (!Number.isFinite(minutes) || minutes < 1 || !Number.isFinite(distanceKm) || distanceKm <= 0) {
-        setDriverEta(null);
-        return;
-      }
-      setDriverEta({
-        orderId: activeOrder.id,
-        minutes: Math.max(1, minutes),
-        distanceKm: distanceKm.toFixed(1),
-        updatedAt: Date.now()
+    supabase.functions.invoke('pricing-service', { body: { action: 'route', points: [origin, pickupPoint] } })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const minutes = Number(data?.duration_min);
+        const distanceKm = Number(data?.distance_km);
+        if (!Number.isFinite(minutes) || minutes < 1 || !Number.isFinite(distanceKm) || distanceKm <= 0 || data?.route_estimated) {
+          setDriverEta(null);
+          return;
+        }
+        setDriverEta({
+          orderId: activeOrder.id,
+          minutes: Math.max(1, Math.round(minutes)),
+          distanceKm: distanceKm.toFixed(1),
+          updatedAt: Date.now()
+        });
+      }).catch(error => {
+        console.warn('LadyGo passenger ETA route failed:', error?.message || error);
+        if (alive) setDriverEta(null);
       });
-    }).catch(error => {
-      console.warn('LadyGo passenger ETA route failed:', error?.message || error);
-      if (alive) setDriverEta(null);
-    });
     return () => { alive = false; };
   }, [activeOrder?.id, activeOrder?.status, activeOrder?.pickup_lat, activeOrder?.pickup_lng,
       driverLocation?.latitude, driverLocation?.longitude, driverLocation?.updated_at]);
@@ -2184,10 +2187,8 @@ export default function LadyGoApp() {
       setRoute([]);
       setRouteInfo(null);
       try {
-        const yandexRoute = await buildYandexDrivingRoute([pickup, destination]);
-        if (!alive) return;
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [], route_distance_m: yandexRoute.distance, route_duration_s: yandexRoute.durationSeconds, route_points: yandexRoute.points }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
