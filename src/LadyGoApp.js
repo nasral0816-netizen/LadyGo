@@ -542,6 +542,7 @@ export default function LadyGoApp() {
   const [route, setRoute] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [tariff, setTariff] = useState('economy');
+  const [rideOptions, setRideOptions] = useState([]);
   const expandedMapHeight = Math.round(Math.min(390, Math.max(260, Dimensions.get('window').height * 0.43)));
   const mapHeight = useRef(new Animated.Value(expandedMapHeight)).current;
   const animateMapHeight = useCallback((collapsed) => {
@@ -2183,7 +2184,7 @@ export default function LadyGoApp() {
       setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: [] }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination], options: rideOptions }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
@@ -2213,7 +2214,7 @@ export default function LadyGoApp() {
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, tariff, quoteRefresh]);
+  }, [pickup, destination, tariff, rideOptions, quoteRefresh]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
@@ -2654,6 +2655,33 @@ export default function LadyGoApp() {
           <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:P.muted,fontSize:12}}>Время в пути</Text><Text style={{color:P.ink,fontSize:12,fontWeight:'700'}}>{authoritativeMinutes?Math.round(authoritativeMinutes)+' мин':'—'}</Text></View>
           <Text style={{color:P.muted,fontSize:10,lineHeight:15}}>Стоимость подтверждена сервером и может измениться только по правилам тарифа при изменении маршрута.</Text>
         </View>}
+
+        <View style={{gap:10}}>
+          <View>
+            <Text style={{color:P.ink,fontSize:16,fontWeight:'900'}}>Дополнительно</Text>
+            <Text style={{color:P.muted,fontSize:11,marginTop:3}}>Опции учитываются в серверном расчёте</Text>
+          </View>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>
+            {[
+              {id:'child_seat',label:'Детское кресло',price:'+45 ₽'},
+              {id:'pet',label:'Перевозка питомца',price:'+35 ₽'},
+              {id:'bulky_luggage',label:'Крупный багаж',price:'+35 ₽'},
+              {id:'luggage_help',label:'Помощь с багажом',price:'Бесплатно'},
+              {id:'quiet_ride',label:'Тихая поездка',price:'Бесплатно'},
+              {id:'text_only',label:'Общение сообщениями',price:'Бесплатно'},
+              {id:'wheelchair',label:'Помощь с коляской',price:'Бесплатно'}
+            ].map(option=>{
+              const selected=rideOptions.includes(option.id);
+              return <TouchableOpacity key={option.id} onPress={()=>setRideOptions(current=>selected?current.filter(value=>value!==option.id):[...current,option.id])} accessibilityRole="checkbox" accessibilityState={{checked:selected}} style={{width:'48%',minHeight:65,borderRadius:14,borderWidth:1.5,borderColor:selected?P.green:'#E3EAE4',backgroundColor:selected?'#EEF7F0':'#FFFFFF',paddingHorizontal:11,paddingVertical:9,justifyContent:'space-between'}}>
+                <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5}}>
+                  <Text style={{color:P.ink,fontSize:11,fontWeight:'800',flex:1}}>{option.label}</Text>
+                  <View style={{width:18,height:18,borderRadius:9,borderWidth:1.5,borderColor:selected?P.green:'#C9D3CB',backgroundColor:selected?P.green:'#FFFFFF',alignItems:'center',justifyContent:'center'}}>{selected&&<LineIcon name="check" size={12} color="#FFFFFF"/>}</View>
+                </View>
+                <Text style={{color:selected?P.green:P.muted,fontSize:10,fontWeight:'800'}}>{option.price}</Text>
+              </TouchableOpacity>;
+            })}
+          </View>
+        </View>
 
         <View style={{gap:9}}>
           <Text style={{color:P.ink,fontSize:16,fontWeight:'900'}}>Способ оплаты</Text>
