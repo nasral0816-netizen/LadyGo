@@ -73,6 +73,8 @@ $function$;
 revoke all on function public.ladygo_get_driver_orders() from public, anon;
 grant execute on function public.ladygo_get_driver_orders() to authenticated;
 
+drop function if exists public.ladygo_accept_order(uuid, numeric);
+
 create function public.ladygo_accept_order(
   p_order_id uuid,
   p_price numeric default null
