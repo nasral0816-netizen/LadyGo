@@ -798,63 +798,72 @@ export default function LadyGoApp() {
   }, []);
 
   const loadOrders = useCallback(async () => {
-    if (!session?.user?.id || !supabase) return;
-    const { data, error } = await supabase.from('orders')
-      .select('*').eq('passenger_id', session.user.id)
-      .order('created_at', { ascending: false }).limit(50);
-    if (error) {
-      console.warn('LadyGo orders load failed:', error.message);
-      return;
-    }
-    const rows = data || [];
-    setOrders(rows.filter(o => ['completed','cancelled','declined'].includes(o.status)));
-    const active = rows.find(o => ['new','accepted','arrived','in_progress'].includes(o.status)) || null;
-    setActiveOrder(active);
+    const passengerId = session?.user?.id;
+    if (!passengerId || !supabase) return;
+    try {
+      const { data, error } = await supabase.from('orders')
+        .select('*').eq('passenger_id', passengerId)
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data.filter(Boolean) : [];
+      const terminalOrders = rows.filter(o => ['completed','cancelled','declined'].includes(o?.status));
+      const active = rows.find(o => ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
+      setOrders(terminalOrders);
+      setActiveOrder(active);
 
-    const { data: ownRatings } = await supabase.from('order_ratings')
-      .select('order_id').eq('passenger_id', session.user.id);
-    setRatedOrderIds((ownRatings || []).map(r => r.order_id));
+      const { data: ownRatings, error: ratingsError } = await supabase.from('order_ratings')
+        .select('order_id').eq('passenger_id', passengerId);
+      if (ratingsError) console.warn('LadyGo ratings load failed:', ratingsError.message);
+      setRatedOrderIds(Array.isArray(ownRatings) ? ownRatings.map(r => r?.order_id).filter(Boolean) : []);
 
-    const driverIds = [...new Set(rows.map(o => o.driver_id).filter(Boolean))];
-    if (driverIds.length) {
-      const { data: stats } = await supabase.from('driver_rating_stats')
-        .select('driver_id,average_rating,rating_count').in('driver_id', driverIds);
-      if (stats) setDriverRatingStats(current => ({
-        ...current, ...Object.fromEntries(stats.map(s => [s.driver_id, s]))
-      }));
-    }
+      const driverIds = [...new Set(rows.map(o => o?.driver_id).filter(Boolean))];
+      if (driverIds.length) {
+        const { data: stats, error: statsError } = await supabase.from('driver_rating_stats')
+          .select('driver_id,average_rating,rating_count').in('driver_id', driverIds);
+        if (statsError) console.warn('LadyGo driver rating stats load failed:', statsError.message);
+        if (Array.isArray(stats)) setDriverRatingStats(current => ({
+          ...current, ...Object.fromEntries(stats.filter(Boolean).map(item => [item.driver_id, item]))
+        }));
+      }
 
-    if (active?.driver_id && ['accepted','arrived','in_progress'].includes(active.status)) {
-      const [vehicleResult, locationResult] = await Promise.all([
-        supabase.from('driver_profiles')
-          .select('display_name,phone,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_photo_url')
-          .eq('driver_id', active.driver_id).maybeSingle(),
-        supabase.from('driver_locations')
-          .select('latitude,longitude,heading,updated_at')
-          .eq('driver_id', active.driver_id).maybeSingle()
-      ]);
-      const vehicle = vehicleResult.data;
-      const [vehicleSigned, driverSigned] = await Promise.all([
-        vehicle?.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.vehicle_photo_url), 3600) : Promise.resolve({ data: null }),
-        vehicle?.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.avatar_url), 3600) : Promise.resolve({ data: null })
-      ]);
-      setDriverVehicle(vehicle ? {
-        ...vehicle,
-        vehicle_photo_signed_url: vehicleSigned.data?.signedUrl || null,
-        driver_photo_signed_url: driverSigned.data?.signedUrl || null
-      } : null);
-      const latestDriverLocation = locationResult.data;
-      const driverLocationFresh = latestDriverLocation?.updated_at
-        && Date.now() - new Date(latestDriverLocation.updated_at).getTime() <= 90000;
-      setDriverLocation(latestDriverLocation && driverLocationFresh ? {
-        latitude: Number(latestDriverLocation.latitude),
-        longitude: Number(latestDriverLocation.longitude),
-        heading: latestDriverLocation.heading,
-        updated_at: latestDriverLocation.updated_at
-      } : null);
-    } else {
-      setDriverVehicle(null);
-      setDriverLocation(null);
+      if (active?.driver_id && ['accepted','arrived','in_progress'].includes(active.status)) {
+        const [vehicleResult, locationResult] = await Promise.all([
+          supabase.from('driver_profiles')
+            .select('display_name,phone,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_photo_url')
+            .eq('driver_id', active.driver_id).maybeSingle(),
+          supabase.from('driver_locations')
+            .select('latitude,longitude,heading,updated_at')
+            .eq('driver_id', active.driver_id).maybeSingle()
+        ]);
+        if (vehicleResult.error) console.warn('LadyGo driver profile load failed:', vehicleResult.error.message);
+        if (locationResult.error) console.warn('LadyGo driver location load failed:', locationResult.error.message);
+        const vehicle = vehicleResult.data;
+        const [vehicleSigned, driverSigned] = await Promise.all([
+          vehicle?.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.vehicle_photo_url), 3600) : Promise.resolve({ data: null }),
+          vehicle?.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(vehicle.avatar_url), 3600) : Promise.resolve({ data: null })
+        ]);
+        setDriverVehicle(vehicle ? {
+          ...vehicle,
+          vehicle_photo_signed_url: vehicleSigned?.data?.signedUrl || null,
+          driver_photo_signed_url: driverSigned?.data?.signedUrl || null
+        } : null);
+        const latestDriverLocation = locationResult.data;
+        const locationAge = latestDriverLocation?.updated_at ? Date.now() - new Date(latestDriverLocation.updated_at).getTime() : Infinity;
+        const driverLocationFresh = Number.isFinite(locationAge) && locationAge >= 0 && locationAge <= 90000;
+        const latitude = Number(latestDriverLocation?.latitude);
+        const longitude = Number(latestDriverLocation?.longitude);
+        setDriverLocation(latestDriverLocation && driverLocationFresh && Number.isFinite(latitude) && Number.isFinite(longitude)
+          && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+          ? { latitude, longitude, heading: latestDriverLocation.heading, updated_at: latestDriverLocation.updated_at }
+          : null);
+      } else {
+        setDriverVehicle(null);
+        setDriverLocation(null);
+      }
+    } catch (error) {
+      console.warn('LadyGo orders screen load failed:', error?.message || error);
+      // Keep the last valid screen state. A transient network/database failure
+      // must not crash the app or replace an empty history with invalid data.
     }
   }, [session?.user?.id]);
 
@@ -2522,10 +2531,13 @@ export default function LadyGoApp() {
         try {
           const { data, error } = await supabase.rpc('ladygo_cancel_my_order', { p_order_id: orderId });
           if (error) throw error;
-          const cancelled = data && !Array.isArray(data) ? data : { ...order, status: 'cancelled', cancelled_at: new Date().toISOString() };
+          const returnedOrder = Array.isArray(data) ? data[0] : (data?.order || data?.data || data);
+          const cancelled = returnedOrder && returnedOrder.id === orderId
+            ? { ...order, ...returnedOrder, id: orderId, status: 'cancelled', cancelled_at: returnedOrder.cancelled_at || new Date().toISOString() }
+            : { ...order, id: orderId, status: 'cancelled', cancelled_at: new Date().toISOString() };
           activeTripScreenRef.current = false;
           setActiveOrder(current => current?.id === orderId ? null : current);
-          setOrders(current => [cancelled, ...current.filter(item => item.id !== orderId)]);
+          setOrders(current => [cancelled, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== orderId)]);
           setTab('orders');
           Alert.alert('Поездка отменена', 'Заказ больше не активен. Статус сохранён в истории поездок.');
           // Refresh is deliberately isolated: a failed follow-up read must not turn a
