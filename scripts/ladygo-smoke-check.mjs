@@ -83,7 +83,7 @@ assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.inclu
 assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
 assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).length, 1, 'Active trip ref is declared once');
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
-assert.ok(app.includes("{!activeOrder && orders.length === 0 ?") && app.includes("История поездок пока пуста") && app.includes("class StatusScreenBoundary") && app.includes("<StatusScreenBoundary><ScrollView"), 'Status screen has a guarded empty state and an error boundary for render crashes');
+assert.ok(app.includes("(!Array.isArray(orders) || orders.length === 0)") && app.includes("История поездок пока пуста") && app.includes("class StatusScreenBoundary") && app.includes("<StatusScreenBoundary><ScrollView"), 'Status screen has a guarded empty state and an error boundary for render crashes');
 
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
 assert.ok(app.includes('const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart :') && app.includes('const looksLikeStreet = value =>'), 'Address search detects city before or after street and avoids mistaking house numbers for cities');
