@@ -261,7 +261,8 @@ Deno.serve(async req=>{
   const billableKm=Math.max(0,routeKm-n(t.included_km)),billableMin=Math.max(0,routeMin-n(t.included_min));
   // min_price_rub is a minimum fare floor, not an extra charge stacked on top of the base fare.
   let routeCost=billableKm*perKm+billableMin*perMin;
-  const baseFareRub=60;
+  // 90 RUB is the minimum/base fare for the Women's tariff; city-specific per-km and per-minute rates are added above it.
+  const baseFareRub=90;
   let fixedRoutePrice:number|null = null;
   if (originCityId && destinationCityId && originCityId!==destinationCityId && routeKm>35) {
     const { data: fixedRoute, error: fixedRouteError } = await db.from("intercity_route_prices")
