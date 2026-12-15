@@ -213,3 +213,5 @@ assert.match(app, /offerAudioPlayer\.pause\(\)/, 'Driver offer tone stops when o
 
 assert.ok(!app.includes('Укажи категорию и дополнительные сведения') && app.includes("uploadApplicationPhoto('license')") && app.includes('license_info: applicationLicensePhoto') && app.includes('license_photo_signed_url'), 'Driver application replaces the free-text license field with a private license photo visible to admins');
 assert.ok(app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("<StatusScreenBoundary key={String(activeOrder?.id || 'empty')"), 'Status screen fetch is guarded against overlapping loads and its boundary resets when the active trip changes');
+
+assert.ok(app.includes('const activeOrderRef = useRef(activeOrder)') && app.includes('const hadActiveOrder = Boolean(activeOrderRef.current)') && !app.includes('setActiveOrder(current => {\n            if (current) void loadOrders();'), 'Status polling never performs nested network/state updates inside a React state updater');
