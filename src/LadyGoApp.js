@@ -2146,6 +2146,12 @@ export default function LadyGoApp() {
     }
   }), [incomingOffer, busy, offerSlideX, acceptDriverOrder]);
 
+  useEffect(() => {
+    if (tab === 'orders' && profile?.role === 'passenger') {
+      loadOrders().catch(error => console.warn('LadyGo status screen load failed:', error?.message || error));
+    }
+  }, [tab, profile?.role, loadOrders]);
+
   const refreshCurrentScreen = async () => {
     setRefreshing(true);
     try {
@@ -3003,7 +3009,7 @@ export default function LadyGoApp() {
         </View>
         {renderTripChat()}
       </>}
-      {!activeOrder && (!Array.isArray(orders) || orders.length === 0) ? <View style={{ marginTop: 16, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', gap: 12 }}><Text style={{ color: P.green, fontSize: 28, fontWeight: '900' }}>—</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={[st.muted,{textAlign:'center'}]}>Здесь появятся завершённые и отменённые поездки.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
+      {!activeOrder && (!Array.isArray(orders) || orders.length === 0) ? <View style={{ marginTop: 16, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', gap: 12 }}><Text style={{ color: P.green, fontSize: 28, fontWeight: '900' }}>—</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={[st.muted,{textAlign:'center'}]}>Сейчас у вас нет активного заказа. Закажите поездку — её статус появится здесь автоматически.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
         !activeOrder && (Array.isArray(orders) ? orders : []).filter(Boolean).map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
@@ -3422,7 +3428,7 @@ export default function LadyGoApp() {
             ]
           : [
               ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
-              ['orders','clock','Статус',() => { setTab('orders'); Promise.resolve().then(() => loadOrders()).catch(error => console.warn('LadyGo status tab load failed:', error?.message || error)); }],
+              ['orders','clock','Статус',() => setTab('orders')],
               ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
               ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
               ['profile','user','Профиль',() => setTab('profile')]
