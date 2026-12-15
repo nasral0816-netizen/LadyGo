@@ -1,0 +1,98 @@
+name: Publish latest LadyGo APK
+
+on:
+  workflow_run:
+    workflows: ["Android APK Build"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Successful Android APK Build run ID"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select source build
+        id: source
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.build_run_id }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID="$EVENT_RUN_ID"
+            test "$EVENT_CONCLUSION" = "success"
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK artifact from successful build
+        uses: actions/download-artifact@v4
+        with:
+          pattern: LadyGo-*-Android-APK
+          merge-multiple: true
+          path: ./dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+
+      - name: Verify APK and source build
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find ./dist -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          APK_NAME="$(basename "$APK")"
+          if [[ "$APK_NAME" =~ ^LadyGo\.([0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?)\.apk$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            echo "::error::Versioned LadyGo APK filename is missing or invalid: $APK_NAME"
+            exit 1
+          fi
+          mkdir -p ./publish
+          cp "$APK" "./publish/$APK_NAME"
+          cp "$APK" ./publish/LadyGo.apk
+          test -s ./publish/LadyGo.apk
+          test -s "./publish/$APK_NAME"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "APK size: $(stat -c%s ./publish/LadyGo.apk) bytes; version: $VERSION"
+
+      - name: Create or update stable latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.verify.outputs.version }}"
+          TAG="v$VERSION"
+          VERSIONED_APK="./publish/LadyGo.$VERSION.apk"
+          test -s ./publish/LadyGo.apk
+          test -s "$VERSIONED_APK"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" ./publish/LadyGo.apk "$VERSIONED_APK" \
+              --target "$BUILD_SHA" \
+              --title "LadyGo $VERSION" \
+              --notes "Проверенная сборка LadyGo $VERSION. Постоянная ссылка на актуальную версию обновляется после успешной Android-сборки."
+          else
+            gh release upload "$TAG" ./publish/LadyGo.apk "$VERSIONED_APK" --clobber
+          fi
+          gh release view "$TAG" --json tagName,assets > ./release-check.json
+          jq -e --arg versioned "LadyGo.$VERSION.apk" '.tagName == "'"$TAG"'" and ([.assets[].name] | index("LadyGo.apk") != null) and ([.assets[].name] | index($versioned) != null)' ./release-check.json >/dev/null
+          test -s ./publish/LadyGo.apk
+          echo "Verified versioned release: https://github.com/$GH_REPO/releases/download/$TAG/LadyGo.$VERSION.apk"

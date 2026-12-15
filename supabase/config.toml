@@ -1,0 +1,5 @@
+[functions.pricing-service]
+verify_jwt = true
+
+[functions.send-driver-offer-push]
+verify_jwt = false

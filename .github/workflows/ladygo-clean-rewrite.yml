@@ -1,0 +1,39 @@
+name: LadyGo clean rewrite validation
+
+on:
+  push:
+    branches:
+      - main
+      - ladygo-clean-rewrite
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  android-export:
+    runs-on: ubuntu-latest
+    env:
+      YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Set up Deno for Edge Function checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check --node-modules-dir=auto supabase/functions/pricing-service/index.ts supabase/functions/send-driver-offer-push/index.ts
+      - name: Run LadyGo static smoke tests
+        run: npm run test:smoke
+      - name: Validate Expo config
+        run: npx expo config --type public
+      - name: Check Expo dependency compatibility
+        run: npx expo-doctor
+      - name: Export Android bundle
+        run: npx expo export --platform android
