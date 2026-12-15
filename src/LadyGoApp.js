@@ -658,6 +658,7 @@ export default function LadyGoApp() {
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const activeOrderRef = useRef(activeOrder);
+  const cancelledOrderIdsRef = useRef(new Set());
   activeOrderRef.current = activeOrder;
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
@@ -824,9 +825,9 @@ export default function LadyGoApp() {
         .select('*').eq('passenger_id', passengerId)
         .order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
-      const rows = Array.isArray(data) ? data.filter(Boolean) : [];
+      const rows = Array.isArray(data) ? data.filter(o => o && typeof o === 'object' && o.id) : [];
       const terminalOrders = rows.filter(o => ['completed','cancelled','declined'].includes(o?.status));
-      const active = rows.find(o => ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
+      const active = rows.find(o => !cancelledOrderIdsRef.current.has(o.id) && ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
       setOrders(terminalOrders);
       setActiveOrder(active);
 
@@ -1007,8 +1008,10 @@ export default function LadyGoApp() {
             setActiveOrder(row);
             setTab('orders');
           } else {
-            setOrders(current => [row, ...current.filter(item => item.id !== row.id)]);
+            if (['cancelled','completed','declined'].includes(row.status)) cancelledOrderIdsRef.current.add(row.id);
+            setOrders(current => [row, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== row.id)]);
             setActiveOrder(current => current?.id === row.id ? null : current);
+            if (activeOrderRef.current?.id === row.id) activeOrderRef.current = null;
           }
         }
         if (alive) void loadOrders();
@@ -1041,7 +1044,7 @@ export default function LadyGoApp() {
           .maybeSingle();
         if (error) throw error;
         if (!alive) return;
-        if (data) {
+        if (data && !cancelledOrderIdsRef.current.has(data.id)) {
           activeOrderRef.current = data;
           setActiveOrder(current => current?.id === data.id
             && current?.status === data.status
@@ -2569,6 +2572,8 @@ export default function LadyGoApp() {
           const cancelled = returnedOrder && returnedOrder.id === orderId
             ? { ...order, ...returnedOrder, id: orderId, status: 'cancelled', cancelled_at: returnedOrder.cancelled_at || new Date().toISOString() }
             : { ...order, id: orderId, status: 'cancelled', cancelled_at: new Date().toISOString() };
+          cancelledOrderIdsRef.current.add(orderId);
+          activeOrderRef.current = null;
           activeTripScreenRef.current = false;
           setActiveOrder(current => current?.id === orderId ? null : current);
           setOrders(current => [cancelled, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== orderId)]);
@@ -3026,7 +3031,7 @@ export default function LadyGoApp() {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
-            <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || o.status} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{new Date(o.created_at).toLocaleDateString('ru-RU')}</Text></View>
+            <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || String(o.status || 'Статус неизвестен')} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{o.created_at && Number.isFinite(new Date(o.created_at).getTime()) ? new Date(o.created_at).toLocaleDateString('ru-RU') : 'Дата не указана'}</Text></View>
             <Text style={st.orderAddress}>● {o.pickup_address}</Text>
             <Text style={st.orderAddress}>● {o.destination_address}</Text>
             <View style={st.rowBetween}>
