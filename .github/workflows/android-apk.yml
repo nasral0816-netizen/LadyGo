@@ -39,17 +39,32 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Cache npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --prefer-offline --no-audit --no-fund
 
       - name: Run LadyGo source smoke tests
         run: npm run test:smoke
+
+      - name: Cache Python build tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-ladygo-pip-cairosvg-pillow-v1
 
       - name: Render LadyGo launcher and adaptive icons
         run: |
@@ -109,7 +124,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --build-cache --parallel --stacktrace
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
         shell: bash
