@@ -657,6 +657,8 @@ export default function LadyGoApp() {
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
+  const activeOrderRef = useRef(activeOrder);
+  activeOrderRef.current = activeOrder;
   const [phone, setPhone] = useState('');
   const [driverOrders, setDriverOrders] = useState([]);
   const [driverEarnings, setDriverEarnings] = useState({ amount_rub: 0, reset_at: null });
@@ -1040,15 +1042,16 @@ export default function LadyGoApp() {
         if (error) throw error;
         if (!alive) return;
         if (data) {
+          activeOrderRef.current = data;
           setActiveOrder(current => current?.id === data.id
             && current?.status === data.status
             && current?.updated_at === data.updated_at
             ? current : data);
         } else {
-          setActiveOrder(current => {
-            if (current) void loadOrders();
-            return null;
-          });
+          const hadActiveOrder = Boolean(activeOrderRef.current);
+          activeOrderRef.current = null;
+          setActiveOrder(null);
+          if (hadActiveOrder) void loadOrders();
         }
       } catch (error) {
         console.warn('LadyGo active trip status refresh failed:', error?.message || error);
