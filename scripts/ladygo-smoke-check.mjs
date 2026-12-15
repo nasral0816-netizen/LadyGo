@@ -110,7 +110,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '2.0.34', 'LadyGo release version is 2.0.34');
+assert.equal(config.expo.version, '2.0.35', 'LadyGo release version is 2.0.35');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -119,7 +119,7 @@ assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Yandex 
 assert.ok(app.includes('function formatStreetFirstAddress(result)') && app.includes('return formatStreetFirstAddress(results?.[0]);'), 'Auto-detected GPS address puts the street/place name before the full locality address');
 assert.ok(app.includes('GPS position timeout') && app.includes('Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })'), 'Driver online uses a recent GPS fix when high-accuracy GPS times out');
 assert.ok(app.includes('Push registration runs separately') && app.includes('driver push registration deferred'), 'Expo push registration cannot block the driver online action');
-assert.equal(config.expo.android.versionCode, 124, 'Android versionCode is 124 for LadyGo 2.0.34');
+assert.equal(config.expo.android.versionCode, 125, 'Android versionCode is 125 for LadyGo 2.0.35');
 assert.ok(pricingService.includes('const allTariffsMultiplier=1.5') && pricingService.includes('femaleFare*tariffMultiplier*allTariffsMultiplier') && pricingService.includes('all_tariffs_multiplier:allTariffsMultiplier'), 'All LadyGo tariffs receive the additional 50% server-side multiplier');
 assert.ok(app.includes("['orders','clock',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Статус' : 'История'") && app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("if (tab !== 'orders' || profile?.role !== 'passenger' || statusLoadInFlightRef.current) return;") && app.includes('Сейчас у вас нет активного заказа. Закажите поездку'), 'Passenger trip/history tab is stable and opens immediately without waiting for orders');
 assert.ok(app.includes('Do not fetch passenger') && app.includes('await loadDriverOrders();') && !app.includes('Promise.all([loadDriverOrders(), loadOrders()])'), 'Driver terminal status transitions refresh only driver data and avoid cross-role order loading');
@@ -217,3 +217,4 @@ assert.ok(!app.includes('Укажи категорию и дополнитель
 assert.ok(app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("<StatusScreenBoundary key={String(activeOrder?.id || 'empty')") && app.includes('ordersLoadPromiseRef'), 'Status screen fetches are deduplicated and the active-trip boundary resets when the trip changes');
 
 assert.ok(app.includes('const activeOrderRef = useRef(activeOrder)') && app.includes('const hadActiveOrder = Boolean(activeOrderRef.current)') && !app.includes('setActiveOrder(current => {\n            if (current) void loadOrders();'), 'Status polling never performs nested network/state updates inside a React state updater');
+assert.ok(app.includes('setActiveOrder(current => active || (') && app.includes("['cancelled','completed','declined'].includes(current.status) ? current : null") && app.includes('activeOrderRef.current = cancelled;'), 'Terminal trip remains mounted through cancellation/completion refresh and does not blank the trip screen');
