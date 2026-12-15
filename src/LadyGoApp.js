@@ -834,7 +834,11 @@ export default function LadyGoApp() {
       const terminalOrders = rows.filter(o => ['completed','cancelled','declined'].includes(o?.status));
       const active = rows.find(o => !cancelledOrderIdsRef.current.has(o.id) && ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
       setOrders(terminalOrders);
-      setActiveOrder(active);
+      // Do not tear down the current trip screen after a terminal transition.
+      // Keep the just-finished/cancelled order visible while history refreshes.
+      setActiveOrder(current => active || (
+        current && ['cancelled','completed','declined'].includes(current.status) ? current : null
+      ));
 
       const { data: ownRatings, error: ratingsError } = await supabase.from('order_ratings')
         .select('order_id').eq('passenger_id', passengerId);
