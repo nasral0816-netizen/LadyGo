@@ -2957,7 +2957,16 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {tab === 'orders' && <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')}><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+    {tab === 'orders' && (!activeOrder && (!Array.isArray(orders) || orders.length === 0) ? <View style={{ flex: 1, minHeight: 420, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 36, backgroundColor: '#F3F7F4' }}>
+      <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#E4F3E9', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+        <LineIcon name="car" size={34} color={P.green}/>
+      </View>
+      <Text style={{ color: P.ink, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>Заказов пока нет</Text>
+      <Text style={{ color: P.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 9, marginBottom: 24 }}>Здесь появятся ваши поездки. Закажите такси, и актуальный статус будет отображаться на этом экране.</Text>
+      <TouchableOpacity accessibilityRole="button" onPress={() => setTab('ride')} style={[st.primaryBtn, { width: '100%', minHeight: 54, borderRadius: 15, backgroundColor: P.green, justifyContent: 'center' }]}>
+        <Text style={st.primaryText}>Заказать поездку</Text>
+      </TouchableOpacity>
+    </View> : <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')}><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
@@ -3047,7 +3056,7 @@ export default function LadyGoApp() {
             {o.status === 'completed' && ratedOrderIds.includes(o.id) && <Text style={st.ratingThanks}>✓ Спасибо, поездка оценена</Text>}
           </View>;
         })}
-    </ScrollView></StatusScreenBoundary>}
+    </ScrollView></StatusScreenBoundary>)}
     {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
       <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
       <View style={st.adminStats}>
