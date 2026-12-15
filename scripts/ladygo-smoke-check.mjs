@@ -83,7 +83,7 @@ assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.inclu
 assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
 assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).length, 1, 'Active trip ref is declared once');
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
-assert.ok(app.includes("(!Array.isArray(orders) || orders.length === 0)") && app.includes("История поездок пока пуста") && app.includes("class StatusScreenBoundary") && app.includes("<StatusScreenBoundary key=") && app.includes("<ScrollView contentContainerStyle={st.pageContent}"), 'Status screen has a guarded empty state and an error boundary for render crashes');
+assert.ok(app.includes("{tab === 'orders' && (!activeOrder ? <ScrollView") && app.includes("Заказов пока нет") && app.includes("История поездок") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes("<StatusScreenBoundary key="), 'Status screen uses a minimal safe no-active-order/history view and deduplicates concurrent order reads');
 
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
 assert.ok(app.includes('const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart :') && app.includes('const looksLikeStreet = value =>'), 'Address search detects city before or after street and avoids mistaking house numbers for cities');
@@ -110,7 +110,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '2.0.31', 'LadyGo release version is 2.0.31');
+assert.equal(config.expo.version, '2.0.32', 'LadyGo release version is 2.0.32');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -212,6 +212,6 @@ assert.match(app, /offerAudioPlayer\.volume = 1\.0/, 'Driver offer tone uses max
 assert.match(app, /offerAudioPlayer\.pause\(\)/, 'Driver offer tone stops when offer ends');
 
 assert.ok(!app.includes('Укажи категорию и дополнительные сведения') && app.includes("uploadApplicationPhoto('license')") && app.includes('license_info: applicationLicensePhoto') && app.includes('license_photo_signed_url'), 'Driver application replaces the free-text license field with a private license photo visible to admins');
-assert.ok(app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("<StatusScreenBoundary key={String(activeOrder?.id || 'empty')"), 'Status screen fetch is guarded against overlapping loads and its boundary resets when the active trip changes');
+assert.ok(app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("<StatusScreenBoundary key={String(activeOrder?.id || 'empty')") && app.includes('ordersLoadPromiseRef'), 'Status screen fetches are deduplicated and the active-trip boundary resets when the trip changes');
 
 assert.ok(app.includes('const activeOrderRef = useRef(activeOrder)') && app.includes('const hadActiveOrder = Boolean(activeOrderRef.current)') && !app.includes('setActiveOrder(current => {\n            if (current) void loadOrders();'), 'Status polling never performs nested network/state updates inside a React state updater');
