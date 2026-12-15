@@ -84,8 +84,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
           android = Path("android")
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
           changed = []
@@ -96,10 +94,7 @@ jobs:
               count = content.count("mavenCentral()")
               content = content.replace("mavenCentral()", mirror)
               url_count = content.count("https://repo.maven.apache.org/maven2/")
-              content = content.replace(
-                  "https://repo.maven.apache.org/maven2/",
-                  "https://maven-central.storage-download.googleapis.com/maven2/",
-              )
+              content = content.replace("https://repo.maven.apache.org/maven2/", "https://maven-central.storage-download.googleapis.com/maven2/")
               if count or url_count:
                   path.write_text(content)
                   changed.append(f"{path} (mavenCentral={count}, urls={url_count})")
@@ -107,6 +102,7 @@ jobs:
               raise SystemExit("No Maven Central repositories found in generated Android Gradle files")
           print("Maven Central repositories redirected to Google mirror: " + ", ".join(changed))
           PY
+
       - name: Read app version
         id: app_version
         run: node -e "console.log('version=' + require('./app.json').expo.version)" >> "$GITHUB_OUTPUT"
@@ -149,7 +145,7 @@ jobs:
           fi
           sha256sum "$APK"
           echo "APK matches the previous working signing identity."
-          
+
       - name: Rename APK to versioned filename
         id: apk_file
         run: |
@@ -203,7 +199,7 @@ jobs:
             }
 
       - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && vars.LADYGO_BACKEND_READY == 'true' && (github.event_name == 'workflow_dispatch' || steps.release_check.outputs.exists == 'false')
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || steps.release_check.outputs.exists == 'false')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
