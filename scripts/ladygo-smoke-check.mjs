@@ -8,6 +8,7 @@ const ui = readFileSync(new URL('../src/LadyGoUI.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
+const minimumFareMigration = readFileSync(new URL('../supabase/migrations/20261215120000_ladygo_minimum_fare_90.sql', import.meta.url), 'utf8');
 const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
 const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214210000_ladygo_hide_driver_fare_until_completion.sql', import.meta.url), 'utf8');
@@ -47,6 +48,7 @@ assert.ok(pricingService.includes('getRoadRoute') && pricingService.includes('ht
 assert.ok(pricingService.includes('distance>10000000') && pricingService.includes('duration>604800'), 'Pricing service accepts long intercity routes up to 10,000 km and seven days');
 assert.ok(app.includes('yandexFindDrivingRoutes') && app.includes('quoteEstimated') && app.includes('quoteRefresh'), 'Passenger map draws Yandex MapKit road geometry and blocks approximate-price confirmation');
 assert.ok(!app.includes('rideOptions') && !app.includes('Дополнительно') && !app.includes('options: rideOptions'), 'Passenger order form has no extra options');
+assert.ok(pricingService.includes('const baseFareRub=90;') && pricingService.includes('Math.max(n(t.min_price_rub),subtotal*timeMultiplier*demandMultiplier)') && minimumFareMigration.includes('set min_price_rub = 90'), 'Women tariff has a 90 RUB minimum/base and city-specific distance/time rates remain active');
 assert.ok(pricingService.includes('tariffMultiplier = tariffId === "comfort" ? 1.20 : tariffId === "comfort_plus" ? 1.25 : 1') && pricingService.includes('pricingTariffId') && pricingService.split('.eq("tariff_id",pricingTariffId)').length === 4 && pricingService.includes('femaleFare*tariffMultiplier'), 'Child and delivery fares are calculated from the Female tariff at +20% and +25% for city, fallback and fixed routes');
 assert.ok(pricingService.includes('route_provider:"OSRM / OpenStreetMap"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the free road-routing provider and persists its geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
@@ -108,7 +110,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '2.0.25', 'LadyGo release version is 2.0.25');
+assert.equal(config.expo.version, '2.0.26', 'LadyGo release version is 2.0.26');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -117,7 +119,7 @@ assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Yandex 
 assert.ok(app.includes('function formatStreetFirstAddress(result)') && app.includes('return formatStreetFirstAddress(results?.[0]);'), 'Auto-detected GPS address puts the street/place name before the full locality address');
 assert.ok(app.includes('GPS position timeout') && app.includes('Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })'), 'Driver online uses a recent GPS fix when high-accuracy GPS times out');
 assert.ok(app.includes('Push registration runs separately') && app.includes('driver push registration deferred'), 'Expo push registration cannot block the driver online action');
-assert.equal(config.expo.android.versionCode, 115, 'Android versionCode is 115 for LadyGo 2.0.25');
+assert.equal(config.expo.android.versionCode, 116, 'Android versionCode is 116 for LadyGo 2.0.26');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && !app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Passenger saved-place shortcuts are present and driver dashboard has no redundant map');
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
