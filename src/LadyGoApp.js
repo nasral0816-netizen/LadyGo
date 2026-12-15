@@ -1078,7 +1078,7 @@ export default function LadyGoApp() {
           // A terminal trip remains visible until the user leaves the trip screen
           // or a new active order is received. Polling must not clear it 4s later.
           if (previousOrder && ['cancelled','completed','declined'].includes(previousOrder.status)) return;
-          const hadActiveOrder = Boolean(previousOrder);
+          const hadActiveOrder = Boolean(activeOrderRef.current);
           activeOrderRef.current = null;
           setActiveOrder(null);
           if (hadActiveOrder) void loadOrders();
