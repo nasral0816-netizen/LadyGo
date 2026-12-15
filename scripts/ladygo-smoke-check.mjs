@@ -108,7 +108,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '2.0.24', 'LadyGo release version is 2.0.24');
+assert.equal(config.expo.version, '2.0.25', 'LadyGo release version is 2.0.24');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -117,7 +117,7 @@ assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Yandex 
 assert.ok(app.includes('function formatStreetFirstAddress(result)') && app.includes('return formatStreetFirstAddress(results?.[0]);'), 'Auto-detected GPS address puts the street/place name before the full locality address');
 assert.ok(app.includes('GPS position timeout') && app.includes('Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })'), 'Driver online uses a recent GPS fix when high-accuracy GPS times out');
 assert.ok(app.includes('Push registration runs separately') && app.includes('driver push registration deferred'), 'Expo push registration cannot block the driver online action');
-assert.equal(config.expo.android.versionCode, 114, 'Android versionCode is 114 for LadyGo 2.0.24');
+assert.equal(config.expo.android.versionCode, 115, 'Android versionCode is 115 for LadyGo 2.0.25');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
 assert.ok(app.includes('quickPlacesBlock') && app.includes('savedPlaces.slice(0,8)') && !app.includes('driverMapCard') && !app.includes('driverMapCaption'), 'Passenger saved-place shortcuts are present and driver dashboard has no redundant map');
 assert.ok(!/VPN/i.test(app), 'No VPN prompts or references remain in app UI');
@@ -146,7 +146,7 @@ assert.ok(app.includes('only verified drivers can change availability') && app.i
 assert.ok(app.includes("from('trip_messages')") && app.includes('const sendTripMessage = async () =>'), 'Passenger and driver trip chat reads and sends real Supabase messages');
 assert.ok(app.includes("supabase.rpc('ladygo_register_push_token'") && app.includes("supabase.rpc('ladygo_unregister_push_token'") && app.includes('Notifications.addNotificationReceivedListener') && !app.includes("from('driver_push_tokens').upsert"), 'Passenger and driver push tokens register through the owner-checked RPC, refresh inboxes, and unregister on logout');
 assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh, 12000)'), 'Trip chat uses Realtime with a polling safety net');
-assert.ok(app.includes('setInterval(refreshActiveOrder, 4000)') && app.includes('setInterval(refreshDriverLocation, 8000)') && app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order and driver GPS have bounded polling fallbacks; trip chat retains 12-second polling');
+assert.ok(app.includes('setInterval(refreshActiveOrder, 4000)') && app.includes('setInterval(loadDriverOrders, 2500)') && app.includes('setInterval(refreshDriverLocation, 8000)') && app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order and driver GPS have bounded polling fallbacks; trip chat retains 12-second polling');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Gateway requests allow Render cold starts and use bounded timeouts');
@@ -158,7 +158,7 @@ assert.ok(app.includes('showsHorizontalScrollIndicator={false}') && app.includes
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('yandexSuggest') && app.includes('suggestWords: false'), 'Address suggestions use Yandex native search with local user-position bias');
-assert.ok(app.includes('userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) }') && app.includes("types: ['geo']"), 'Yandex address suggestions are biased to the current area without blocking intercity destinations');
+assert.ok(app.includes('userPosition: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) }') && app.includes("types: ['geo']") && app.includes('localStreetSearch && distanceKm > 80') && app.includes('distanceBetweenCoordinatesKm'), 'Yandex street results are constrained to the local area while explicit intercity destinations remain searchable');
 assert.ok(app.includes('reverseGeocodeAddress(point)') && app.includes('yandexSearchPoint') && !app.includes('Location.reverseGeocodeAsync('), 'GPS reverse geocoding uses Yandex MapKit only');
 assert.ok(!app.includes('Location.geocodeAsync(') && app.includes('yandexSearchText'), 'Forward address search uses Yandex MapKit search only and returns an empty result on failure');
 assert.ok(!app.includes('Точка на карте ('), 'Address fields never show raw GPS coordinates as a substitute for an address');
