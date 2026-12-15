@@ -1,6 +1,6 @@
 {
   "name": "ladygo",
-  "version": "2.0.31",
+  "version": "2.0.32",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
@@ -35,4 +35,3 @@
     "@babel/core": "^7.25.2"
   }
 }
-
