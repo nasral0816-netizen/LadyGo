@@ -742,7 +742,8 @@ export default function LadyGoApp() {
   const [adminAccountsLoading, setAdminAccountsLoading] = useState(false);
   const [adminSelectedDriverId, setAdminSelectedDriverId] = useState(null);
   const [adminSection, setAdminSection] = useState('applications');
-  const [application, setApplication] = useState({ full_name: '', phone: '', experience: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '', license_info: '' });
+  const [application, setApplication] = useState({ full_name: '', phone: '', experience: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '' });
+  const [applicationLicensePhoto, setApplicationLicensePhoto] = useState('')
   const [applicationAdult, setApplicationAdult] = useState(false);
   const [applicationAvatar, setApplicationAvatar] = useState('');
   const [applicationVehiclePhoto, setApplicationVehiclePhoto] = useState('');
@@ -1555,14 +1556,17 @@ export default function LadyGoApp() {
       const { data, error } = await supabase.from('driver_applications').select('*').order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
       const withSignedPhotos = await Promise.all((data || []).map(async item => {
-        const [avatarResult, vehicleResult] = await Promise.all([
+        const licensePhotoPath = typeof item.license_info === 'string' && /^[0-9a-f-]{36}\/application-license-/i.test(item.license_info) ? item.license_info : '';
+        const [avatarResult, vehicleResult, licenseResult] = await Promise.all([
           item.avatar_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(item.avatar_url), 3600) : Promise.resolve({ data: null }),
-          item.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(item.vehicle_photo_url), 3600) : Promise.resolve({ data: null })
+          item.vehicle_photo_url ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(item.vehicle_photo_url), 3600) : Promise.resolve({ data: null }),
+          licensePhotoPath ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(licensePhotoPath), 3600) : Promise.resolve({ data: null })
         ]);
         return {
           ...item,
           avatar_signed_url: avatarResult.data?.signedUrl || null,
-          vehicle_photo_signed_url: vehicleResult.data?.signedUrl || null
+          vehicle_photo_signed_url: vehicleResult.data?.signedUrl || null,
+          license_photo_signed_url: licenseResult.data?.signedUrl || null
         };
       }));
       setAdminApplications(withSignedPhotos);
@@ -1770,7 +1774,9 @@ export default function LadyGoApp() {
       const { error } = await supabase.storage.from('ladygo-driver-media').upload(path, bytes, { contentType: mime, upsert: false });
       if (error) throw error;
       // Bucket is private: save the object path, never a public URL.
-      if (kind === 'avatar') setApplicationAvatar(path); else setApplicationVehiclePhoto(path);
+      if (kind === 'avatar') setApplicationAvatar(path);
+      else if (kind === 'license') setApplicationLicensePhoto(path);
+      else setApplicationVehiclePhoto(path);
       Alert.alert('Фото добавлено', 'Фотография прикреплена к заявке.');
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
   };
@@ -1778,8 +1784,8 @@ export default function LadyGoApp() {
   const submitDriverApplication = async () => {
     if (!session?.user?.id || applicationSaving) return;
     if (!applicationAdult) { Alert.alert('Подтверди возраст', 'Подать заявку на работу водителем можно только с 18 лет.'); return; }
-    if (!application.full_name.trim() || !application.phone.trim() || !application.vehicle_make.trim() || !application.vehicle_model.trim()) {
-      Alert.alert('Заполни обязательные поля', 'Нужны ФИО, телефон, марка и модель автомобиля.'); return;
+    if (!application.full_name.trim() || !application.phone.trim() || !application.vehicle_make.trim() || !application.vehicle_model.trim() || !applicationLicensePhoto) {
+      Alert.alert('Заполни обязательные поля', 'Нужны ФИО, телефон, марка и модель автомобиля, а также фото водительского удостоверения.'); return;
     }
     setApplicationSaving(true);
     try {
@@ -1794,7 +1800,7 @@ export default function LadyGoApp() {
       }
       const { error } = await supabase.from('driver_applications').insert({
         user_id: session.user.id, full_name: application.full_name.trim(), phone: application.phone.trim(),
-        experience: application.experience.trim() || null, license_info: application.license_info.trim() || 'Документы будут проверены администратором лично.',
+        experience: application.experience.trim() || null, license_info: applicationLicensePhoto,
         vehicle_make: application.vehicle_make.trim(), vehicle_model: application.vehicle_model.trim(),
         vehicle_color: application.vehicle_color.trim() || null, vehicle_plate: application.vehicle_plate.trim() || null,
         avatar_url: applicationAvatar || null, vehicle_photo_url: applicationVehiclePhoto || null,
@@ -2146,10 +2152,13 @@ export default function LadyGoApp() {
     }
   }), [incomingOffer, busy, offerSlideX, acceptDriverOrder]);
 
+  const statusLoadInFlightRef = useRef(false);
   useEffect(() => {
-    if (tab === 'orders' && profile?.role === 'passenger') {
-      loadOrders().catch(error => console.warn('LadyGo status screen load failed:', error?.message || error));
-    }
+    if (tab !== 'orders' || profile?.role !== 'passenger' || statusLoadInFlightRef.current) return;
+    statusLoadInFlightRef.current = true;
+    Promise.resolve().then(() => loadOrders())
+      .catch(error => console.warn('LadyGo status screen load failed:', error?.message || error))
+      .finally(() => { statusLoadInFlightRef.current = false; });
   }, [tab, profile?.role, loadOrders]);
 
   const refreshCurrentScreen = async () => {
@@ -2940,7 +2949,7 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {tab === 'orders' && <StatusScreenBoundary><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+    {tab === 'orders' && <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')}><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
@@ -3067,7 +3076,7 @@ export default function LadyGoApp() {
             <Text style={st.adminDetail}>Стаж: {item.experience||'Не указан'}</Text>
             <Text style={st.adminDetail}>Автомобиль: {[item.vehicle_make,item.vehicle_model,item.vehicle_color].filter(Boolean).join(' ')||'Не указан'}</Text>
             <Text style={st.adminDetail}>Номер: {item.vehicle_plate||'Не указан'}</Text>
-            {item.license_info ? <Text style={st.adminDetail}>Документы: {item.license_info}</Text>:null}
+            {item.license_photo_signed_url ? <View style={{gap:6}}><Text style={st.adminDetail}>Водительское удостоверение</Text><Image source={{uri:item.license_photo_signed_url}} style={st.adminCarPhoto} resizeMode="contain"/></View> : item.license_info ? <Text style={st.adminDetail}>Документы: {item.license_info}</Text> : <Text style={st.adminDetail}>Фото водительского удостоверения не приложено</Text>}
             <Text style={st.adminDate}>Подана: {new Date(item.created_at).toLocaleString('ru-RU')}</Text>
             <View style={st.adminPhotoRow}>
               {item.avatar_signed_url?<Image source={{uri:item.avatar_signed_url}} style={st.adminPhoto}/>:null}
@@ -3321,12 +3330,11 @@ export default function LadyGoApp() {
       <TextInput style={st.authInput} placeholder="Например: белый" placeholderTextColor="#8A8377" value={application.vehicle_color} onChangeText={v=>setApplication(p=>({...p,vehicle_color:v}))}/>
       <Text style={st.formLabel}>Государственный номер</Text>
       <TextInput style={st.authInput} placeholder="Например: А123ВС 26" placeholderTextColor="#8A8377" value={application.vehicle_plate} onChangeText={v=>setApplication(p=>({...p,vehicle_plate:v.toUpperCase()}))} autoCapitalize="characters"/>
-      <Text style={st.formLabel}>Водительские документы</Text>
-      <TextInput style={st.authInput} placeholder="Укажи категорию и дополнительные сведения" placeholderTextColor="#8A8377" value={application.license_info} onChangeText={v=>setApplication(p=>({...p,license_info:v}))}/>
       <Text style={st.sectionTitle}>Фотографии</Text>
       <View style={st.adminPhotoRow}>
         <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('avatar')}><Text style={st.applicationPhotoText}>{applicationAvatar?'✓ Фото профиля добавлено':'+ Сделать фото профиля'}</Text></TouchableOpacity>
         <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('vehicle')}><Text style={st.applicationPhotoText}>{applicationVehiclePhoto?'✓ Фото машины добавлено':'+ Сфотографировать машину'}</Text></TouchableOpacity>
+        <TouchableOpacity style={st.applicationPhotoButton} onPress={()=>uploadApplicationPhoto('license')}><Text style={st.applicationPhotoText}>{applicationLicensePhoto?'✓ Фото водительского удостоверения добавлено':'+ Сфотографировать водительское удостоверение'}</Text></TouchableOpacity>
       </View>
       <TouchableOpacity style={st.adultConfirm} onPress={()=>setApplicationAdult(v=>!v)}><Text style={st.adultConfirmText}>{applicationAdult?'☑':'□'} Мне исполнилось 18 лет</Text></TouchableOpacity>
       <TouchableOpacity style={[st.primaryBtn,(!applicationAdult||applicationSaving)&&st.disabled]} onPress={submitDriverApplication} disabled={!applicationAdult||applicationSaving}>
