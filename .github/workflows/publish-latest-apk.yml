@@ -93,7 +93,6 @@ jobs:
             gh release upload "$TAG" ./publish/LadyGo.apk "$VERSIONED_APK" --clobber
           fi
           gh release view "$TAG" --json tagName,assets > ./release-check.json
-          grep -q '"name": "LadyGo.apk"' ./release-check.json
-          grep -q '"name": "LadyGo.'"$VERSION"'.apk"' ./release-check.json
+          jq -e --arg versioned "LadyGo.$VERSION.apk" '.tagName == "'"$TAG"'" and ([.assets[].name] | index("LadyGo.apk") != null) and ([.assets[].name] | index($versioned) != null)' ./release-check.json >/dev/null
           test -s ./publish/LadyGo.apk
           echo "Verified versioned release: https://github.com/$GH_REPO/releases/download/$TAG/LadyGo.$VERSION.apk"
