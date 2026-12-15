@@ -3003,8 +3003,8 @@ export default function LadyGoApp() {
         </View>
         {renderTripChat()}
       </>}
-      {!activeOrder && orders.length === 0 ? <View style={st.emptyCard}><IconTile size={58}><LineIcon name="car" size={28}/></IconTile><Text style={st.heading}>История поездок пока пуста</Text><Text style={st.muted}>Здесь появятся реальные завершённые и отменённые заказы.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
-        !activeOrder && orders.map(o => {
+      {!activeOrder && (!Array.isArray(orders) || orders.length === 0) ? <View style={{ marginTop: 16, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', gap: 12 }}><Text style={{ color: P.green, fontSize: 28, fontWeight: '900' }}>—</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={[st.muted,{textAlign:'center'}]}>Здесь появятся завершённые и отменённые поездки.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
+        !activeOrder && (Array.isArray(orders) ? orders : []).filter(Boolean).map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
@@ -3422,7 +3422,7 @@ export default function LadyGoApp() {
             ]
           : [
               ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
-              ['orders','clock','Статус',() => { setTab('orders'); loadOrders(); }],
+              ['orders','clock','Статус',() => { setTab('orders'); Promise.resolve().then(() => loadOrders()).catch(error => console.warn('LadyGo status tab load failed:', error?.message || error)); }],
               ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
               ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
               ['profile','user','Профиль',() => setTab('profile')]
