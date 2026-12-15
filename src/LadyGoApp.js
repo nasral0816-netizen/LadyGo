@@ -1024,9 +1024,11 @@ export default function LadyGoApp() {
             setOrders(current => [row, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== row.id)]);
             const wasCurrentTrip = activeOrderRef.current?.id === row.id;
             if (wasCurrentTrip) {
-              activeOrderRef.current = null;
-              setActiveOrder(null);
-              // Keep the passenger on the trip/history workspace after a terminal event.
+              // Keep the terminal row mounted on the trip screen. Clearing it here
+              // caused a blank-state transition while realtime and polling were
+              // both updating navigation after cancellation/completion.
+              activeOrderRef.current = row;
+              setActiveOrder(row);
               setTab('orders');
             }
           }
@@ -1068,7 +1070,11 @@ export default function LadyGoApp() {
             && current?.updated_at === data.updated_at
             ? current : data);
         } else {
-          const hadActiveOrder = Boolean(activeOrderRef.current);
+          const previousOrder = activeOrderRef.current;
+          // A terminal trip remains visible until the user leaves the trip screen
+          // or a new active order is received. Polling must not clear it 4s later.
+          if (previousOrder && ['cancelled','completed','declined'].includes(previousOrder.status)) return;
+          const hadActiveOrder = Boolean(previousOrder);
           activeOrderRef.current = null;
           setActiveOrder(null);
           if (hadActiveOrder) void loadOrders();
@@ -2606,9 +2612,9 @@ export default function LadyGoApp() {
             ? { ...order, ...returnedOrder, id: orderId, status: 'cancelled', cancelled_at: returnedOrder.cancelled_at || new Date().toISOString() }
             : { ...order, id: orderId, status: 'cancelled', cancelled_at: new Date().toISOString() };
           cancelledOrderIdsRef.current.add(orderId);
-          activeOrderRef.current = null;
+          activeOrderRef.current = cancelled;
           activeTripScreenRef.current = false;
-          setActiveOrder(current => current?.id === orderId ? null : current);
+          setActiveOrder(cancelled);
           setOrders(current => [cancelled, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== orderId)]);
           setTab('orders');
           Alert.alert('Поездка отменена', 'Заказ больше не активен. Статус сохранён в истории поездок.');
