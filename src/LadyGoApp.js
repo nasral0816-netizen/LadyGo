@@ -1022,8 +1022,13 @@ export default function LadyGoApp() {
           } else {
             if (['cancelled','completed','declined'].includes(row.status)) cancelledOrderIdsRef.current.add(row.id);
             setOrders(current => [row, ...(Array.isArray(current) ? current : []).filter(item => item?.id !== row.id)]);
-            setActiveOrder(current => current?.id === row.id ? null : current);
-            if (activeOrderRef.current?.id === row.id) activeOrderRef.current = null;
+            const wasCurrentTrip = activeOrderRef.current?.id === row.id;
+            if (wasCurrentTrip) {
+              activeOrderRef.current = null;
+              setActiveOrder(null);
+              // Keep the passenger on the trip/history workspace after a terminal event.
+              setTab('orders');
+            }
           }
         }
         if (alive) void loadOrders();
@@ -2200,17 +2205,33 @@ export default function LadyGoApp() {
   };
 
   const updateDriverStatus = async (order, status) => {
-    if (!order?.id) return;
+    if (!order?.id || !supabase || busy) return;
     setBusy(true);
     try {
       const { error } = await supabase.rpc('ladygo_update_trip_status', {
         p_order_id: order.id, p_status: status
       });
       if (error) throw error;
-      setDriverOrders(current => current.map(item => item.id === order.id ? { ...item, status } : item));
-      await Promise.all([loadDriverOrders(), loadOrders()]);
+
+      // Apply the acknowledged transition immediately. Do not fetch passenger
+      // orders from the driver workspace: that request is unrelated and used to
+      // race the driver screen teardown when a trip became terminal.
+      setDriverOrders(current => (Array.isArray(current) ? current : []).map(item =>
+        item?.id === order.id ? { ...item, status, updated_at: new Date().toISOString() } : item
+      ));
+      if (['completed', 'cancelled', 'declined'].includes(status)) {
+        setDriverSection('history');
+        setDriverPassengerContact(null);
+        setDriverRoute([]);
+        setDriverRouteInfo(null);
+        setDriverRouteError('');
+      }
+      await loadDriverOrders();
     } catch (e) {
       Alert.alert('Не удалось обновить поездку', translateError(e));
+      Promise.resolve().then(() => loadDriverOrders()).catch(refreshError => {
+        console.warn('LadyGo driver orders refresh after status error failed:', refreshError?.message || refreshError);
+      });
     } finally { setBusy(false); }
   };
 
@@ -3484,7 +3505,7 @@ export default function LadyGoApp() {
             ]
           : [
               ['ride','pin',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Заказ' : 'Заказать',() => setTab(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'orders' : 'ride')],
-              ...(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? [['orders','clock','Статус',() => setTab('orders')]] : []),
+              ['orders','clock',activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status) ? 'Статус' : 'История',() => setTab('orders')],
               ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
               ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
               ['profile','user','Профиль',() => setTab('profile')]
