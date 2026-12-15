@@ -53,6 +53,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Restore optimized Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
+
       - name: Install dependencies
         run: npm install --prefer-offline --no-audit --no-fund
 
@@ -93,16 +99,6 @@ jobs:
 
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
-
-      - name: Cache generated Android Gradle dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-ladygo-gradle-${{ hashFiles('package.json', 'app.json', 'app.config.js') }}
-          restore-keys: |
-            ${{ runner.os }}-ladygo-gradle-
 
       - name: Configure reliable Maven Central mirror for every Gradle repository
         run: |
