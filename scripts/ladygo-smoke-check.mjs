@@ -110,7 +110,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '2.0.29', 'LadyGo release version is 2.0.29');
+assert.equal(config.expo.version, '2.0.30', 'LadyGo release version is 2.0.30');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -119,7 +119,7 @@ assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Yandex 
 assert.ok(app.includes('function formatStreetFirstAddress(result)') && app.includes('return formatStreetFirstAddress(results?.[0]);'), 'Auto-detected GPS address puts the street/place name before the full locality address');
 assert.ok(app.includes('GPS position timeout') && app.includes('Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })'), 'Driver online uses a recent GPS fix when high-accuracy GPS times out');
 assert.ok(app.includes('Push registration runs separately') && app.includes('driver push registration deferred'), 'Expo push registration cannot block the driver online action');
-assert.equal(config.expo.android.versionCode, 119, 'Android versionCode is 119 for LadyGo 2.0.29');
+assert.equal(config.expo.android.versionCode, 120, 'Android versionCode is 120 for LadyGo 2.0.30');
 assert.ok(pricingService.includes('const allTariffsMultiplier=1.5') && pricingService.includes('femaleFare*tariffMultiplier*allTariffsMultiplier') && pricingService.includes('all_tariffs_multiplier:allTariffsMultiplier'), 'All LadyGo tariffs receive the additional 50% server-side multiplier');
 assert.ok(app.includes("['orders','clock','Статус',() => setTab('orders')]") && app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("if (tab !== 'orders' || profile?.role !== 'passenger' || statusLoadInFlightRef.current) return;") && app.includes('Сейчас у вас нет активного заказа. Закажите поездку'), 'Status tab opens immediately without waiting for orders and shows an explicit no-active-order state');
 assert.ok(app.includes("from './LadyGoUI'") && ui.includes('export function ScreenHeader') && ui.includes('export function SectionHeader') && ui.includes('export function SurfaceCard') && ui.includes('export function MetricCard') && ui.includes('export function StatusPill') && ui.includes('export function IconTile'), 'LadyGo 2.0 reusable UI component library is present and wired into production screens');
