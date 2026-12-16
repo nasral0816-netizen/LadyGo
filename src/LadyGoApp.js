@@ -135,7 +135,7 @@ const TARIFFS = [
 ];
 const STATUS = { draft: 'Маршрут сохранён', saved: 'Тестовая заявка сохранена', new: 'Ищем водителя', accepted: 'Назначен', arrived: 'На месте', in_progress: 'В пути', completed: 'Завершена', cancelled: 'Отменена', declined: 'Отклонена' };
 
-// Normalize database rows before they reach React Native renderers.
+// Normalize database rows before they reach React Native renderers. Keep this at the data boundary.
 const historyText = (value, fallback = '') => {
   if (typeof value === 'string') return value.trim() || fallback;
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
