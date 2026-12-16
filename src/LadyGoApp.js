@@ -407,13 +407,13 @@ class StatusScreenBoundary extends React.Component {
     return { failed: true };
   }
   componentDidCatch(error) {
-    console.error('LadyGo Status screen render failed:', error?.stack || error);
+    console.error('LadyGo screen render failed (' + (this.props.screenLabel || 'trip') + '):', error?.stack || error);
   }
   render() {
     if (this.state.failed) {
       return <View style={{ margin: 20, padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E4EAE5', gap: 12 }}>
-        <Text style={{ color: '#25352B', fontSize: 17, fontWeight: '800' }}>Не удалось открыть статус поездки</Text>
-        <Text style={{ color: '#68766D', fontSize: 13 }}>Данные поездки не потеряны. Обнови экран или вернись к заказу.</Text>
+        <Text style={{ color: '#25352B', fontSize: 17, fontWeight: '800' }}>Не удалось открыть экран поездок</Text>
+        <Text style={{ color: '#68766D', fontSize: 13 }}>Данные не потеряны. Обнови экран или вернись назад.</Text>
         <TouchableOpacity onPress={() => this.setState({ failed: false })} style={{ minHeight: 46, borderRadius: 13, backgroundColor: '#13834B', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Повторить</Text>
         </TouchableOpacity>
@@ -1951,7 +1951,9 @@ export default function LadyGoApp() {
       if (earningsResult.error) throw earningsResult.error;
       if (freezeResult.error) throw freezeResult.error;
       setDriverFreeze(freezeResult.data || null);
-      const safeOrders = Array.isArray(driverOrdersResult.data) ? driverOrdersResult.data : [];
+      const safeOrders = Array.isArray(driverOrdersResult.data)
+        ? driverOrdersResult.data.filter(order => order && typeof order === 'object' && order.id)
+        : [];
       setDriverOrders(safeOrders);
       setDriverEarnings(earningsResult.data || { amount_rub: 0, reset_at: null });
       const presenceFresh = presenceResult.data?.updated_at &&
@@ -3000,7 +3002,7 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {tab === 'orders' && (!activeOrder ? <ScrollView contentContainerStyle={[st.pageContent, { flexGrow: 1, backgroundColor: '#F3F7F4' }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+    {tab === 'orders' && (!activeOrder ? <StatusScreenBoundary key="passenger-history" screenLabel="passenger-history"><ScrollView contentContainerStyle={[st.pageContent, { flexGrow: 1, backgroundColor: '#F3F7F4' }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <View style={{ flex: 1, minHeight: 420, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28 }}>
         <View style={{ alignItems: 'center', marginBottom: 22 }}>
           <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#E4F3E9', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
@@ -3028,7 +3030,7 @@ export default function LadyGoApp() {
           <Text style={st.primaryText}>Заказать поездку</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView> : <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')}><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+    </ScrollView></StatusScreenBoundary> : <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')} screenLabel="active-trip"><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
@@ -3098,13 +3100,13 @@ export default function LadyGoApp() {
         {renderTripChat()}
       </>}
       {!activeOrder && (!Array.isArray(orders) || orders.length === 0) ? <View style={{ marginTop: 16, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: P.line, alignItems: 'center', gap: 12 }}><Text style={{ color: P.green, fontSize: 28, fontWeight: '900' }}>—</Text><Text style={st.heading}>История поездок пока пуста</Text><Text style={[st.muted,{textAlign:'center'}]}>Сейчас у вас нет активного заказа. Закажите поездку — её статус появится здесь автоматически.</Text><TouchableOpacity style={st.primaryBtn} onPress={() => setTab('ride')}><Text style={st.primaryText}>Заказать поездку</Text></TouchableOpacity></View> :
-        !activeOrder && (Array.isArray(orders) ? orders : []).filter(Boolean).map(o => {
+        !activeOrder && (Array.isArray(orders) ? orders : []).filter(o => o && typeof o === 'object' && o.id).map(o => {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
             <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || String(o.status || 'Статус неизвестен')} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{o.created_at && Number.isFinite(new Date(o.created_at).getTime()) ? new Date(o.created_at).toLocaleDateString('ru-RU') : 'Дата не указана'}</Text></View>
-            <Text style={st.orderAddress}>● {o.pickup_address}</Text>
-            <Text style={st.orderAddress}>● {o.destination_address}</Text>
+            <Text style={st.orderAddress}>● {String(o.pickup_address || 'Адрес подачи не указан')}</Text>
+            <Text style={st.orderAddress}>● {String(o.destination_address || 'Адрес назначения не указан')}</Text>
             <View style={st.rowBetween}>
               <Text style={st.orderPrice}>{fmt(o.price_rub || o.estimated_price_rub || 0)}</Text>
               {o.status === 'new' && <TouchableOpacity onPress={() => cancelOrder(o)}><Text style={st.cancelText}>Отменить</Text></TouchableOpacity>}
@@ -3256,7 +3258,7 @@ export default function LadyGoApp() {
         : driverSection === 'history' ? history
         : [...active, ...available];
       const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
-      return <ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
+      return <StatusScreenBoundary key="driver-workspace" screenLabel="driver-history"><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
         {active[0] && <View style={st.driverNavigationCard}>
           <View style={st.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -3388,7 +3390,7 @@ export default function LadyGoApp() {
           </TouchableOpacity>
         </View>
         <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text></>}
-      </ScrollView>;
+      </ScrollView></StatusScreenBoundary>;
     })()}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Подключение к LadyGo" title="Анкета водителя" subtitle="Заполни данные — администратор проверит заявку"/>
