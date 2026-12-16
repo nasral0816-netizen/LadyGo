@@ -703,6 +703,7 @@ export default function LadyGoApp() {
   const offerAutoHandled = useRef(false);
   const handledOfferId = useRef(null);
   const [driverSection, setDriverSection] = useState('overview');
+  const [historyFilter, setHistoryFilter] = useState('all');
   const [driverLoading, setDriverLoading] = useState(false);
   const [driverOnline, setDriverOnline] = useState(false);
   const [driverFreeze, setDriverFreeze] = useState(null);
@@ -3425,6 +3426,37 @@ export default function LadyGoApp() {
         <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text></>}
       </ScrollView></StatusScreenBoundary>;
     })()}
+    {tab === 'history' && (profile?.role === 'driver' || profile?.role === 'admin') && <StatusScreenBoundary key="shared-history" screenLabel="shared-history"><ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={profile?.role === 'driver' ? loadDriverOrders : loadAdminOrders} colors={[P.green]} tintColor={P.green}/>}>
+      <ScreenHeader eyebrow="Поездки LadyGo" title="История" subtitle="Завершённые и отменённые поездки"/>
+      <View style={{flexDirection:'row',gap:8,marginTop:8,marginBottom:14}}>
+        {[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']].map(([id,label])=><TouchableOpacity key={id} onPress={()=>setHistoryFilter(id)} style={{flex:1,minHeight:42,paddingHorizontal:8,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:historyFilter===id?P.green:'#FFFFFF',borderWidth:1,borderColor:historyFilter===id?P.green:P.line}}>
+          <Text style={{fontSize:12,fontWeight:'800',color:historyFilter===id?'#FFFFFF':P.ink}}>{label}</Text>
+        </TouchableOpacity>)}
+      </View>
+      {(() => {
+        const source = profile?.role === 'driver'
+          ? (Array.isArray(driverOrders) ? driverOrders.filter(item => item?.driver_id === session?.user?.id) : [])
+          : (Array.isArray(adminOrders) ? adminOrders : []);
+        const rows = source.map(normalizeHistoryOrder).filter(Boolean)
+          .filter(item => ['completed','cancelled','declined'].includes(item.status))
+          .filter(item => historyFilter === 'all' || (historyFilter === 'cancelled' ? ['cancelled','declined'].includes(item.status) : item.status === historyFilter))
+          .sort((a,b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
+        return rows.length ? rows.slice(0,100).map(item => {
+          const created = item.created_at ? new Date(item.created_at) : null;
+          const dateLabel = created && Number.isFinite(created.getTime()) ? created.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Дата не указана';
+          return <View key={item.id} style={st.orderCard}>
+            <View style={st.rowBetween}><StatusPill label={STATUS[item.status] || 'Поездка'} tone={item.status==='completed'?'success':'neutral'}/><Text style={st.orderDate}>{dateLabel}</Text></View>
+            <Text style={st.orderAddress}>● {historyText(item.pickup_address,'Адрес подачи не указан')}</Text>
+            <Text style={st.orderAddress}>● {historyText(item.destination_address,'Адрес назначения не указан')}</Text>
+            {profile?.role === 'driver' && item.status === 'completed' && item.price_rub != null && <Text style={{color:P.green,fontWeight:'900',fontSize:18,marginTop:5}}>{fmt(item.price_rub)}</Text>}
+          </View>;
+        }) : <View style={[st.emptyCard,{marginTop:4}]}>
+          <IconTile size={56}><LineIcon name="clock" size={26}/></IconTile>
+          <Text style={st.heading}>{historyFilter==='completed'?'Завершённых поездок пока нет':historyFilter==='cancelled'?'Отменённых поездок пока нет':'История пока пуста'}</Text>
+          <Text style={[st.muted,{textAlign:'center'}]}>Здесь будут отображаться ваши поездки. Раздел доступен сразу, даже если записей ещё нет.</Text>
+        </View>;
+      })()}
+    </ScrollView></StatusScreenBoundary>}
     {tab === 'apply' && profile?.role === 'passenger' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Подключение к LadyGo" title="Анкета водителя" subtitle="Заполни данные — администратор проверит заявку"/>
       <SurfaceCard style={st.formSurface}>
@@ -3534,9 +3566,10 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {(profile?.role === 'driver' && tab === 'driver'
+      {(profile?.role === 'driver' && ['driver','history'].includes(tab)
         ? [
             ['driver','car','Заказы',() => { setTab('driver'); loadDriverOrders(); }],
+            ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadDriverOrders(); }],
             ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
             ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
             ['profile','user','Профиль',() => setTab('profile')]
@@ -3544,6 +3577,7 @@ export default function LadyGoApp() {
         : profile?.role === 'admin'
           ? [
               ['admin','gear','Панель',() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }],
+              ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadAdminOrders(); }],
               ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
               ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
               ['profile','user','Профиль',() => setTab('profile')]
