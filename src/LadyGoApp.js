@@ -3566,7 +3566,7 @@ export default function LadyGoApp() {
       <Text style={st.footnote}>LadyGo · версия {Constants.expoConfig?.version || Constants.nativeApplicationVersion || '—'}</Text>
     </ScrollView>}
     <View style={st.bottomNav}>
-      {(profile?.role === 'driver' && ['driver','history'].includes(tab)
+      {(profile?.role === 'driver'
         ? [
             ['driver','car','Заказы',() => { setTab('driver'); loadDriverOrders(); }],
             ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadDriverOrders(); }],
