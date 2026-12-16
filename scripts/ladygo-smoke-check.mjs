@@ -83,6 +83,13 @@ assert.ok(app.includes('const activeTripScreenRef = useRef(false)') && app.inclu
 assert.ok(app.includes("if (profile?.role !== 'passenger') {") && app.includes("}, [activeOrder?.id, activeOrder?.status, profile?.role]);"), 'Only passenger workspace auto-switches to the active trip; driver mode remains selected');
 assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).length, 1, 'Active trip ref is declared once');
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
+
+assert.ok(app.includes('const normalizeHistoryOrder = value =>') && app.includes('const historyText = (value, fallback =') && app.includes('const historyDate = value =>'), 'History rows are normalized before rendering');
+assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
+assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
+assert.equal(config.expo.version, '1.17.12', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 127, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.12', 'Package and Expo versions match');
 assert.ok(app.includes("{tab === 'orders' && (!activeOrder ? <StatusScreenBoundary key=\"passenger-history\"") && app.includes("Заказов пока нет") && app.includes("История поездок") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes('screenLabel="passenger-history"') && app.includes('screenLabel="driver-history"') && app.includes("typeof order === 'object' && order.id"), 'Passenger and driver history screens are guarded and malformed order rows are filtered');
 
 assert.ok(app.includes("profile?.role === 'driver' && tab === 'driver'"), 'Driver bottom navigation is isolated to driver mode; passenger Orders stays in passenger workspace');
