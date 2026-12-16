@@ -85,6 +85,9 @@ assert.equal((app.match(/const activeTripScreenRef = useRef\(false\)/g) || []).l
 assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'No duplicate effect resets the active trip ref before completion navigation');
 
 assert.ok(app.includes('const normalizeHistoryOrder = value =>') && app.includes('const historyText = (value, fallback =') && app.includes('const historyDate = value =>'), 'History rows are normalized before rendering');
+
+assert.ok(app.includes("tab === 'history' && (profile?.role === 'driver' || profile?.role === 'admin')") && app.includes("['history','clock','История'") && app.includes("key=\"shared-history\""), 'Driver and admin always have a dedicated history menu with a safe empty state');
+assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('source.map(normalizeHistoryOrder).filter(Boolean)'), 'Shared history filters and normalizes rows before rendering');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
 assert.equal(config.expo.version, '1.17.12', 'Requested release version is set');
