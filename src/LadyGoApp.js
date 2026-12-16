@@ -134,6 +134,39 @@ const TARIFFS = [
   { id: 'comfort_plus', name: 'Доставка', sub: 'Доставка вещей и заказов', icon: 'parcel' }
 ];
 const STATUS = { draft: 'Маршрут сохранён', saved: 'Тестовая заявка сохранена', new: 'Ищем водителя', accepted: 'Назначен', arrived: 'На месте', in_progress: 'В пути', completed: 'Завершена', cancelled: 'Отменена', declined: 'Отклонена' };
+
+// Normalize database rows before they reach React Native renderers.
+const historyText = (value, fallback = '') => {
+  if (typeof value === 'string') return value.trim() || fallback;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return fallback;
+};
+const historyNumber = value => {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+const historyDate = value => {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+};
+const normalizeHistoryOrder = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || (typeof value.id !== 'string' && typeof value.id !== 'number')) return null;
+  return {
+    ...value,
+    id: String(value.id),
+    status: historyText(value.status, 'unknown'),
+    created_at: historyDate(value.created_at),
+    pickup_address: historyText(value.pickup_address, 'Адрес подачи не указан'),
+    destination_address: historyText(value.destination_address, 'Адрес назначения не указан'),
+    driver_id: historyText(value.driver_id, '') || null,
+    price_rub: historyNumber(value.price_rub),
+    estimated_price_rub: historyNumber(value.estimated_price_rub),
+    offer_expires_at: historyDate(value.offer_expires_at)
+  };
+};
 const TRIP_PROGRESS = [
   { status: 'new', label: 'Поиск водителя' },
   { status: 'accepted', label: 'Водитель назначен' },
@@ -830,7 +863,7 @@ export default function LadyGoApp() {
         .select('*').eq('passenger_id', passengerId)
         .order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
-      const rows = Array.isArray(data) ? data.filter(o => o && typeof o === 'object' && o.id) : [];
+      const rows = Array.isArray(data) ? data.map(normalizeHistoryOrder).filter(Boolean) : [];
       const terminalOrders = rows.filter(o => ['completed','cancelled','declined'].includes(o?.status));
       const active = rows.find(o => !cancelledOrderIdsRef.current.has(o.id) && ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
       setOrders(terminalOrders);
@@ -1018,7 +1051,7 @@ export default function LadyGoApp() {
     const channel = supabase.channel('ladygo-passenger-orders-' + session.user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders',
         filter: 'passenger_id=eq.' + session.user.id }, payload => {
-        const row = payload?.new;
+        const row = normalizeHistoryOrder(payload?.new);
         if (row?.id && row.passenger_id === session.user.id) {
           if (['new','accepted','arrived','in_progress'].includes(row.status)) {
             setActiveOrder(row);
@@ -1952,7 +1985,7 @@ export default function LadyGoApp() {
       if (freezeResult.error) throw freezeResult.error;
       setDriverFreeze(freezeResult.data || null);
       const safeOrders = Array.isArray(driverOrdersResult.data)
-        ? driverOrdersResult.data.filter(order => order && typeof order === 'object' && order.id)
+        ? driverOrdersResult.data.map(normalizeHistoryOrder).filter(Boolean)
         : [];
       setDriverOrders(safeOrders);
       setDriverEarnings(earningsResult.data || { amount_rub: 0, reset_at: null });
@@ -3104,7 +3137,7 @@ export default function LadyGoApp() {
           const driverStats = o.driver_id ? driverRatingStats[o.driver_id] : null;
           const canRate = o.status === 'completed' && o.driver_id && !ratedOrderIds.includes(o.id);
           return <View key={o.id} style={st.orderCard}>
-            <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || String(o.status || 'Статус неизвестен')} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{o.created_at && Number.isFinite(new Date(o.created_at).getTime()) ? new Date(o.created_at).toLocaleDateString('ru-RU') : 'Дата не указана'}</Text></View>
+            <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || historyText(o.status, 'Статус неизвестен')} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{o.created_at && Number.isFinite(new Date(o.created_at).getTime()) ? new Date(o.created_at).toLocaleDateString('ru-RU') : 'Дата не указана'}</Text></View>
             <Text style={st.orderAddress}>● {String(o.pickup_address || 'Адрес подачи не указан')}</Text>
             <Text style={st.orderAddress}>● {String(o.destination_address || 'Адрес назначения не указан')}</Text>
             <View style={st.rowBetween}>
@@ -3329,10 +3362,10 @@ export default function LadyGoApp() {
             <StatusPill label={order.offer_id?'Новое предложение':STATUS[order.status]||order.status} tone={order.offer_id?'warning':order.status==='completed'?'success':'neutral'}/>
             <Text style={st.orderDate}>{order.created_at?new Date(order.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
           </View>
-          <Text style={st.orderAddress}>● {order.pickup_address}</Text>
-          <Text style={st.orderAddress}>● {order.destination_address}</Text>
+          <Text style={st.orderAddress}>● {historyText(order.pickup_address, 'Адрес подачи не указан')}</Text>
+          <Text style={st.orderAddress}>● {historyText(order.destination_address, 'Адрес назначения не указан')}</Text>
           {order.driver_id === session.user.id && order.status === 'completed' && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
-          <Text style={st.muted}>{order.offer_expires_at?'Предложение до '+new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'ID '+String(order.id).slice(0,8)}</Text>
+          <Text style={st.muted}>{order.offer_expires_at && historyDate(order.offer_expires_at) ? 'Предложение до ' + new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'ID ' + String(order.id).slice(0,8)}</Text>
           {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ backgroundColor:'#E8F5EC', borderRadius:13, padding:12, marginTop:8, marginBottom:4, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
             <Text style={{ color:P.ink, fontSize:13, fontWeight:'800' }}>Стоимость поездки</Text>
             <Text style={{ color:P.green, fontSize:21, fontWeight:'900' }}>{fmt(order.price_rub || order.estimated_price_rub || 0)}</Text>
