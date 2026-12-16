@@ -111,7 +111,7 @@ assert.equal(config.expo.version, packageJson.version, 'Target version matches t
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
 assert.equal(config.expo.version, '2.0.35', 'LadyGo release version is 2.0.35');
-assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo Status screen render failed:'), 'Status screen render failures are isolated and logged instead of crashing the app');
+assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo screen render failed ('), 'Passenger and driver screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
 assert.ok(app.includes('trafficVisible={false}'), 'Yandex map disables green traffic overlay so the route remains visually distinct');
