@@ -52,5 +52,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.ladygo_admin_remove_driver(uuid) from public;
+revoke all on function public.ladygo_admin_remove_driver(uuid) from public, anon;
 grant execute on function public.ladygo_admin_remove_driver(uuid) to authenticated;
