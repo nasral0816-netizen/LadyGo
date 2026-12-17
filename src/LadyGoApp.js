@@ -2852,6 +2852,7 @@ export default function LadyGoApp() {
   const authoritativeKm = Number(quote?.breakdown?.route_km) || Number(routeInfo?.km) || 0;
   const authoritativeMinutes = Number(quote?.breakdown?.route_min) || Number(routeInfo?.minutes) || 0;
   const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+  // Only nonterminal orders keep the trip-only screen; completed and cancelled orders always return to history.
   const passengerHasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
   const waitingElapsedSeconds = activeOrder?.status === 'arrived' && activeOrder?.arrived_at
     ? Math.max(0, Math.floor((waitingClockNow - new Date(activeOrder.arrived_at).getTime()) / 1000)) : 0;
