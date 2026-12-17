@@ -218,7 +218,7 @@ assert.ok(farePrivacyMigration.includes('У вас уже есть активн�
 assert.ok(farePrivacyMigration.includes('drivers cannot read city tariff prices') && farePrivacyMigration.includes('drivers cannot read legacy tariff prices') && farePrivacyMigration.includes('drivers cannot read active assignment quotes') && farePrivacyMigration.includes('ladygo_driver_has_active_assignment'), 'Driver role cannot inspect tariff tables or prior price quotes while assigned to a trip');
 assert.ok(farePrivacyMigration.includes('ladygo_notify_order_change') && !farePrivacyMigration.includes('Стоимость поездки: '), 'Trip notifications never include an unfinished fare, including same-account passenger/driver edge cases');
 assert.ok(pricingService.includes('if(action==="quote")') && pricingService.includes('pendingOffer.data||activeTrip.data'), 'Pricing quote API blocks driver price lookups while an offer or trip is active');
-assert.ok(pricingService.includes('if(waitOrder)return json({ok:true,status:"wait_adjusted"})'), 'Driver wait recalculation never returns the fare or pricing breakdown');
+assert.ok(pricingService.includes('return json({ok:true,status:"wait_adjusted"})') && !pricingService.includes('return json({ok:true,status:"wait_adjusted",price_rub:'), 'Driver wait recalculation never returns the fare or pricing breakdown');
 assert.ok(packageJson.scripts?.['test:smoke'], 'Smoke test script is registered');
 const shiftCleanup = app.slice(app.indexOf("if (profile?.role !== 'driver' || !session?.user?.id || !driverOnline || !supabase) return;"), app.indexOf("  }, [profile?.role, session?.user?.id, driverOnline]);"));
 assert.ok(shiftCleanup.includes('Promise.resolve().then(() => supabase.rpc('), 'Driver shift cleanup wraps Supabase RPC in a native Promise');
