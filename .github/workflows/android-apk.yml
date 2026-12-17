@@ -65,32 +65,23 @@ jobs:
       - name: Run LadyGo source smoke tests
         run: npm run test:smoke
 
-      - name: Cache Python build tools
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-ladygo-pip-cairosvg-pillow-v1
-
-      - name: Render LadyGo launcher and adaptive icons
+      - name: Verify committed LadyGo launcher and adaptive icons
         run: |
           python3 - <<'PY'
-          try:
-              import cairosvg
-              from PIL import Image
-          except ImportError:
-              import subprocess, sys
-              subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--quiet', 'cairosvg', 'pillow'])
-              import cairosvg
-              from PIL import Image
-          import cairosvg
-          from PIL import Image
-          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='icon.png', output_width=1024, output_height=1024)
-          cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='/tmp/ladygo-adaptive.png', output_width=720, output_height=720)
-          foreground = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
-          emblem = Image.open('/tmp/ladygo-adaptive.png').convert('RGBA')
-          foreground.alpha_composite(emblem, ((1024-emblem.width)//2, (1024-emblem.height)//2))
-          foreground.save('adaptive-icon.png')
-          print('LadyGo launcher/adaptive icons rendered')
+          from pathlib import Path
+          import struct
+
+          for filename in ('icon.png', 'adaptive-icon.png'):
+              path = Path(filename)
+              if not path.is_file():
+                  raise SystemExit(f'Missing required LadyGo icon: {filename}')
+              data = path.read_bytes()
+              if len(data) < 24 or data[:8] != b'\\x89PNG\\r\\n\\x1a\\n':
+                  raise SystemExit(f'Invalid PNG icon: {filename}')
+              width, height = struct.unpack('>II', data[16:24])
+              if width < 256 or height < 256:
+                  raise SystemExit(f'Icon resolution is too small: {filename} ({width}x{height})')
+              print(f'{filename}: verified {width}x{height}')
           PY
 
       - name: Verify Render Supabase gateway before publishing
