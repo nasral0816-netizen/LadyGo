@@ -94,7 +94,78 @@ begin
 end;
 $function$;
 
+revoke execute on function public.ladygo_create_order_from_quote(
+  text,text,double precision,double precision,double precision,double precision,
+  text,uuid,text,jsonb
+) from public, anon;
 grant execute on function public.ladygo_create_order_from_quote(
   text,text,double precision,double precision,double precision,double precision,
   text,uuid,text,jsonb
 ) to authenticated;
+
+
+-- Driver order payloads are deliberately curated JSON rather than SELECT *.
+-- Include the ordered waypoints so driver routing can follow the same itinerary.
+create or replace function public.ladygo_get_driver_orders()
+returns setof jsonb
+language plpgsql
+stable
+security definer
+set search_path to ''
+as $function$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.profiles p
+    join public.driver_applications da on da.user_id = p.id and da.status = 'approved'
+    join public.driver_profiles dp on dp.driver_id = p.id
+    where p.id = auth.uid() and p.role = 'driver'
+  ) then
+    raise exception 'Only verified drivers can read driver trip data';
+  end if;
+
+  return query
+  select jsonb_build_object(
+    'id', o.id,
+    'driver_id', o.driver_id,
+    'pickup_address', o.pickup_address,
+    'destination_address', o.destination_address,
+    'pickup_lat', o.pickup_lat,
+    'pickup_lng', o.pickup_lng,
+    'destination_lat', o.destination_lat,
+    'destination_lng', o.destination_lng,
+    'route_stops', o.route_stops,
+    'requested_for', o.requested_for,
+    'notes', o.notes,
+    'status', o.status,
+    'created_at', o.created_at,
+    'arrived_at', o.arrived_at,
+    'started_at', o.started_at,
+    'completed_at', o.completed_at,
+    'cancelled_at', o.cancelled_at,
+    'cancellation_reason', o.cancellation_reason,
+    'tariff_id', o.tariff_id,
+    'payment_method', o.payment_method,
+    'scheduled_at', o.scheduled_at,
+    'stops', o.stops,
+    'service_type', o.service_type,
+    'door_to_door', o.door_to_door,
+    'price_rub', case when o.driver_id = auth.uid()
+      and o.status in ('accepted','arrived','in_progress','completed') then coalesce(o.price_rub,o.estimated_price_rub)
+      else null end,
+    'offer_id', offer.id,
+    'offer_expires_at', offer.expires_at
+  )
+  from public.orders o
+  left join lateral (
+    select oo.id, oo.expires_at
+    from public.order_offers oo
+    where oo.order_id = o.id and oo.driver_id = auth.uid()
+      and oo.status = 'pending' and oo.expires_at > now()
+    order by oo.offered_at desc limit 1
+  ) offer on true
+  where o.driver_id = auth.uid()
+     or (o.driver_id is null and o.status = 'new' and offer.id is not null)
+  order by o.created_at desc
+  limit 50;
+end;
+$function$;
