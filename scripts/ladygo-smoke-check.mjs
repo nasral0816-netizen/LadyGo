@@ -95,9 +95,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.20', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 135, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.20', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.23', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 138, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.23', 'Package and Expo versions match');
 assert.ok(app.includes("const passengerWorkspace = profile?.role === 'passenger' || (profile?.role === 'driver' && tab !== 'driver')") && app.includes("&& passengerWorkspace && (!passengerHasActiveTrip"), 'Driver passenger mode renders active passenger trips instead of a blank screen');
 assert.ok(app.includes("ladygo-own-profile-") && app.includes("setInterval(refreshRole, 12000)") && app.includes("setDriverOrders([])"), 'Role revocation syncs immediately through Realtime and is recovered by bounded polling');
 assert.ok(app.includes("(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip))") && app.includes("!passengerHasActiveTrip ? <StatusScreenBoundary key=\"passenger-history-safe\"") && app.includes("История пока пуста") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes('screenLabel="passenger-history"') && app.includes('screenLabel="shared-history"') && app.includes('const historyRows = useMemo'), 'Passenger and staff history screens always render a guarded empty state');
