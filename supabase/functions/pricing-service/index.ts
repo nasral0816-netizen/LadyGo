@@ -99,7 +99,7 @@ Deno.serve(async req=>{
       waitingConfig=fallback.data;
     }
     const freeWaitMinutes=waitingConfig?n(waitingConfig.free_wait_min):2;
-    const ratePerMinute=waitingConfig?n(waitingConfig.wait_per_min_rub):15;
+    const ratePerMinute=waitingConfig?n(waitingConfig.wait_per_min_rub):7;
     const elapsedMinutes=Math.max(0,(Date.now()-new Date(order.arrived_at).getTime())/60000);
     const waitCost=Math.ceil(Math.max(0,elapsedMinutes-freeWaitMinutes))*ratePerMinute;
     const previousWaitCost=n(previousBreakdown.wait_cost);
