@@ -889,6 +889,54 @@ export default function LadyGoApp() {
     setPhone(data?.phone || u.user_metadata?.phone || '');
   }, []);
 
+  // Keep the signed-in workspace in sync with admin role changes. Realtime is
+  // the fast path; bounded polling is the fallback if a device misses an event.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return;
+    let alive = true;
+    let requestInFlight = false;
+    const applyProfile = row => {
+      if (!alive || !row) return;
+      if (profile?.role === 'driver' && row.role !== 'driver') {
+        setDriverOnline(false);
+        setIncomingOffer(null);
+        setDriverOrders([]);
+        setTab(current => current === 'driver' ? 'ride' : current);
+      }
+      setProfile(current => {
+        if (current && current.role === row.role && current.phone === row.phone) return current;
+        return { ...(current || {}), ...row };
+      });
+    };
+    const refreshRole = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const { data, error } = await supabase.from('profiles')
+          .select('id,role,phone,email').eq('id', userId).maybeSingle();
+        if (error) throw error;
+        if (alive && data) applyProfile(data);
+      } catch (error) {
+        console.warn('LadyGo profile role refresh failed:', error?.message || error);
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    const channel = supabase.channel('ladygo-own-profile-' + userId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'id=eq.' + userId }, payload => {
+        if (payload?.new?.id === userId) applyProfile(payload.new);
+        else void refreshRole();
+      }).subscribe();
+    const poll = setInterval(refreshRole, 12000);
+    void refreshRole();
+    return () => {
+      alive = false;
+      clearInterval(poll);
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id, profile?.role]);
+
   const ordersLoadPromiseRef = useRef(null);
   const loadOrders = useCallback(async () => {
     const passengerId = session?.user?.id;
@@ -2946,6 +2994,8 @@ export default function LadyGoApp() {
   const arrivalLabel = authoritativeMinutes ? new Date(Date.now() + authoritativeMinutes * 60000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
   // Only nonterminal orders keep the trip-only screen; completed and cancelled orders always return to history.
   const passengerHasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
+  // Driver accounts may switch to the passenger workspace without changing their server role.
+  const passengerWorkspace = profile?.role === 'passenger' || (profile?.role === 'driver' && tab === 'ride');
   const waitingElapsedSeconds = activeOrder?.status === 'arrived' && activeOrder?.arrived_at
     ? Math.max(0, Math.floor((waitingClockNow - new Date(activeOrder.arrived_at).getTime()) / 1000)) : 0;
   const waitingElapsedMinutes = waitingElapsedSeconds / 60;
@@ -3222,7 +3272,7 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && profile?.role === 'passenger' && (!passengerHasActiveTrip ? <StatusScreenBoundary key="passenger-history-safe" screenLabel="passenger-history">
+    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && passengerWorkspace && (!passengerHasActiveTrip ? <StatusScreenBoundary key="passenger-history-safe" screenLabel="passenger-history">
       <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{gap:5,marginBottom:16}}>
           <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
