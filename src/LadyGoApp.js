@@ -246,7 +246,8 @@ const translateError = error => {
   if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
   if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
   if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
-  if (/duplicate key|unique constraint|orders_one_active_per_passenger_idx/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
+  if (/orders_one_active_per_passenger_idx|у вас уже есть активн(?:ый пассажирский заказ|ая поездка)/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
+  if (error?.code === '23505' || /duplicate key|unique constraint/.test(message)) return 'Такая заявка или запись уже существует. Обнови экран и проверь её статус.';
   if (/only verified drivers can change availability/.test(message)) return 'Профиль водителя ещё не подтверждён администратором. После одобрения можно будет выйти на линию.';
   if (/valid gps coordinates are required/.test(message)) return 'Не удалось получить точные координаты. Проверь разрешение на геолокацию и попробуй снова.';
   if (/permission denied|not allowed|unauthorized|forbidden|jwt/.test(message)) return 'Недостаточно прав для этого действия. Перезайди в аккаунт и попробуй снова.';
@@ -2062,7 +2063,33 @@ export default function LadyGoApp() {
       setMyApplication(data || { status: 'pending' });
       Alert.alert('Заявка отправлена', 'Она появится в панели администратора после обновления.');
       setTab('profile');
-    } catch (e) { Alert.alert('Не удалось отправить заявку', translateError(e)); }
+    } catch (e) {
+      const isDuplicate = e?.code === '23505' || /duplicate key|unique constraint/i.test(String(e?.message || ''));
+      if (isDuplicate) {
+        try {
+          const { data: existingApplication, error: lookupError } = await supabase.from('driver_applications')
+            .select('*').eq('user_id', session.user.id)
+            .order('created_at', { ascending: false }).limit(1).maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existingApplication) {
+            setMyApplication(existingApplication);
+            setTab('profile');
+            const statusMessage = existingApplication.status === 'pending'
+              ? 'Твоя заявка уже находится на проверке. Повторно отправлять её не нужно.'
+              : existingApplication.status === 'approved'
+                ? 'Твоя заявка уже одобрена. Перейди в меню водителя.'
+                : existingApplication.status === 'rejected'
+                  ? 'Предыдущая заявка отклонена. Обратись в поддержку, чтобы уточнить возможность повторной подачи.'
+                  : 'Заявка для этого аккаунта уже существует. Проверь её статус в профиле.';
+            Alert.alert('Заявка уже существует', statusMessage);
+            return;
+          }
+        } catch (lookupError) {
+          console.warn('LadyGo duplicate application lookup failed:', lookupError?.message || lookupError);
+        }
+      }
+      Alert.alert('Не удалось отправить заявку', translateError(e));
+    }
     finally { setApplicationSaving(false); }
   };
 
@@ -3678,10 +3705,16 @@ export default function LadyGoApp() {
             </TouchableOpacity>
           </View>}
           {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]} accessibilityRole="button" accessibilityLabel="Начать ожидание пассажира"><Text style={[st.primaryText,{fontSize:14,lineHeight:18,flexShrink:1,width:'100%',textAlign:'center'}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Начать ожидание</Text></TouchableOpacity>}
-          {order.status==='arrived' && <View style={{backgroundColor:'#EAF8F1',borderRadius:13,padding:12,marginTop:8,gap:5}}>
-            <Text style={{color:P.ink,fontSize:13,fontWeight:'900'}}>Ожидание пассажира: {Math.floor(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds/60)}:{String(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds%60).padStart(2,'0')}</Text>
-            <Text style={{color:P.muted,fontSize:11}}>Первые 2 минуты бесплатно · далее 15 ₽ за каждую начатую минуту.</Text>
-            <Text style={{color:P.green,fontSize:13,fontWeight:'900'}}>Доплата за ожидание: {fmt(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).chargeRub)}</Text>
+          {order.status==='arrived' && <View style={{backgroundColor:'#EAF8F1',borderColor:'#B9E5D0',borderWidth:1,borderRadius:15,padding:14,marginTop:8,gap:7}}>
+            <Text style={{color:P.muted,fontSize:11,fontWeight:'900',letterSpacing:0.7}}>ВРЕМЯ ОЖИДАНИЯ ПАССАЖИРА</Text>
+            <Text style={{color:P.green,fontSize:34,lineHeight:40,fontWeight:'900',fontVariant:['tabular-nums']}}>{Math.floor(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds/60)}:{String(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds%60).padStart(2,'0')}</Text>
+            <Text style={{color:P.muted,fontSize:12}}>Отсчёт идёт каждую секунду. Первые 2 минуты бесплатно.</Text>
+            <View style={{height:1,backgroundColor:'#CFE6D7',marginVertical:2}}/>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+              <Text style={{color:P.ink,fontSize:12,fontWeight:'800'}}>Доплата за ожидание</Text>
+              <Text style={{color:P.green,fontSize:17,fontWeight:'900'}}>{fmt(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).chargeRub)}</Text>
+            </View>
+            <Text style={{color:P.muted,fontSize:11}}>После бесплатных 2 минут — 15 ₽ за каждую начатую минуту.</Text>
           </View>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
