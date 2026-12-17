@@ -2770,7 +2770,7 @@ export default function LadyGoApp() {
       setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination, ...destinationStops.map(stop => stop.point)], route_stops: destinationStops.map(stop => ({ ...stop.point, address: stop.address })) }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination, ...destinationStops.map(stop => stop.point)], route_stops: destinationStops.length ? [destination, ...destinationStops.slice(0, -1).map(stop => stop.point)].map((point, index) => ({ ...point, address: [destinationText, ...destinationStops.map(stop => stop.address)][index] })) : [] }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
