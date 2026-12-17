@@ -3273,7 +3273,7 @@ export default function LadyGoApp() {
             </TouchableOpacity>
             <TouchableOpacity onPress={()=>setDestinationStops(current=>current.filter((_,i)=>i!==index))} style={{padding:8}}><Text style={{color:'#D65B43',fontSize:20,fontWeight:'800'}}>×</Text></TouchableOpacity>
           </View>)}
-          {destinationStops.length<4 && <TouchableOpacity onPress={()=>{setDestinationStops(current=>[...current,{point:null,address:''}]);setSearchField('stop:'+destinationStops.length);setQuery('');}} style={{alignSelf:'flex-start',marginLeft:35,paddingVertical:9,paddingHorizontal:12,borderRadius:11,backgroundColor:'#EFF6F0'}}>
+          {destinationStops.length<4 && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Добавить точку маршрута" onPress={()=>{setDestinationStops(current=>[...current,{point:null,address:''}]);setSearchField('stop:'+destinationStops.length);setQuery('');}} style={{alignSelf:'flex-start',marginLeft:35,paddingVertical:9,paddingHorizontal:12,borderRadius:11,backgroundColor:'#EFF6F0'}}>
             <Text style={{color:P.green,fontWeight:'900',fontSize:12}}>＋ Добавить остановку</Text>
           </TouchableOpacity>}
         </View>
