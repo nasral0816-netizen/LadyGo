@@ -1,0 +1,1 @@
+Trigger Android APK rebuild after expanding Maven mirror coverage to all Expo and React Native Gradle included builds.
