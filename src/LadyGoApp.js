@@ -192,7 +192,7 @@ const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 const getWaitingMetrics = (arrivedAt, now = Date.now()) => {
   const startedAt = Date.parse(arrivedAt || '');
   const seconds = Number.isFinite(startedAt) ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  return { seconds, chargeRub: Math.ceil(Math.max(0, seconds / 60 - 2)) * 15 };
+  return { seconds, chargeRub: Math.ceil(Math.max(0, seconds / 60 - 2)) * 7 };
 };
 
 // Older app builds stored a few driver photos as full Storage URLs instead of
@@ -3392,7 +3392,7 @@ export default function LadyGoApp() {
         {activeOrder.status === 'arrived' && <View style={{ backgroundColor: '#E8F5EC', borderRadius: 16, padding: 14, gap: 5 }}>
           <Text style={{ color: P.green, fontSize: 18, fontWeight: '900' }}>Водитель ожидает вас</Text>
           <Text style={{ color: P.ink, fontSize: 13, fontWeight: '800' }}>Ожидание: {Math.floor(waitingElapsedSeconds/60)}:{String(waitingElapsedSeconds%60).padStart(2,'0')}</Text>
-          <Text style={{ color: P.muted, fontSize: 11 }}>Первые 2 минуты бесплатно · далее 15 ₽ за каждую начатую минуту.</Text>
+          <Text style={{ color: P.muted, fontSize: 11 }}>Первые 2 минуты бесплатно · далее 7 ₽ за каждую начатую минуту.</Text>
           <Text style={{ color: P.green, fontSize: 13, fontWeight: '900' }}>Доплата за ожидание: {fmt(waitingChargeRub)}</Text>
         </View>}
         <View style={[st.orderCard,{backgroundColor:'#F4F8F5'}]}>
@@ -3700,7 +3700,7 @@ export default function LadyGoApp() {
               <Text style={{color:P.ink,fontSize:12,fontWeight:'800'}}>Доплата за ожидание</Text>
               <Text style={{color:P.green,fontSize:17,fontWeight:'900'}}>{fmt(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).chargeRub)}</Text>
             </View>
-            <Text style={{color:P.muted,fontSize:11}}>После бесплатных 2 минут — 15 ₽ за каждую начатую минуту.</Text>
+            <Text style={{color:P.muted,fontSize:11}}>После бесплатных 2 минут — 7 ₽ за каждую начатую минуту.</Text>
           </View>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
