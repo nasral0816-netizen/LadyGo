@@ -182,7 +182,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --daemon --build-cache --parallel --max-workers=2
+        run: ./gradlew assembleRelease --daemon --build-cache --parallel --max-workers=4
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
         shell: bash
