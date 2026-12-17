@@ -1906,29 +1906,14 @@ export default function LadyGoApp() {
 
   const loadAdminTickets = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
-    const { data, error } = await supabase.from('support_tickets').select('id,user_id,subject,message,status,admin_reply,created_at,updated_at').order('created_at', { ascending: false }).limit(100);
-    if (error) { Alert.alert('Не удалось загрузить обращения', translateError(error)); return; }
-    const tickets = data || [];
-    const userIds = [...new Set(tickets.map(ticket => ticket.user_id).filter(Boolean))];
-    if (!userIds.length) { setAdminTickets(tickets); return; }
-    const [profilesResult, applicationsResult, driverProfilesResult] = await Promise.all([
-      supabase.from('profiles').select('id,phone,email').in('id', userIds),
-      supabase.from('driver_applications').select('user_id,phone,full_name').in('user_id', userIds).order('created_at',{ascending:false}),
-      supabase.from('driver_profiles').select('driver_id,phone,display_name').in('driver_id', userIds)
-    ]);
-    if (profilesResult.error) console.warn('Support sender profile lookup failed:', profilesResult.error.message);
-    if (applicationsResult.error) console.warn('Support sender application lookup failed:', applicationsResult.error.message);
-    if (driverProfilesResult.error) console.warn('Support sender driver profile lookup failed:', driverProfilesResult.error.message);
-    const profileById = new Map((profilesResult.data || []).map(row => [row.id,row]));
-    const driverById = new Map((driverProfilesResult.data || []).map(row => [row.driver_id,row]));
-    const applicationById = new Map();
-    for (const row of applicationsResult.data || []) if (!applicationById.has(row.user_id)) applicationById.set(row.user_id,row);
-    setAdminTickets(tickets.map(ticket => {
-      const account = profileById.get(ticket.user_id) || {};
-      const driver = driverById.get(ticket.user_id) || {};
-      const application = applicationById.get(ticket.user_id) || {};
-      return { ...ticket, sender_phone: account.phone || driver.phone || application.phone || '', sender_name: driver.display_name || application.full_name || account.full_name || account.display_name || '', sender_email: account.email || '' };
-    }));
+    try {
+      const { data, error } = await supabase.rpc('ladygo_admin_list_support_tickets');
+      if (error) throw error;
+      setAdminTickets(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.warn('LadyGo admin support inbox failed:', error?.message || error);
+      Alert.alert('Не удалось загрузить обращения', translateError(error));
+    }
   }, [profile?.role]);
 
   const submitSupportTicket = async () => {
@@ -1953,7 +1938,10 @@ export default function LadyGoApp() {
 
   const setSupportTicketStatus = async (ticket, status) => {
     try {
-      const { error } = await supabase.from('support_tickets').update({ status, updated_at: new Date().toISOString() }).eq('id', ticket.id);
+      const dbStatus = status === 'closed' || status === 'resolved' ? 'resolved' : status === 'in_progress' ? 'in_progress' : 'open';
+      const { error } = await supabase.rpc('ladygo_admin_update_support_ticket', {
+        p_ticket_id: ticket.id, p_status: dbStatus, p_admin_reply: null
+      });
       if (error) throw error;
       await loadAdminTickets();
     } catch (e) { Alert.alert('Не удалось обновить обращение', translateError(e)); }
@@ -1966,11 +1954,9 @@ export default function LadyGoApp() {
       return;
     }
     try {
-      const { error } = await supabase.from('support_tickets').update({
-        admin_reply: reply,
-        status: 'closed',
-        updated_at: new Date().toISOString()
-      }).eq('id', ticket.id);
+      const { error } = await supabase.rpc('ladygo_admin_update_support_ticket', {
+        p_ticket_id: ticket.id, p_status: 'resolved', p_admin_reply: reply
+      });
       if (error) throw error;
       setAdminReplyDrafts(current => ({ ...current, [ticket.id]: '' }));
       await loadAdminTickets();
@@ -3558,7 +3544,7 @@ export default function LadyGoApp() {
       {adminSection==='support' && <>
         <View style={[st.rowBetween, { flexWrap: 'wrap', alignItems: 'flex-start', rowGap: 6 }]}><Text style={[st.heading, { flex: 1, minWidth: 0, flexShrink: 1 }]}>Обращения пользователей</Text><TouchableOpacity style={{ flexShrink: 0, paddingLeft: 8 }} onPress={loadAdminTickets}><Text style={st.refreshText}>Обновить</Text></TouchableOpacity></View>
         {adminTickets.length===0 ? <View style={st.emptyCard}><Text style={st.heading}>Обращений пока нет</Text></View> : adminTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
-          <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
+          <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='resolved'?'Закрыто':ticket.status==='in_progress'?'В работе':'Открыто'}</Text></View>
           <Text style={st.adminDate}>{new Date(ticket.created_at).toLocaleString('ru-RU')} · ID {String(ticket.user_id).slice(0,8)}</Text>
           <Text style={st.adminDetail}>Телефон отправителя: {ticket.sender_phone || 'Не указан в профиле'}</Text>
           {ticket.sender_name ? <Text style={st.adminDetail}>Пользователь: {ticket.sender_name}</Text> : null}
@@ -3566,7 +3552,7 @@ export default function LadyGoApp() {
           <Text style={st.adminDetail}>{ticket.message}</Text>
           <TextInput style={[st.phoneInput,{minHeight:72,textAlignVertical:'top'}]} value={adminReplyDrafts[ticket.id] ?? ticket.admin_reply ?? ''} onChangeText={value=>setAdminReplyDrafts(current=>({...current,[ticket.id]:value}))} placeholder="Ответ пользователю…" multiline maxLength={2000}/>
           <TouchableOpacity style={st.adminApprove} onPress={()=>saveSupportReply(ticket)}><Text style={st.adminActionText}>Сохранить ответ и закрыть</Text></TouchableOpacity>
-          <TouchableOpacity style={ticket.status==='open'?st.adminReject:st.adminApprove} onPress={()=>setSupportTicketStatus(ticket,ticket.status==='open'?'closed':'open')}><Text style={ticket.status==='open'?st.adminRejectText:st.adminActionText}>{ticket.status==='open'?'Закрыть без ответа':'Открыть снова'}</Text></TouchableOpacity>
+          <TouchableOpacity style={ticket.status==='open'?st.adminReject:st.adminApprove} onPress={()=>setSupportTicketStatus(ticket,ticket.status==='resolved'?'open':'resolved')}><Text style={ticket.status==='open'?st.adminRejectText:st.adminActionText}>{ticket.status==='resolved'?'Открыть снова':'Закрыть без ответа'}</Text></TouchableOpacity>
         </View>)}
       </>}
       {adminSection==='orders' && <>
