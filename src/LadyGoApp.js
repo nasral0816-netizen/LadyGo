@@ -2349,10 +2349,10 @@ export default function LadyGoApp() {
     setAuthFinalizing(true);
     try {
       const result = register
-        ? await supabase.auth.signUp({ email: authEmail, password, options: { data: { phone: phoneDigits } } })
+        ? await supabase.auth.signUp({ email: authEmail, password, options: { data: { phone: phoneDigits, legal_terms_version: LEGAL_TERMS_VERSION, legal_privacy_version: LEGAL_PRIVACY_VERSION, legal_accepted_at: new Date().toISOString(), legal_platform: Platform.OS, legal_app_version: Constants.expoConfig?.version || null } } })
         : await supabase.auth.signInWithPassword({ email: authEmail, password });
       if (result.error) throw result.error;
-      if (result.data?.session?.user?.id) {
+      if (!register && result.data?.session?.user?.id) {
         const { error: consentError } = await supabase.from('user_legal_acceptances').insert({
           user_id: result.data.session.user.id,
           terms_version: LEGAL_TERMS_VERSION,
@@ -2856,7 +2856,7 @@ export default function LadyGoApp() {
   const waitingElapsedSeconds = activeOrder?.status === 'arrived' && activeOrder?.arrived_at
     ? Math.max(0, Math.floor((waitingClockNow - new Date(activeOrder.arrived_at).getTime()) / 1000)) : 0;
   const waitingElapsedMinutes = waitingElapsedSeconds / 60;
-  const waitingChargeRub = activeOrder?.status === 'arrived'
+  const waitingChargeRub = activeOrder?.status === 'arrived' && !(Number(activeOrder?.pricing_breakdown?.wait_cost) > 0)
     ? Math.ceil(Math.max(0, waitingElapsedMinutes - 2)) * 15 : 0;
   const tripBaseFareRub = Math.max(0, Number(activeOrder?.price_rub ?? activeOrder?.estimated_price_rub ?? 0) || 0);
   const passengerDisplayedFare = tripBaseFareRub + waitingChargeRub;
@@ -2912,7 +2912,7 @@ export default function LadyGoApp() {
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>1. Перед отправкой заказа пассажир видит рассчитанную стоимость маршрута и выбранный тариф. Сумма отображается в приложении на протяжении поездки.</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>2. После нажатия водителем «Я на месте» первые 2 минуты ожидания бесплатны. Начиная с третьей минуты взимается 15 ₽ за каждую начатую минуту. Доплата рассчитывается сервером и включается в итоговую сумму до начала движения.</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>3. Пассажир обязан указать корректные адреса, быть доступным по телефону и проверить автомобиль и водителя перед посадкой. Изменение маршрута согласуется с водителем и может изменить стоимость.</Text>
-          <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>4. Отмена заказа фиксируется в истории. При отмене после прибытия водителя фактически возникшее ожидание может быть отражено в расчёте согласно правилам сервиса.</Text>
+          <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>4. Отмена заказа фиксируется в истории. Если заказ отменён, плата за ожидание не добавляется к стоимости завершённой поездки.</Text>
           <Text style={{color:P.ink,fontSize:13,fontWeight:'900',marginTop:4}}>Политика конфиденциальности</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>LadyGo обрабатывает данные аккаунта, контакты, адреса, заказы и геолокацию для авторизации, подбора водителя, выполнения поездки, поддержки и безопасности. Необходимые сведения о заказе и точках маршрута доступны назначенному водителю и уполномоченным администраторам. Технические данные хранятся в инфраструктуре сервиса; пользователь может направить запрос по вопросам своих данных через поддержку.</Text>
           <Text style={{color:P.muted,fontSize:10}}>Версии документов: {LEGAL_TERMS_VERSION}.</Text>
