@@ -131,8 +131,8 @@ jobs:
               mirror_repo = 'maven { url "' + mirror_url + '" }'
               if mirror_url not in content:
                   content, count = re.subn(
-                      r"(pluginManagement\\s*\\{\\s*repositories\\s*\\{)",
-                      r"\\1\\n        " + mirror_repo,
+                      r"(pluginManagement\s*\{\s*repositories\s*\{)",
+                      r"\1\n        " + mirror_repo,
                       content,
                       count=1
                   )
