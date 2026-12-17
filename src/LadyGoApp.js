@@ -485,7 +485,7 @@ class StatusScreenBoundary extends React.Component {
   }
 }
 
-function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true, onMapTouchStart, onMapTouchEnd }) {
+function MapPanel({ pickup, destination, destinationStops = [], route, onLocate, onPickDestination, pickingDestination, driverLocation, mapHeight, allowPickDestination = true, onMapTouchStart, onMapTouchEnd }) {
   const cameraRef = useRef(null);
   const [zoom, setZoom] = useState(15);
   const [is3D, setIs3D] = useState(false);
@@ -498,6 +498,12 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
   })).filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180) : [];
   const validRoute = suppliedRoute.length > 1 ? suppliedRoute : nativeRoute;
+  const validStops = Array.isArray(destinationStops) ? destinationStops.map(stop => stop?.point || stop)
+    .map(point => ({ latitude: Number(point?.latitude), longitude: Number(point?.longitude) }))
+    .filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+      && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180) : [];
+  const finalDestination = validStops.length ? validStops[validStops.length - 1] : destination;
+  const intermediatePoints = validStops.length ? [destination, ...validStops.slice(0, -1)] : [];
 
   useEffect(() => {
     if (mapLoadState === 'loaded' || mapLoadState === 'failed') return;
@@ -534,7 +540,8 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
     if (!driverLocation && pickup && destination) {
       cameraRef.current.fitMarkers([
         { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) },
-        { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
+        ...intermediatePoints.map(point => ({ latitude: Number(point.latitude), longitude: Number(point.longitude) })),
+        { latitude: Number(finalDestination.latitude), longitude: Number(finalDestination.longitude) }
       ], { durationSeconds: 0.55, edgePadding: { top: 54, right: 48, bottom: 76, left: 48 } }).catch(() => {});
       return;
     }
@@ -544,7 +551,7 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
       latitude, longitude, zoom: driverLocation ? 16 : zoom, tilt: is3D ? 38 : 0
     }, { durationSeconds: 0.45 }).catch(() => {});
   }, [mapLoadState, mapAttempt, pickup?.latitude, pickup?.longitude, destination?.latitude,
-    destination?.longitude, driverLocation?.latitude, driverLocation?.longitude,
+    destination?.longitude, destinationStops, driverLocation?.latitude, driverLocation?.longitude,
     validRoute.length, is3D]);
 
   const retryMap = () => { setMapLoadState('loading'); setMapAttempt(value => value + 1); };
@@ -590,7 +597,12 @@ function MapPanel({ pickup, destination, route, onLocate, onPickDestination, pic
           <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>А</Text>
         </View>
       </YandexMarker>}
-      {destination && <YandexMarker point={{ latitude: Number(destination.latitude), longitude: Number(destination.longitude) }} identifier="ladygo-destination" zIndex={11}>
+      {intermediatePoints.map((point,index)=><YandexMarker key={'ladygo-route-stop-'+index} point={{ latitude: Number(point.latitude), longitude: Number(point.longitude) }} identifier={'ladygo-route-stop-'+index} zIndex={11+index}>
+        <View style={{ backgroundColor: '#E39A35', borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 32, height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, elevation: 4 }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>{index+2}</Text>
+        </View>
+      </YandexMarker>)}
+      {finalDestination && <YandexMarker point={{ latitude: Number(finalDestination.latitude), longitude: Number(finalDestination.longitude) }} identifier="ladygo-destination" zIndex={20}>
         <View style={{ backgroundColor: '#26382D', borderColor: '#FFFFFF', borderWidth: 3, borderRadius: 16, minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, elevation: 4 }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>Б</Text>
         </View>
@@ -2778,6 +2790,7 @@ export default function LadyGoApp() {
           return;
         }
         setQuote(data);
+        setRoute(Array.isArray(data.route_points) ? data.route_points : []);
         const estimated = data.route_estimated === true || data.breakdown?.route_estimated === true;
         const km = Number(data.breakdown?.route_km);
         const minutes = Number(data.breakdown?.route_min);
@@ -3210,7 +3223,7 @@ export default function LadyGoApp() {
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
     {tab === 'ride' && !passengerHasActiveTrip && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
-      <MapPanel pickup={pickup} destination={destination} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
+      <MapPanel pickup={pickup} destination={destination} destinationStops={destinationStops} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:20,gap:15}]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{alignItems:'center',paddingTop:1,gap:7}}>
           <View style={{width:38,height:4,borderRadius:4,backgroundColor:'#D8E1DA'}}/>
