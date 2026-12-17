@@ -35,6 +35,7 @@ assert.equal(config.expo.android.package, 'com.ladygo.app', 'Android application
 assert.ok(config.expo.plugins.some(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties' && plugin[1]?.android?.minSdkVersion === 28), 'Android minimum SDK is explicitly pinned to API 28 (Android 9)');
 const androidWorkflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 assert.ok(androidWorkflow.includes('test "$MIN_SDK" -ge 28'), 'Release workflow rejects APKs below Android 9');
+assert.ok(androidWorkflow.includes('node_modules/@react-native/gradle-plugin') && androidWorkflow.includes('pluginManagement') && androidWorkflow.includes('maven-central.storage-download.googleapis.com/maven2/'), 'Gradle mirror covers React Native settings-plugin dependencies before buildscript resolution');
 assert.ok(app.includes("action: 'quote'") && app.includes("action: 'create_order'"), 'Quotes and order creation go through pricing-service');
 assert.ok(app.includes('passenger_phone: phone.trim()'), 'Passenger contact phone entered at checkout is sent to the server-side order RPC');
 assert.ok(app.includes('buildRoadRoute') && app.includes("supabase.functions.invoke('pricing-service'") && app.includes("action: 'route'"), 'Passenger and driver road routes use server-side OSRM through pricing-service');
