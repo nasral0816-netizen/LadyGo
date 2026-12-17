@@ -104,8 +104,10 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           android = Path("android")
-          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
+          mirror = 'maven { url "' + mirror_url + '" }'
           changed = []
           for path in android.rglob("*"):
               if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
@@ -114,12 +116,33 @@ jobs:
               count = content.count("mavenCentral()")
               content = content.replace("mavenCentral()", mirror)
               url_count = content.count("https://repo.maven.apache.org/maven2/")
-              content = content.replace("https://repo.maven.apache.org/maven2/", "https://maven-central.storage-download.googleapis.com/maven2/")
+              content = content.replace("https://repo.maven.apache.org/maven2/", mirror_url)
               if count or url_count:
                   path.write_text(content)
                   changed.append(f"{path} (mavenCentral={count}, urls={url_count})")
+
+          # React Native's com.facebook.react.settings plugin is resolved while
+          # Gradle evaluates settings.gradle, before project-level repositories.
+          # Put the Google-hosted Maven Central mirror first in plugin management
+          # so transient 429 responses from repo.maven.apache.org cannot block APK builds.
+          settings = android / "settings.gradle"
+          if settings.exists():
+              content = settings.read_text()
+              mirror_repo = 'maven { url "' + mirror_url + '" }'
+              if mirror_url not in content:
+                  content, count = re.subn(
+                      r"(pluginManagement\\s*\\{\\s*repositories\\s*\\{)",
+                      r"\\1\\n        " + mirror_repo,
+                      content,
+                      count=1
+                  )
+                  if count:
+                      settings.write_text(content)
+                      changed.append(f"{settings} (pluginManagement mirror added)")
+                  else:
+                      raise SystemExit("Could not inject the Maven mirror into settings.gradle pluginManagement")
           if not changed:
-              raise SystemExit("No Maven Central repositories found in generated Android Gradle files")
+              raise SystemExit("No Gradle Maven repositories found to redirect")
           print("Maven Central repositories redirected to Google mirror: " + ", ".join(changed))
           PY
 
