@@ -2857,6 +2857,7 @@ export default function LadyGoApp() {
   const waitingElapsedSeconds = activeOrder?.status === 'arrived' && activeOrder?.arrived_at
     ? Math.max(0, Math.floor((waitingClockNow - new Date(activeOrder.arrived_at).getTime()) / 1000)) : 0;
   const waitingElapsedMinutes = waitingElapsedSeconds / 60;
+  // Show the live estimate while the driver waits; the server persists this same charge before trip start.
   const waitingChargeRub = activeOrder?.status === 'arrived' && !(Number(activeOrder?.pricing_breakdown?.wait_cost) > 0)
     ? Math.ceil(Math.max(0, waitingElapsedMinutes - 2)) * 15 : 0;
   const tripBaseFareRub = Math.max(0, Number(activeOrder?.price_rub ?? activeOrder?.estimated_price_rub ?? 0) || 0);
