@@ -134,31 +134,31 @@ jobs:
               raise SystemExit("Generated android/settings.gradle is missing")
           content = settings.read_text()
           if mirror_url not in content:
-              match = re.search(r"pluginManagement\\s*\\{", content)
+              match = re.search(r"pluginManagement\s*\{", content)
               if match:
                   block_start = match.end()
-                  repositories_match = re.search(r"repositories\\s*\\{", content[block_start:])
+                  repositories_match = re.search(r"repositories\s*\{", content[block_start:])
                   if repositories_match:
                       insert_at = block_start + repositories_match.end()
-                      content = content[:insert_at] + "\\n        " + mirror + content[insert_at:]
+                      content = content[:insert_at] + "\n        " + mirror + content[insert_at:]
                   else:
                       repositories = (
-                          "\\n    repositories {\\n"
-                          "        " + mirror + "\\n"
-                          "        google()\\n"
-                          "        gradlePluginPortal()\\n"
+                          "\n    repositories {\n"
+                          "        " + mirror + "\n"
+                          "        google()\n"
+                          "        gradlePluginPortal()\n"
                           "    }"
                       )
                       content = content[:block_start] + repositories + content[block_start:]
               else:
                   content = (
-                      "pluginManagement {\\n"
-                      "    repositories {\\n"
-                      "        " + mirror + "\\n"
-                      "        google()\\n"
-                      "        gradlePluginPortal()\\n"
-                      "    }\\n"
-                      "}\\n"
+                      "pluginManagement {\n"
+                      "    repositories {\n"
+                      "        " + mirror + "\n"
+                      "        google()\n"
+                      "        gradlePluginPortal()\n"
+                      "    }\n"
+                      "}\n"
                   ) + content
               settings.write_text(content)
               changed.append("android/settings.gradle (pluginManagement mirror ensured)")
