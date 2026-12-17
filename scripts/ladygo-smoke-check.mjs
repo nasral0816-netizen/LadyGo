@@ -96,6 +96,7 @@ assert.equal(config.expo.version, '1.17.13', 'Requested release version is set')
 assert.equal(config.expo.android.versionCode, 128, 'Android versionCode stays monotonic for in-place updates');
 assert.equal(packageJson.version, '1.17.13', 'Package and Expo versions match');
 assert.ok(app.includes("(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip))") && app.includes("Заказов пока нет") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes('screenLabel="passenger-history"') && app.includes('screenLabel="shared-history-safe"') && app.includes('const historyRows = useMemo'), 'Passenger and staff history screens always render a guarded empty state');
+assert.ok(app.includes('const passengerHistoryRows = useMemo') && app.includes('passenger-history-safe') && app.includes('История пока пуста'), 'Passenger History renders a minimal empty state even when Supabase returns no rows');
 
 assert.ok(app.includes("(profile?.role === 'driver'\n        ? [") && app.includes("['history','clock','История'") && app.includes("['orders','car','Поездка'") && app.includes('passengerHasActiveTrip'), 'Role navigation hides booking while a passenger trip is active');
 assert.ok(app.includes('const explicitCity = cityAtEnd ? lastPart : cityAtStart ? firstPart :') && app.includes('const looksLikeStreet = value =>'), 'Address search detects city before or after street and avoids mistaking house numbers for cities');
