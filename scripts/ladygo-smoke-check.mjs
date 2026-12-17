@@ -269,7 +269,7 @@ assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.in
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
 assert.ok(app.includes("buildRoadRoute(toPickup ? [origin, target] : [origin, ...routeStops, target])") && app.includes('orderedStops.map(stop => stop.latitude'), 'Driver route and Yandex Maps navigation include passenger-selected stops');
 
-assert.ok(app.includes("sender_phone") && app.includes("Телефон отправителя:") && app.includes("from('profiles').select('id,phone,email')") && app.includes("from('driver_applications').select('user_id,phone,full_name')"), 'Admin support tickets display the sender phone number from available account records');
+assert.ok(app.includes("sender_phone") && app.includes("Телефон отправителя:") && app.includes("supabase.rpc('ladygo_admin_list_support_tickets')"), 'Admin support tickets display the sender phone number from the admin-only RPC');
 
 assert.ok(app.includes("supabase.rpc('ladygo_admin_list_support_tickets')") && app.includes("sender_phone") && app.includes("Телефон отправителя:"), 'Admin support inbox loads sender contact details from an admin-only RPC instead of RLS-blocked profile queries');
 assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && app.includes("p_status: 'resolved'") && app.includes("ticket.status==='resolved'?'Открыть снова':'Закрыть без ответа'"), 'Admin support ticket close/reopen uses valid resolved/open database statuses through the guarded RPC');
