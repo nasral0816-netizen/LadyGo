@@ -251,5 +251,10 @@ assert.ok(app.includes("item.status==='cancelled'?'#E45B32'") && app.includes("o
 assert.ok(app.includes("ladygo_admin_remove_driver") && app.includes("Снять с должности") && adminDriverMigration.includes("set role = 'passenger'") && adminDriverMigration.includes("status in ('accepted','arrived','in_progress')"), 'Admin can safely remove a driver role while preserving history and refusing active-trip removal');
 assert.ok(app.includes("[['24h','24 часа'],['7d','Неделя'],['30d','Месяц'],['all','Всё время']]") && app.includes('Общий заработок водителей за период') && app.includes('Заработок за выбранный период'), 'Admin can filter trip history and calculate total and per-driver earnings by period');
 assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_photo_signed_url: vehicle') && app.includes('license_photo_signed_url: license') && app.includes('Телефон водителя:'), 'Admin driver profile exposes signed driver, vehicle and license photos plus phone contact');
+const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
+assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
+assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
+assert.equal(config.expo.version, '1.17.20', 'Android app version matches the requested history reliability fix');
+assert.equal(config.expo.android.versionCode, 135, 'Android version code increments for the history reliability fix');
 
 assert.ok(app.includes("sender_phone") && app.includes("Телефон отправителя:") && app.includes("from('profiles').select('id,phone,email')") && app.includes("from('driver_applications').select('user_id,phone,full_name')"), 'Admin support tickets display the sender phone number from available account records');
