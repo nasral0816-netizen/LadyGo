@@ -680,6 +680,7 @@ export default function LadyGoApp() {
   const [destinationText, setDestinationText] = useState('');
   const [pickup, setPickup] = useState(null);
   const [destination, setDestination] = useState(null);
+  const [destinationStops, setDestinationStops] = useState([]);
   const [pickingDestination, setPickingDestination] = useState(false);
   const [searchField, setSearchField] = useState('');
   const [query, setQuery] = useState('');
@@ -2638,7 +2639,12 @@ export default function LadyGoApp() {
       : secondary;
     const addressLabel = [primary, secondaryWithoutPrimary].filter(Boolean).join(', ');
     if (searchField === 'pickup') { setPickup(point); setPickupText(addressLabel || primary); }
-    else { setDestination(point); setDestinationText(addressLabel || primary); }
+    else if (searchField.startsWith('stop:')) {
+      const stopIndex = Number(searchField.slice(5));
+      if (Number.isInteger(stopIndex) && stopIndex >= 0 && stopIndex < 5) {
+        setDestinationStops(current => current.map((stop, index) => index === stopIndex ? { point, address: addressLabel || primary } : stop));
+      }
+    } else { setDestination(point); setDestinationText(addressLabel || primary); }
     setSuggestions([]); setSearchField(''); setQuery(''); Keyboard.dismiss();
   };
 
@@ -2751,7 +2757,7 @@ export default function LadyGoApp() {
       setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination] }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination, ...destinationStops.map(stop => stop.point)], route_stops: destinationStops }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
@@ -2781,12 +2787,12 @@ export default function LadyGoApp() {
     };
     getQuote();
     return () => { alive = false; };
-  }, [pickup, destination, tariff, quoteRefresh]);
+  }, [pickup, destination, destinationStops, tariff, quoteRefresh]);
 
   const createOrder = async () => {
     if (!session?.user?.id || !supabase) return;
-    if (!pickup || !destination) {
-      return Alert.alert('Укажи маршрут', 'Выбери оба адреса и дождись серверного расчёта маршрута.');
+    if (!pickup || !destination || destinationStops.some(stop => !stop.point || !stop.address)) {
+      return Alert.alert('Укажи маршрут', 'Заполни все адреса по порядку и дождись расчёта маршрута.');
     }
     if (quote?.route_estimated === true || quote?.breakdown?.route_estimated === true) {
       return Alert.alert('Точный маршрут недоступен', 'Заказ не отправлен: система не смогла подтвердить автомобильный маршрут и точную стоимость. Попробуй позже.');
@@ -2802,6 +2808,8 @@ export default function LadyGoApp() {
     if (!quote?.price_token || !Number.isFinite(amount) || amount <= 0) {
       return Alert.alert('Не удалось рассчитать стоимость', 'Проверь маршрут и тариф. Заказ без рассчитанной стоимости не будет отправлен.');
     }
+    const finalDestination = destinationStops.length ? destinationStops[destinationStops.length - 1].point : destination;
+    const orderedDestinationAddress = [destinationText, ...destinationStops.map(stop => stop.address)].filter(Boolean).join(' → ');
     setBusy(true);
     try {
       // Create through the pricing service: it validates the quote owner,
@@ -2813,10 +2821,11 @@ export default function LadyGoApp() {
           price_token: quote.price_token,
           pickup_lat: Number(pickup.latitude),
           pickup_lng: Number(pickup.longitude),
-          destination_lat: Number(destination.latitude),
-          destination_lng: Number(destination.longitude),
+          destination_lat: Number(finalDestination.latitude),
+          destination_lng: Number(finalDestination.longitude),
           pickup_address: pickupText,
-          destination_address: destinationText,
+          destination_address: orderedDestinationAddress,
+          route_stops: destinationStops,
           payment_method: payment,
           passenger_phone: phone.trim() || profile?.phone || ''
         }
@@ -3131,7 +3140,7 @@ export default function LadyGoApp() {
       <TouchableOpacity onPress={() => { setSearchField(''); setSuggestions([]); Keyboard.dismiss(); }} accessibilityRole="button" accessibilityLabel="Назад к заказу"><Text style={st.back}>‹</Text></TouchableOpacity>
       <View style={st.searchInputShell}>
         <LineIcon name="search" size={19} color={P.muted}/>
-        <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={searchField === 'pickup' ? 'Откуда поедем?' : 'Куда поедем?'} style={st.searchInput}/>
+        <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={searchField === 'pickup' ? 'Откуда поедем?' : searchField.startsWith('stop:') ? 'Введите промежуточный адрес' : 'Куда поедем?'} style={st.searchInput}/>
         {!!query && <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Очистить поиск"><Text style={st.clear}>×</Text></TouchableOpacity>}
       </View>
     </View>
@@ -3230,6 +3239,17 @@ export default function LadyGoApp() {
               <LineIcon name="swap" size={19} color={P.green}/>
             </TouchableOpacity>
           </View>
+          {destinationStops.map((stop,index)=><View key={'destination-stop-'+index} style={{flexDirection:'row',alignItems:'center',gap:9,paddingLeft:35}}>
+            <View style={{width:9,height:9,borderRadius:5,backgroundColor:'#E39A35'}}/>
+            <TouchableOpacity onPress={()=>{setSearchField('stop:'+index);setQuery('');}} style={{flex:1,minHeight:43,justifyContent:'center',borderBottomWidth:1,borderBottomColor:'#EEF2EF'}}>
+              <Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ОСТАНОВКА {index+1}</Text>
+              <Text numberOfLines={1} style={{color:P.ink,fontSize:13,fontWeight:'700',marginTop:3}}>{stop.address || 'Выберите адрес'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={()=>setDestinationStops(current=>current.filter((_,i)=>i!==index))} style={{padding:8}}><Text style={{color:'#D65B43',fontSize:20,fontWeight:'800'}}>×</Text></TouchableOpacity>
+          </View>)}
+          {destinationStops.length<5 && <TouchableOpacity onPress={()=>{setDestinationStops(current=>[...current,{point:null,address:''}]);setSearchField('stop:'+destinationStops.length);setQuery('');}} style={{alignSelf:'flex-start',marginLeft:35,paddingVertical:9,paddingHorizontal:12,borderRadius:11,backgroundColor:'#EFF6F0'}}>
+            <Text style={{color:P.green,fontWeight:'900',fontSize:12}}>＋ Добавить остановку</Text>
+          </TouchableOpacity>}
         </View>
 
         {savedPlaces.length>0 && <View style={{gap:9}}>
