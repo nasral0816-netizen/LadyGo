@@ -24,8 +24,14 @@ function buildYandexNavigatorUrl(order, currentLocation) {
   const longitude = Number(isToPickup ? order?.pickup_lng : order?.destination_lng);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
       || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  const params = ['lat_to=' + encodeURIComponent(String(latitude)),
-    'lon_to=' + encodeURIComponent(String(longitude))];
+  const orderedStops = order?.status === 'in_progress' && Array.isArray(order?.route_stops)
+    ? order.route_stops.map(stop => ({ latitude: Number(stop?.latitude), longitude: Number(stop?.longitude) }))
+        .filter(stop => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude)
+          && Math.abs(stop.latitude) <= 90 && Math.abs(stop.longitude) <= 180)
+    : [];
+  const nativeTarget = orderedStops[0] || { latitude, longitude };
+  const params = ['lat_to=' + encodeURIComponent(String(nativeTarget.latitude)),
+    'lon_to=' + encodeURIComponent(String(nativeTarget.longitude))];
   const fromLat = Number(currentLocation?.latitude);
   const fromLon = Number(currentLocation?.longitude);
   const hasOrigin = Number.isFinite(fromLat) && Number.isFinite(fromLon)
@@ -37,8 +43,10 @@ function buildYandexNavigatorUrl(order, currentLocation) {
   return {
     nativeUrl: 'yandexnavi://build_route_on_map?' + params.join('&'),
     webUrl: 'https://yandex.ru/maps/?rtext='
-      + (hasOrigin ? encodeURIComponent(fromLat + ',' + fromLon) + '~' : '~')
-      + encodeURIComponent(latitude + ',' + longitude) + '&rtt=auto'
+      + (hasOrigin ? encodeURIComponent(fromLat + ',' + fromLon) : '')
+      + (hasOrigin ? '~' : '')
+      + [...orderedStops.map(stop => stop.latitude + ',' + stop.longitude), latitude + ',' + longitude]
+        .map(point => encodeURIComponent(point)).join('~') + '&rtt=auto'
   };
 }
 
@@ -1460,6 +1468,11 @@ export default function LadyGoApp() {
       const pickupPoint = active.pickup_lat != null && active.pickup_lng != null ? { latitude: Number(active.pickup_lat), longitude: Number(active.pickup_lng) } : null;
       const destinationPoint = active.destination_lat != null && active.destination_lng != null ? { latitude: Number(active.destination_lat), longitude: Number(active.destination_lng) } : null;
       const toPickup = active.status === 'accepted';
+      const routeStops = !toPickup && Array.isArray(active.route_stops)
+        ? active.route_stops.map(stop => ({ latitude: Number(stop?.latitude), longitude: Number(stop?.longitude) }))
+            .filter(stop => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude)
+              && Math.abs(stop.latitude) <= 90 && Math.abs(stop.longitude) <= 180)
+        : [];
       const target = toPickup ? pickupPoint : destinationPoint;
       const liveNavigation = active.status === 'accepted' || active.status === 'in_progress';
       const origin = liveNavigation && driverLocation ? driverLocation : pickupPoint;
@@ -1478,7 +1491,7 @@ export default function LadyGoApp() {
         return;
       }
       setDriverRouteError('');
-      const routeKey = `${active.id}:${active.status}:${target.latitude.toFixed(5)}:${target.longitude.toFixed(5)}`;
+      const routeKey = `${active.id}:${active.status}:${target.latitude.toFixed(5)}:${target.longitude.toFixed(5)}:${routeStops.length}`;
       const previousRequest = driverRouteRequestRef.current;
       const elapsedMs = Date.now() - previousRequest.at;
       const movedKm = previousRequest.latitude == null ? Number.POSITIVE_INFINITY
@@ -1490,10 +1503,10 @@ export default function LadyGoApp() {
       if (!shouldRefreshRoute) return;
       driverRouteRequestRef.current = { key: routeKey, at: Date.now(), latitude: origin.latitude, longitude: origin.longitude };
       try {
-        const data = await buildRoadRoute([origin, target]);
+        const data = await buildRoadRoute(toPickup ? [origin, target] : [origin, ...routeStops, target]);
         if (alive) {
           setDriverRoute(data.points);
-          setDriverRouteInfo({ km: (data.distance / 1000).toFixed(1), minutes: Math.round(data.durationSeconds / 60), label: toPickup ? 'До пассажира' : 'До пункта назначения' });
+          setDriverRouteInfo({ km: (data.distance / 1000).toFixed(1), minutes: Math.round(data.durationSeconds / 60), label: toPickup ? 'До пассажира' : routeStops.length ? 'Маршрут с остановками' : 'До пункта назначения' });
         }
       } catch (error) {
         console.warn('LadyGo driver route failed:', error?.message || error);
