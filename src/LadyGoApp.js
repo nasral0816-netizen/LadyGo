@@ -3126,7 +3126,7 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && profile?.role === 'passenger' && (!activeOrder ? <StatusScreenBoundary key="passenger-history-safe" screenLabel="passenger-history">
+    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && profile?.role === 'passenger' && (!passengerHasActiveTrip ? <StatusScreenBoundary key="passenger-history-safe" screenLabel="passenger-history">
       <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{gap:5,marginBottom:16}}>
           <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
