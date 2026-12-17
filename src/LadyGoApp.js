@@ -2893,12 +2893,13 @@ export default function LadyGoApp() {
     try {
       return (Array.isArray(orders) ? orders : []).map(normalizeHistoryOrder).filter(Boolean)
         .filter(item => ['completed','cancelled','declined'].includes(item.status))
+        .filter(item => historyFilter === 'all' || (historyFilter === 'cancelled' ? ['cancelled','declined'].includes(item.status) : item.status === historyFilter))
         .slice(0,50);
     } catch (error) {
       console.warn('LadyGo passenger history fallback:', error?.message || error);
       return [];
     }
-  }, [orders]);
+  }, [orders, historyFilter]);
   const visibleHistoryRows = profile?.role === 'passenger' ? passengerHistoryRows : historyRows;
 
 
@@ -3543,7 +3544,7 @@ export default function LadyGoApp() {
       </ScrollView></StatusScreenBoundary>;
     })()}
     {tab === 'history' && (profile?.role === 'passenger' || profile?.role === 'driver' || profile?.role === 'admin') && <StatusScreenBoundary key="shared-history-safe" screenLabel="shared-history">
-      <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={profile?.role === 'driver' ? loadDriverOrders : loadAdminOrders} colors={[P.green]} tintColor={P.green}/>}>
+      <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={profile?.role === 'driver' ? loadDriverOrders : profile?.role === 'passenger' ? loadOrders : loadAdminOrders} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{gap:5,marginBottom:14}}>
           <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
           <Text style={{color:P.ink,fontSize:26,fontWeight:'900'}}>История</Text>
