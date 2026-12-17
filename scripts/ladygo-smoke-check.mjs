@@ -256,7 +256,10 @@ assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_pho
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.21', 'Android app version matches the driver application and waiting timer fixes');
-assert.equal(config.expo.android.versionCode, 136, 'Android version code increments for the driver application and waiting timer fixes');
+assert.equal(config.expo.version, '1.17.22', 'Android app version includes support inbox and ticket status fixes');
+assert.equal(config.expo.android.versionCode, 137, 'Android version code increments for support inbox and ticket status fixes');
 
 assert.ok(app.includes("sender_phone") && app.includes("Телефон отправителя:") && app.includes("from('profiles').select('id,phone,email')") && app.includes("from('driver_applications').select('user_id,phone,full_name')"), 'Admin support tickets display the sender phone number from available account records');
+
+assert.ok(app.includes("supabase.rpc('ladygo_admin_list_support_tickets')") && app.includes("sender_phone") && app.includes("Телефон отправителя:"), 'Admin support inbox loads sender contact details from an admin-only RPC instead of RLS-blocked profile queries');
+assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && app.includes("p_status: 'resolved'") && app.includes("ticket.status==='resolved'?'Открыть снова':'Закрыть без ответа'"), 'Admin support ticket close/reopen uses valid resolved/open database statuses through the guarded RPC');
