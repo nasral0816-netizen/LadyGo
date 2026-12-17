@@ -228,7 +228,8 @@ Deno.serve(async req=>{
       p_destination_lng:destination.longitude,
       p_payment_method:paymentMethod,
       p_price_quote_id:quote.id,
-      p_passenger_phone:passengerPhone
+      p_passenger_phone:passengerPhone,
+      p_route_stops:Array.isArray(quote.breakdown?.route_stops)?quote.breakdown.route_stops:[]
     });
     if(insertError){
       if(/orders_one_active_per_passenger|duplicate key|unique constraint/i.test(insertError.message??"")){
@@ -379,6 +380,7 @@ Deno.serve(async req=>{
   const safeRoutePoints=routePoints.length>=2?routePoints:[{latitude:n(start.latitude),longitude:n(start.longitude)},{latitude:n(end.latitude),longitude:n(end.longitude)}];
   const routeStops=Array.isArray(body.route_stops)?body.route_stops.slice(0,5).map((stop:any)=>({latitude:n(stop.latitude),longitude:n(stop.longitude),address:String(stop.address||"").trim().slice(0,240)})).filter((stop:any)=>Number.isFinite(stop.latitude)&&Math.abs(stop.latitude)<=90&&Number.isFinite(stop.longitude)&&Math.abs(stop.longitude)<=180&&stop.address.length>=2):[];
   if(Array.isArray(body.route_stops)&&routeStops.length!==body.route_stops.length)return json({error:"Проверь адреса промежуточных остановок."},400);
+  if(routeStops.length!==Math.max(0,points.length-2)||routeStops.some((stop:any,index:number)=>Math.abs(stop.latitude-Number(points[index+1]?.latitude))>0.00001||Math.abs(stop.longitude-Number(points[index+1]?.longitude))>0.00001))return json({error:"Промежуточные остановки не совпадают с рассчитанным маршрутом."},400);
   const breakdown={route_stops:routeStops,tariff:tariffId==="comfort"?"Детский":tariffId==="comfort_plus"?"Доставка":t.name,route_provider:"OSRM / OpenStreetMap",city_id:pricingCity,pricing_scope:isNationalDefault?"russia_national_default":"city_specific",route_km:+routeKm.toFixed(2),route_min:Math.round(routeMin),route_estimated:route.estimated===true,route_points:safeRoutePoints,included_km:n(t.included_km),included_min:n(t.included_min),billable_km:+billableKm.toFixed(2),billable_min:+billableMin.toFixed(2),min_price:n(t.min_price_rub),base_fare:baseFareRub,route_cost:+routeCost.toFixed(2),fixed_route_price:fixedRoutePrice,from_city_id:originCityId,to_city_id:destinationCityId,pickup_km:+pickupKm.toFixed(2),pickup_min:Math.round(pickupMin),pickup_cost:+pickupCost.toFixed(2),available_drivers_nearby:availableDrivers,surge_multiplier:surge,surge_reason:surgeReason,night_multiplier:nightMultiplier,peak_multiplier:peakMultiplier,weekend_multiplier:weekendMultiplier,time_multiplier:+timeMultiplier.toFixed(3),tariff_multiplier:tariffMultiplier,all_tariffs_multiplier:allTariffsMultiplier,minimum_fare_rub:minimumFareRub,tariff_surcharge:+tariffSurcharge.toFixed(2),tariff_surcharge_reason:tariffId==="comfort"?"+20% к Женскому":tariffId==="comfort_plus"?"+25% к Женскому":"Базовый тариф",options:opts,options_cost:optionsCost,tolls,discount,free_wait_min:n(t.free_wait_min),wait_minutes:0,wait_cost:waitCost,subtotal:+subtotal.toFixed(2),total,currency:"RUB"};
   const {data:q,error:qe}=await db.from("price_quotes").insert({passenger_id:who.user.id,city_id:pricingCity,tariff_id:tariffId,route_km:routeKm,route_min:routeMin,amount_rub:total,pickup_lat:n(start.latitude),pickup_lng:n(start.longitude),destination_lat:n(end.latitude),destination_lng:n(end.longitude),breakdown,expires_at:new Date(Date.now()+240000).toISOString()}).select("id,amount_rub,expires_at,breakdown").single();
   if(qe)throw qe;
