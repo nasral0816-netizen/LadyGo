@@ -148,7 +148,7 @@ jobs:
                       content,
                       count=1
                   )
-              elif re.search(r"pluginManagement\\s*\\{", content):
+              elif re.search(r"pluginManagement\s*\{", content):
                   content, count = re.subn(
                       r"(pluginManagement\s*\{)",
                       r"\1\n    " + repositories,
