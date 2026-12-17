@@ -10,6 +10,7 @@ const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.me
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
 const minimumFareMigration = readFileSync(new URL('../supabase/migrations/20261215120000_ladygo_minimum_fare_90.sql', import.meta.url), 'utf8');
 const waitingAndLegalMigration = readFileSync(new URL('../supabase/migrations/20261217120000_ladygo_waiting_and_legal_acceptance.sql', import.meta.url), 'utf8');
+const multiStopMigration = readFileSync(new URL('../supabase/migrations/20261217190000_ladygo_multi_stop_routes.sql', import.meta.url), 'utf8');
 const waitingRate7Migration = readFileSync(new URL('../supabase/migrations/20261217160000_ladygo_waiting_rate_7_rub.sql', import.meta.url), 'utf8');
 const signupConsentMigration = readFileSync(new URL('../supabase/migrations/20261217123000_ladygo_signup_consent_trigger.sql', import.meta.url), 'utf8');
 const adminDriverMigration = readFileSync(new URL('../supabase/migrations/20261217140000_ladygo_admin_driver_management.sql', import.meta.url), 'utf8');
@@ -257,8 +258,12 @@ assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_pho
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.23', 'Android app version includes support, waiting fee and build optimization fixes');
-assert.equal(config.expo.android.versionCode, 138, 'Android version code increments for support, waiting fee and build optimization fixes');
+assert.equal(config.expo.version, '1.17.24', 'Android app version includes ordered multi-stop routes');
+assert.equal(config.expo.android.versionCode, 139, 'Android version code increments for ordered multi-stop routes');
+assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
+assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
+assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
+assert.ok(app.includes("buildRoadRoute(toPickup ? [origin, target] : [origin, ...routeStops, target])") && app.includes('orderedStops.map(stop => stop.latitude'), 'Driver route and Yandex Maps navigation include passenger-selected stops');
 
 assert.ok(app.includes("sender_phone") && app.includes("Телефон отправителя:") && app.includes("from('profiles').select('id,phone,email')") && app.includes("from('driver_applications').select('user_id,phone,full_name')"), 'Admin support tickets display the sender phone number from available account records');
 
