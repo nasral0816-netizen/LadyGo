@@ -2875,6 +2875,17 @@ export default function LadyGoApp() {
       return [];
     }
   }, [profile?.role, driverOrders, adminOrders, session?.user?.id, historyFilter]);
+  const passengerHistoryRows = useMemo(() => {
+    try {
+      return (Array.isArray(orders) ? orders : []).map(normalizeHistoryOrder).filter(Boolean)
+        .filter(item => ['completed','cancelled','declined'].includes(item.status))
+        .slice(0,50);
+    } catch (error) {
+      console.warn('LadyGo passenger history fallback:', error?.message || error);
+      return [];
+    }
+  }, [orders]);
+
 
   if (boot || authFinalizing) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
@@ -3115,35 +3126,36 @@ export default function LadyGoApp() {
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
     </View>}
-    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && profile?.role === 'passenger' && (!activeOrder ? <StatusScreenBoundary key="passenger-history" screenLabel="passenger-history"><ScrollView contentContainerStyle={[st.pageContent, { flexGrow: 1, backgroundColor: '#F3F7F4' }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
-      <View style={{ flex: 1, minHeight: 420, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28 }}>
-        <View style={{ alignItems: 'center', marginBottom: 22 }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#E4F3E9', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-            <LineIcon name="car" size={34} color={P.green}/>
-          </View>
-          <Text style={{ color: P.ink, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>{Array.isArray(orders) && orders.some(item => item && typeof item === 'object' && item.id) ? 'История поездок' : 'Заказов пока нет'}</Text>
-          <Text style={{ color: P.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 9 }}>{Array.isArray(orders) && orders.some(item => item && typeof item === 'object' && item.id) ? 'Здесь сохранены ваши завершённые и отменённые поездки.' : 'Здесь появятся ваши поездки. Закажите такси, и актуальный статус будет отображаться на этом экране.'}</Text>
+    {(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip)) && profile?.role === 'passenger' && (!activeOrder ? <StatusScreenBoundary key="passenger-history-safe" screenLabel="passenger-history">
+      <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+        <View style={{gap:5,marginBottom:16}}>
+          <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
+          <Text style={{color:P.ink,fontSize:26,fontWeight:'900'}}>История</Text>
+          <Text style={{color:P.muted,fontSize:12}}>Завершённые и отменённые поездки</Text>
         </View>
-        {(Array.isArray(orders) ? orders.filter(item => item && typeof item === 'object' && item.id).slice(0, 30) : []).map(item => {
+        {passengerHistoryRows.length ? passengerHistoryRows.map(item => {
           const created = item.created_at ? new Date(item.created_at) : null;
-          const dateLabel = created && Number.isFinite(created.getTime()) ? created.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Дата не указана';
-          const statusLabel = STATUS[String(item.status || '')] || 'Поездка';
+          const dateLabel = created && Number.isFinite(created.getTime()) ? created.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Дата не указана';
           const priceValue = Number(item.price_rub ?? item.estimated_price_rub ?? 0);
-          return <View key={String(item.id)} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E3EBE4', borderRadius: 16, padding: 15, marginBottom: 10, gap: 7 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={{ color: P.green, fontWeight: '900', fontSize: 13 }}>{statusLabel}</Text>
-              <Text style={{ color: P.muted, fontSize: 11 }}>{dateLabel}</Text>
+          return <View key={String(item.id)} style={[st.orderCard,{gap:7}]}>
+            <View style={st.rowBetween}>
+              <Text style={{color:item.status==='completed'?P.green:'#68766D',fontSize:12,fontWeight:'900'}}>{STATUS[item.status] || 'Поездка'}</Text>
+              <Text style={st.orderDate}>{dateLabel}</Text>
             </View>
-            <Text style={{ color: P.ink, fontSize: 13, fontWeight: '700' }} numberOfLines={2}>{String(item.pickup_address || 'Адрес подачи не указан')}</Text>
-            <Text style={{ color: P.muted, fontSize: 13 }} numberOfLines={2}>{String(item.destination_address || 'Адрес назначения не указан')}</Text>
-            <Text style={{ color: P.ink, fontSize: 14, fontWeight: '900' }}>{fmt(Number.isFinite(priceValue) ? priceValue : 0)}</Text>
+            <Text style={st.orderAddress}>● {historyText(item.pickup_address,'Адрес подачи не указан')}</Text>
+            <Text style={st.orderAddress}>● {historyText(item.destination_address,'Адрес назначения не указан')}</Text>
+            <Text style={st.orderPrice}>{fmt(Number.isFinite(priceValue)?priceValue:0)}</Text>
           </View>;
-        })}
-        <TouchableOpacity accessibilityRole="button" onPress={() => setTab('ride')} style={[st.primaryBtn, { width: '100%', minHeight: 54, borderRadius: 15, backgroundColor: P.green, justifyContent: 'center', marginTop: 8 }]}>
+        }) : <View style={[st.emptyCard,{alignItems:'center',gap:10,marginTop:8}]}>
+          <Text style={{color:P.green,fontSize:28,fontWeight:'900'}}>—</Text>
+          <Text style={st.heading}>История пока пуста</Text>
+          <Text style={[st.muted,{textAlign:'center'}]}>Раздел доступен сразу. Когда поездка завершится или будет отменена, запись появится здесь.</Text>
+        </View>}
+        <TouchableOpacity accessibilityRole="button" onPress={() => setTab('ride')} style={[st.primaryBtn,{width:'100%',minHeight:54,borderRadius:15,justifyContent:'center',marginTop:10}]}>
           <Text style={st.primaryText}>Заказать поездку</Text>
         </TouchableOpacity>
-      </View>
-    </ScrollView></StatusScreenBoundary> : <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')} screenLabel="active-trip"><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+      </ScrollView>
+    </StatusScreenBoundary>: <StatusScreenBoundary key={String(activeOrder?.id || 'empty') + ':' + String(activeOrder?.status || 'none')} screenLabel="active-trip"><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
       <ScreenHeader eyebrow={activeOrder ? "Текущая поездка" : "Личная поездка"} title={activeOrder ? "Ваша поездка" : "История поездок"} subtitle={activeOrder ? "Актуальный статус, водитель и маршрут" : "Завершённые и отменённые поездки"}/>
       {activeOrder && <View style={[st.activeTripHero,{borderColor:P.green}]}>
         <View style={st.rowBetween}>
