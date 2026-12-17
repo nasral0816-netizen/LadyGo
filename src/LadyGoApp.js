@@ -1809,8 +1809,28 @@ export default function LadyGoApp() {
   const loadAdminTickets = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
     const { data, error } = await supabase.from('support_tickets').select('id,user_id,subject,message,status,admin_reply,created_at,updated_at').order('created_at', { ascending: false }).limit(100);
-    if (error) Alert.alert('Не удалось загрузить обращения', translateError(error));
-    else setAdminTickets(data || []);
+    if (error) { Alert.alert('Не удалось загрузить обращения', translateError(error)); return; }
+    const tickets = data || [];
+    const userIds = [...new Set(tickets.map(ticket => ticket.user_id).filter(Boolean))];
+    if (!userIds.length) { setAdminTickets(tickets); return; }
+    const [profilesResult, applicationsResult, driverProfilesResult] = await Promise.all([
+      supabase.from('profiles').select('id,phone,email').in('id', userIds),
+      supabase.from('driver_applications').select('user_id,phone,full_name').in('user_id', userIds).order('created_at',{ascending:false}),
+      supabase.from('driver_profiles').select('driver_id,phone,display_name').in('driver_id', userIds)
+    ]);
+    if (profilesResult.error) console.warn('Support sender profile lookup failed:', profilesResult.error.message);
+    if (applicationsResult.error) console.warn('Support sender application lookup failed:', applicationsResult.error.message);
+    if (driverProfilesResult.error) console.warn('Support sender driver profile lookup failed:', driverProfilesResult.error.message);
+    const profileById = new Map((profilesResult.data || []).map(row => [row.id,row]));
+    const driverById = new Map((driverProfilesResult.data || []).map(row => [row.driver_id,row]));
+    const applicationById = new Map();
+    for (const row of applicationsResult.data || []) if (!applicationById.has(row.user_id)) applicationById.set(row.user_id,row);
+    setAdminTickets(tickets.map(ticket => {
+      const account = profileById.get(ticket.user_id) || {};
+      const driver = driverById.get(ticket.user_id) || {};
+      const application = applicationById.get(ticket.user_id) || {};
+      return { ...ticket, sender_phone: driver.phone || application.phone || account.phone || '', sender_name: driver.display_name || application.full_name || account.full_name || account.display_name || '', sender_email: account.email || '' };
+    }));
   }, [profile?.role]);
 
   const submitSupportTicket = async () => {
@@ -3414,6 +3434,9 @@ export default function LadyGoApp() {
         {adminTickets.length===0 ? <View style={st.emptyCard}><Text style={st.heading}>Обращений пока нет</Text></View> : adminTickets.map(ticket=><View key={ticket.id} style={st.adminApplicationCard}>
           <View style={st.rowBetween}><Text style={st.adminApplicantName}>{ticket.subject}</Text><Text style={[st.adminStatus,ticket.status==='open'?st.adminStatusPending:st.adminStatusApproved]}>{ticket.status==='open'?'Открыто':'Закрыто'}</Text></View>
           <Text style={st.adminDate}>{new Date(ticket.created_at).toLocaleString('ru-RU')} · ID {String(ticket.user_id).slice(0,8)}</Text>
+          <Text style={st.adminDetail}>Телефон отправителя: {ticket.sender_phone || 'Не указан в профиле'}</Text>
+          {ticket.sender_name ? <Text style={st.adminDetail}>Пользователь: {ticket.sender_name}</Text> : null}
+          {ticket.sender_email ? <Text style={st.adminDetail}>Email: {ticket.sender_email}</Text> : null}
           <Text style={st.adminDetail}>{ticket.message}</Text>
           <TextInput style={[st.phoneInput,{minHeight:72,textAlignVertical:'top'}]} value={adminReplyDrafts[ticket.id] ?? ticket.admin_reply ?? ''} onChangeText={value=>setAdminReplyDrafts(current=>({...current,[ticket.id]:value}))} placeholder="Ответ пользователю…" multiline maxLength={2000}/>
           <TouchableOpacity style={st.adminApprove} onPress={()=>saveSupportReply(ticket)}><Text style={st.adminActionText}>Сохранить ответ и закрыть</Text></TouchableOpacity>
