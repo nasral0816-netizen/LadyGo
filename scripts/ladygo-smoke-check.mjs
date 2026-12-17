@@ -97,6 +97,8 @@ assert.ok(app.includes('historyText(order.pickup_address') && app.includes('hist
 assert.equal(config.expo.version, '1.17.17', 'Requested release version is set');
 assert.equal(config.expo.android.versionCode, 132, 'Android versionCode stays monotonic for in-place updates');
 assert.equal(packageJson.version, '1.17.17', 'Package and Expo versions match');
+assert.ok(app.includes("const passengerWorkspace = profile?.role === 'passenger' || (profile?.role === 'driver' && tab === 'ride')") && app.includes("&& passengerWorkspace && (!passengerHasActiveTrip"), 'Driver passenger mode renders active passenger trips instead of a blank screen');
+assert.ok(app.includes("ladygo-own-profile-") && app.includes("setInterval(refreshRole, 12000)") && app.includes("setDriverOrders([])"), 'Role revocation syncs immediately through Realtime and is recovered by bounded polling');
 assert.ok(app.includes("(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip))") && app.includes("!passengerHasActiveTrip ? <StatusScreenBoundary key=\"passenger-history-safe\"") && app.includes("История пока пуста") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes('screenLabel="passenger-history"') && app.includes('screenLabel="shared-history"') && app.includes('const historyRows = useMemo'), 'Passenger and staff history screens always render a guarded empty state');
 assert.ok(app.includes('const passengerHistoryRows = useMemo') && app.includes('passenger-history-safe') && app.includes('История пока пуста'), 'Passenger History renders a minimal empty state even when Supabase returns no rows');
 
