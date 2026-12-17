@@ -41,7 +41,7 @@ function buildYandexNavigatorUrl(order, currentLocation) {
     params.push('lon_from=' + encodeURIComponent(String(fromLon)));
   }
   return {
-    nativeUrl: 'yandexnavi://build_route_on_map?' + params.join('&'),
+    nativeUrl: orderedStops.length ? null : 'yandexnavi://build_route_on_map?' + params.join('&'),
     webUrl: 'https://yandex.ru/maps/?rtext='
       + (hasOrigin ? encodeURIComponent(fromLat + ',' + fromLon) : '')
       + (hasOrigin ? '~' : '')
@@ -2770,7 +2770,7 @@ export default function LadyGoApp() {
       setRouteInfo(null);
       try {
         const { data, error } = await supabase.functions.invoke('pricing-service', {
-          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination, ...destinationStops.map(stop => stop.point)], route_stops: destinationStops }
+          body: { action: 'quote', tariff_id: tariff, points: [pickup, destination, ...destinationStops.map(stop => stop.point)], route_stops: destinationStops.map(stop => ({ ...stop.point, address: stop.address })) }
         });
         if (error) throw error;
         if (!alive || !data?.price_token) {
