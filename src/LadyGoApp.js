@@ -3255,7 +3255,7 @@ export default function LadyGoApp() {
           {destinationStops.map((stop,index)=><View key={'destination-stop-'+index} style={{flexDirection:'row',alignItems:'center',gap:9,paddingLeft:35}}>
             <View style={{width:9,height:9,borderRadius:5,backgroundColor:'#E39A35'}}/>
             <TouchableOpacity onPress={()=>{setSearchField('stop:'+index);setQuery('');}} style={{flex:1,minHeight:43,justifyContent:'center',borderBottomWidth:1,borderBottomColor:'#EEF2EF'}}>
-              <Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ОСТАНОВКА {index+1}</Text>
+              <Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ТОЧКА МАРШРУТА {index+2}</Text>
               <Text numberOfLines={1} style={{color:P.ink,fontSize:13,fontWeight:'700',marginTop:3}}>{stop.address || 'Выберите адрес'}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={()=>setDestinationStops(current=>current.filter((_,i)=>i!==index))} style={{padding:8}}><Text style={{color:'#D65B43',fontSize:20,fontWeight:'800'}}>×</Text></TouchableOpacity>
