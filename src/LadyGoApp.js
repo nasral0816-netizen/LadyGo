@@ -2654,7 +2654,7 @@ export default function LadyGoApp() {
     if (searchField === 'pickup') { setPickup(point); setPickupText(addressLabel || primary); }
     else if (searchField.startsWith('stop:')) {
       const stopIndex = Number(searchField.slice(5));
-      if (Number.isInteger(stopIndex) && stopIndex >= 0 && stopIndex < 5) {
+      if (Number.isInteger(stopIndex) && stopIndex >= 0 && stopIndex < 4) {
         setDestinationStops(current => current.map((stop, index) => index === stopIndex ? { point, address: addressLabel || primary } : stop));
       }
     } else { setDestination(point); setDestinationText(addressLabel || primary); }
@@ -3260,7 +3260,7 @@ export default function LadyGoApp() {
             </TouchableOpacity>
             <TouchableOpacity onPress={()=>setDestinationStops(current=>current.filter((_,i)=>i!==index))} style={{padding:8}}><Text style={{color:'#D65B43',fontSize:20,fontWeight:'800'}}>×</Text></TouchableOpacity>
           </View>)}
-          {destinationStops.length<5 && <TouchableOpacity onPress={()=>{setDestinationStops(current=>[...current,{point:null,address:''}]);setSearchField('stop:'+destinationStops.length);setQuery('');}} style={{alignSelf:'flex-start',marginLeft:35,paddingVertical:9,paddingHorizontal:12,borderRadius:11,backgroundColor:'#EFF6F0'}}>
+          {destinationStops.length<4 && <TouchableOpacity onPress={()=>{setDestinationStops(current=>[...current,{point:null,address:''}]);setSearchField('stop:'+destinationStops.length);setQuery('');}} style={{alignSelf:'flex-start',marginLeft:35,paddingVertical:9,paddingHorizontal:12,borderRadius:11,backgroundColor:'#EFF6F0'}}>
             <Text style={{color:P.green,fontWeight:'900',fontSize:12}}>＋ Добавить остановку</Text>
           </TouchableOpacity>}
         </View>
