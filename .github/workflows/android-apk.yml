@@ -107,7 +107,8 @@ jobs:
           import re
 
           mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
-          mirror = 'maven { url "' + mirror_url + '" }'
+          groovy_mirror = 'maven { url "' + mirror_url + '" }'
+          kotlin_mirror = 'maven { url = uri("' + mirror_url + '") }'
           changed = []
           # The React Native settings plugin is an included Gradle build under
           # node_modules, so patch it as well as the generated Android project.
@@ -119,6 +120,7 @@ jobs:
                   if not path.is_file() or path.suffix not in {".gradle", ".kts"}:
                       continue
                   content = path.read_text()
+                  mirror = kotlin_mirror if path.suffix == ".kts" else groovy_mirror
                   count = content.count("mavenCentral()")
                   content = content.replace("mavenCentral()", mirror)
                   url_count = content.count("https://repo.maven.apache.org/maven2/")
@@ -140,11 +142,11 @@ jobs:
                   repositories_match = re.search(r"repositories\s*\{", content[block_start:])
                   if repositories_match:
                       insert_at = block_start + repositories_match.end()
-                      content = content[:insert_at] + "\n        " + mirror + content[insert_at:]
+                      content = content[:insert_at] + "\n        " + groovy_mirror + content[insert_at:]
                   else:
                       repositories = (
                           "\n    repositories {\n"
-                          "        " + mirror + "\n"
+                          "        " + groovy_mirror + "\n"
                           "        google()\n"
                           "        gradlePluginPortal()\n"
                           "    }"
