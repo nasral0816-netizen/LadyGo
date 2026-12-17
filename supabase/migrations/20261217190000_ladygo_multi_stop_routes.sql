@@ -21,21 +21,28 @@ as $function$
 declare
   v_uid uuid := auth.uid();
   v_role text;
+  v_profile_phone text;
+  v_passenger_phone text;
   v_quote public.price_quotes%rowtype;
   v_order public.orders%rowtype;
   v_stop jsonb;
   v_count integer := 0;
 begin
   if v_uid is null then raise exception 'Authentication required'; end if;
-  select role into v_role from public.profiles where id=v_uid;
+  select role,phone into v_role,v_profile_phone from public.profiles where id=v_uid;
   if v_role not in ('passenger','driver','admin') then raise exception 'Этот аккаунт не может создавать поездки'; end if;
-  if v_role='driver' and not exists(select 1 from public.driver_applications where user_id=v_uid and status='approved') then
-    raise exception 'Аккаунт водителя не прошёл проверку';
-  end if;
   if length(trim(coalesce(p_pickup_address,'')))<2 or length(trim(coalesce(p_destination_address,'')))<2
      or p_pickup_lat not between -90 and 90 or p_pickup_lng not between -180 and 180
      or p_destination_lat not between -90 and 90 or p_destination_lng not between -180 and 180 then
     raise exception 'Укажи корректные адреса и точки маршрута';
+  end if;
+  v_passenger_phone := nullif(regexp_replace(coalesce(p_passenger_phone,''), '[^0-9+]', '', 'g'), '');
+  if v_passenger_phone is not null
+     and length(regexp_replace(v_passenger_phone, '[^0-9]', '', 'g')) not between 10 and 15 then
+    raise exception 'Укажи корректный телефон для связи';
+  end if;
+  if v_passenger_phone is null then
+    v_passenger_phone := nullif(regexp_replace(coalesce(v_profile_phone,''), '[^0-9+]', '', 'g'), '');
   end if;
   if p_route_stops is null or jsonb_typeof(p_route_stops)<>'array' or jsonb_array_length(p_route_stops)>4 then
     raise exception 'Можно добавить не более четырёх промежуточных остановок';
@@ -89,6 +96,10 @@ begin
     case when v_quote.tariff_id='comfort_plus' then 'courier' else 'ride' end,
     v_quote.id,'new'
   ) returning * into v_order;
+
+  insert into public.order_contact_details(order_id, passenger_id, phone, created_at)
+  values (v_order.id, v_uid, v_passenger_phone, v_order.created_at)
+  on conflict (order_id) do update set passenger_id=excluded.passenger_id, phone=excluded.phone;
 
   return v_order;
 end;
