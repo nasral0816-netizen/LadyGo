@@ -1689,7 +1689,7 @@ export default function LadyGoApp() {
       const enriched = await Promise.all(rows.map(async driver => {
         const profile = profileById.get(driver.driver_id) || {};
         const application = applicationById.get(driver.driver_id) || {};
-        const licensePath = typeof application.license_info === 'string' && /^[0-9a-f-]{36}\\/application-license-/i.test(application.license_info) ? application.license_info : '';
+        const licensePath = typeof application.license_info === 'string' && /^[0-9a-f-]{36}\/application-license-/i.test(application.license_info) ? application.license_info : '';
         const sign = path => path ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(path),3600).then(result => result.data?.signedUrl || null) : Promise.resolve(null);
         const [avatar,vehicle,license] = await Promise.all([sign(profile.avatar_url || application.avatar_url),sign(profile.vehicle_photo_url || application.vehicle_photo_url),sign(licensePath)]);
         return {
