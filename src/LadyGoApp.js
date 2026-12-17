@@ -179,6 +179,11 @@ const TRIP_PROGRESS = [
   { status: 'in_progress', label: 'Поездка началась' }
 ];
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
+const getWaitingMetrics = (arrivedAt, now = Date.now()) => {
+  const startedAt = Date.parse(arrivedAt || '');
+  const seconds = Number.isFinite(startedAt) ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
+  return { seconds, chargeRub: Math.ceil(Math.max(0, seconds / 60 - 2)) * 15 };
+};
 
 // Older app builds stored a few driver photos as full Storage URLs instead of
 // object paths. createSignedUrl accepts only the object path within the bucket.
@@ -717,6 +722,12 @@ export default function LadyGoApp() {
   const [driverFreeze, setDriverFreeze] = useState(null);
   const activeDriverOrder = driverOrders.find(order => order.driver_id === session?.user?.id
     && ['accepted','arrived','in_progress'].includes(order.status));
+  useEffect(() => {
+    if (activeDriverOrder?.status !== 'arrived' || !activeDriverOrder?.arrived_at) return;
+    setDriverWaitingClockNow(Date.now());
+    const timer = setInterval(() => setDriverWaitingClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [activeDriverOrder?.id, activeDriverOrder?.status, activeDriverOrder?.arrived_at]);
 
   useEffect(() => {
     if (!supabase || profile?.role !== 'driver' || !activeDriverOrder?.id) {
@@ -748,6 +759,7 @@ export default function LadyGoApp() {
   const [driverEta, setDriverEta] = useState(null);
   const [etaClockNow, setEtaClockNow] = useState(Date.now());
   const [waitingClockNow, setWaitingClockNow] = useState(Date.now());
+  const [driverWaitingClockNow, setDriverWaitingClockNow] = useState(Date.now());
   useEffect(() => {
     if (activeOrder?.status !== 'arrived' || !activeOrder?.arrived_at) return;
     setWaitingClockNow(Date.now());
@@ -2887,6 +2899,7 @@ export default function LadyGoApp() {
       return [];
     }
   }, [orders]);
+  const visibleHistoryRows = profile?.role === 'passenger' ? passengerHistoryRows : historyRows;
 
 
   if (boot || authFinalizing) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
@@ -2923,7 +2936,7 @@ export default function LadyGoApp() {
         <ScrollView nestedScrollEnabled showsVerticalScrollIndicator>
           <Text style={{color:P.ink,fontSize:13,fontWeight:'900'}}>Условия поездки</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>1. Перед отправкой заказа пассажир видит рассчитанную стоимость маршрута и выбранный тариф. Сумма отображается в приложении на протяжении поездки.</Text>
-          <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>2. После нажатия водителем «Я на месте» первые 2 минуты ожидания бесплатны. Начиная с третьей минуты взимается 15 ₽ за каждую начатую минуту. Доплата рассчитывается сервером и включается в итоговую сумму до начала движения.</Text>
+          <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>2. После нажатия водителем «Начать ожидание» первые 2 минуты ожидания бесплатны. Начиная с третьей минуты взимается 15 ₽ за каждую начатую минуту. Доплата рассчитывается сервером и включается в итоговую сумму до начала движения.</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>3. Пассажир обязан указать корректные адреса, быть доступным по телефону и проверить автомобиль и водителя перед посадкой. Изменение маршрута согласуется с водителем и может изменить стоимость.</Text>
           <Text style={{color:P.muted,fontSize:11,lineHeight:17}}>4. Отмена заказа фиксируется в истории. Если заказ отменён, плата за ожидание не добавляется к стоимости завершённой поездки.</Text>
           <Text style={{color:P.ink,fontSize:13,fontWeight:'900',marginTop:4}}>Политика конфиденциальности</Text>
@@ -3486,7 +3499,12 @@ export default function LadyGoApp() {
               <Text style={{color:P.ink,fontWeight:'800'}}>Отказаться</Text>
             </TouchableOpacity>
           </View>}
-          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]}><Text style={[st.primaryText,{fontSize:14,lineHeight:18,flexShrink:1,width:'100%',textAlign:'center'}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Я НА МЕСТЕ</Text></TouchableOpacity>}
+          {order.status==='accepted' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'arrived')} style={[st.primaryBtn,{width:'100%',alignSelf:'stretch',paddingHorizontal:12}]} accessibilityRole="button" accessibilityLabel="Начать ожидание пассажира"><Text style={[st.primaryText,{fontSize:14,lineHeight:18,flexShrink:1,width:'100%',textAlign:'center'}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Начать ожидание</Text></TouchableOpacity>}
+          {order.status==='arrived' && <View style={{backgroundColor:'#EAF8F1',borderRadius:13,padding:12,marginTop:8,gap:5}}>
+            <Text style={{color:P.ink,fontSize:13,fontWeight:'900'}}>Ожидание пассажира: {Math.floor(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds/60)}:{String(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).seconds%60).padStart(2,'0')}</Text>
+            <Text style={{color:P.muted,fontSize:11}}>Первые 2 минуты бесплатно · далее 15 ₽ за каждую начатую минуту.</Text>
+            <Text style={{color:P.green,fontSize:13,fontWeight:'900'}}>Доплата за ожидание: {fmt(getWaitingMetrics(order.arrived_at,driverWaitingClockNow).chargeRub)}</Text>
+          </View>}
           {order.status==='arrived' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'in_progress')} style={st.primaryBtn}><Text style={st.primaryText}>Начать поездку</Text></TouchableOpacity>}
           {order.status==='in_progress' && <TouchableOpacity onPress={()=>updateDriverStatus(order,'completed')} style={st.primaryBtn}><Text style={st.primaryText}>Завершить поездку</Text></TouchableOpacity>}
         </View>)}
@@ -3524,7 +3542,7 @@ export default function LadyGoApp() {
         <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text></>}
       </ScrollView></StatusScreenBoundary>;
     })()}
-    {tab === 'history' && (profile?.role === 'driver' || profile?.role === 'admin') && <StatusScreenBoundary key="shared-history-safe" screenLabel="shared-history">
+    {tab === 'history' && (profile?.role === 'passenger' || profile?.role === 'driver' || profile?.role === 'admin') && <StatusScreenBoundary key="shared-history-safe" screenLabel="shared-history">
       <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={profile?.role === 'driver' ? loadDriverOrders : loadAdminOrders} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{gap:5,marginBottom:14}}>
           <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
@@ -3536,7 +3554,7 @@ export default function LadyGoApp() {
             <Text style={{fontSize:12,fontWeight:'800',color:historyFilter===id?'#FFFFFF':P.ink}}>{label}</Text>
           </TouchableOpacity>)}
         </View>
-        {historyRows.length ? historyRows.map(item => {
+        {visibleHistoryRows.length ? visibleHistoryRows.map(item => {
           const created = item.created_at ? new Date(item.created_at) : null;
           const dateLabel = created && Number.isFinite(created.getTime()) ? created.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Дата не указана';
           return <View key={String(item.id)} style={[st.orderCard,{gap:7}]}>
@@ -3546,7 +3564,7 @@ export default function LadyGoApp() {
             </View>
             <Text style={st.orderAddress}>● {historyText(item.pickup_address,'Адрес подачи не указан')}</Text>
             <Text style={st.orderAddress}>● {historyText(item.destination_address,'Адрес назначения не указан')}</Text>
-            {profile?.role === 'driver' && item.status === 'completed' && item.price_rub != null && <Text style={{color:P.green,fontWeight:'900',fontSize:18,marginTop:5}}>{fmt(item.price_rub)}</Text>}
+            {(profile?.role === 'driver' || profile?.role === 'passenger') && item.status === 'completed' && item.price_rub != null && <Text style={{color:P.green,fontWeight:'900',fontSize:18,marginTop:5}}>{fmt(item.price_rub)}</Text>}
           </View>;
         }) : <View style={[st.emptyCard,{marginTop:4,alignItems:'center',gap:10}]}>
           <Text style={{color:P.green,fontSize:28,fontWeight:'900'}}>—</Text>
@@ -3683,6 +3701,7 @@ export default function LadyGoApp() {
           : passengerHasActiveTrip
             ? [
                 ['orders','car','Поездка',() => setTab('orders')],
+                ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadOrders(); }],
                 ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
                 ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
                 ['profile','user','Профиль',() => setTab('profile')]
