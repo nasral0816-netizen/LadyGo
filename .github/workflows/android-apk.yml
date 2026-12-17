@@ -134,35 +134,34 @@ jobs:
               raise SystemExit("Generated android/settings.gradle is missing")
           content = settings.read_text()
           if mirror_url not in content:
-              repositories = (
-                  "repositories {\\n"
-                  "        " + mirror + "\\n"
-                  "        google()\\n"
-                  "        gradlePluginPortal()\\n"
-                  "    }"
-              )
-              if re.search(r"pluginManagement\s*\{\s*repositories\s*\{", content):
-                  content, count = re.subn(
-                      r"(pluginManagement\s*\{\s*repositories\s*\{)",
-                      r"\1\n        " + mirror,
-                      content,
-                      count=1
-                  )
-              elif re.search(r"pluginManagement\s*\{", content):
-                  content, count = re.subn(
-                      r"(pluginManagement\s*\{)",
-                      r"\1\n    " + repositories,
-                      content,
-                      count=1
-                  )
+              match = re.search(r"pluginManagement\\s*\\{", content)
+              if match:
+                  block_start = match.end()
+                  repositories_match = re.search(r"repositories\\s*\\{", content[block_start:])
+                  if repositories_match:
+                      insert_at = block_start + repositories_match.end()
+                      content = content[:insert_at] + "\\n        " + mirror + content[insert_at:]
+                  else:
+                      repositories = (
+                          "\\n    repositories {\\n"
+                          "        " + mirror + "\\n"
+                          "        google()\\n"
+                          "        gradlePluginPortal()\\n"
+                          "    }"
+                      )
+                      content = content[:block_start] + repositories + content[block_start:]
               else:
-                  content = "pluginManagement { " + repositories + " }\\n" + content
-                  count = 1
-              if not count:
-                  raise SystemExit("Could not inject the Maven mirror into settings.gradle")
+                  content = (
+                      "pluginManagement {\\n"
+                      "    repositories {\\n"
+                      "        " + mirror + "\\n"
+                      "        google()\\n"
+                      "        gradlePluginPortal()\\n"
+                      "    }\\n"
+                      "}\\n"
+                  ) + content
               settings.write_text(content)
               changed.append("android/settings.gradle (pluginManagement mirror ensured)")
-
           if not changed:
               raise SystemExit("No Gradle Maven repositories found to redirect")
           print("Maven Central repositories redirected to Google mirror: " + ", ".join(changed))
