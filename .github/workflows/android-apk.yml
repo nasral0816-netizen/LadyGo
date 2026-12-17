@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-
 
@@ -60,7 +60,7 @@ jobs:
           gradle-home-cache-cleanup: true
 
       - name: Install dependencies
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --prefer-offline --no-audit --no-fund --no-progress
 
       - name: Run LadyGo source smoke tests
         run: npm run test:smoke
@@ -73,8 +73,15 @@ jobs:
 
       - name: Render LadyGo launcher and adaptive icons
         run: |
-          python3 -m pip install --quiet cairosvg pillow
           python3 - <<'PY'
+          try:
+              import cairosvg
+              from PIL import Image
+          except ImportError:
+              import subprocess, sys
+              subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--quiet', 'cairosvg', 'pillow'])
+              import cairosvg
+              from PIL import Image
           import cairosvg
           from PIL import Image
           cairosvg.svg2png(url='assets/ladygo-emblem.svg', write_to='icon.png', output_width=1024, output_height=1024)
@@ -175,7 +182,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --build-cache --parallel --stacktrace
+        run: ./gradlew assembleRelease --daemon --build-cache --parallel --max-workers=2
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
         shell: bash
