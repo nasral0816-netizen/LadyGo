@@ -11,6 +11,7 @@ const pricingService = readFileSync(new URL('../supabase/functions/pricing-servi
 const minimumFareMigration = readFileSync(new URL('../supabase/migrations/20261215120000_ladygo_minimum_fare_90.sql', import.meta.url), 'utf8');
 const waitingAndLegalMigration = readFileSync(new URL('../supabase/migrations/20261217120000_ladygo_waiting_and_legal_acceptance.sql', import.meta.url), 'utf8');
 const signupConsentMigration = readFileSync(new URL('../supabase/migrations/20261217123000_ladygo_signup_consent_trigger.sql', import.meta.url), 'utf8');
+const adminDriverMigration = readFileSync(new URL('../supabase/migrations/20261217140000_ladygo_admin_driver_management.sql', import.meta.url), 'utf8');
 const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
 const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214210000_ladygo_hide_driver_fare_until_completion.sql', import.meta.url), 'utf8');
@@ -93,9 +94,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.14', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 129, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.14', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.15', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 130, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.15', 'Package and Expo versions match');
 assert.ok(app.includes("(tab === 'orders' || (tab === 'ride' && passengerHasActiveTrip))") && app.includes("!passengerHasActiveTrip ? <StatusScreenBoundary key=\"passenger-history-safe\"") && app.includes("История пока пуста") && app.includes("ordersLoadPromiseRef") && app.includes("class StatusScreenBoundary") && app.includes('screenLabel="passenger-history"') && app.includes('screenLabel="shared-history"') && app.includes('const historyRows = useMemo'), 'Passenger and staff history screens always render a guarded empty state');
 assert.ok(app.includes('const passengerHistoryRows = useMemo') && app.includes('passenger-history-safe') && app.includes('История пока пуста'), 'Passenger History renders a minimal empty state even when Supabase returns no rows');
 
@@ -124,7 +125,7 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(gatewayServer.includes('const SUPABASE_PREFIX = "/supabase"') && gatewayServer.includes('proxySupabaseHttp') && gatewayServer.includes('server.on("upgrade"') && gatewayServer.includes('/realtime/v1/websocket'), 'Render gateway proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
-assert.equal(config.expo.version, '1.17.14', 'LadyGo release version is 1.17.14');
+assert.equal(config.expo.version, '1.17.15', 'LadyGo release version is 1.17.15');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo screen render failed ('), 'Passenger and driver screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -133,7 +134,7 @@ assert.ok(app.includes("onMapReady={() => setMapLoadState('loaded')}"), 'Yandex 
 assert.ok(app.includes('function formatStreetFirstAddress(result)') && app.includes('return formatStreetFirstAddress(results?.[0]);'), 'Auto-detected GPS address puts the street/place name before the full locality address');
 assert.ok(app.includes('GPS position timeout') && app.includes('Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 1000 })'), 'Driver online uses a recent GPS fix when high-accuracy GPS times out');
 assert.ok(app.includes('Push registration runs separately') && app.includes('driver push registration deferred'), 'Expo push registration cannot block the driver online action');
-assert.equal(config.expo.android.versionCode, 129, 'Android versionCode is 129 for the in-place LadyGo 1.17.14 update');
+assert.equal(config.expo.android.versionCode, 130, 'Android versionCode is 130 for the in-place LadyGo 1.17.15 update');
 assert.ok(pricingService.includes('const allTariffsMultiplier=1.05') && pricingService.includes('minimumFareRub=190') && pricingService.includes('femaleFare*tariffMultiplier*allTariffsMultiplier') && pricingService.includes('all_tariffs_multiplier:allTariffsMultiplier'), 'All fares are 30% cheaper than the previous multiplier and keep a 190 RUB floor');
 assert.ok(app.includes("['orders','car','Поездка'") && app.includes('passengerHasActiveTrip') && app.includes('const statusLoadInFlightRef = useRef(false)') && app.includes("if (tab !== 'orders' || profile?.role !== 'passenger' || statusLoadInFlightRef.current) return;") && app.includes('Сейчас у вас нет активного заказа. Закажите поездку'), 'Passenger trip screen replaces booking and keeps a safe empty history state');
 assert.ok(app.includes('Do not fetch passenger') && app.includes('await loadDriverOrders();') && !app.includes('Promise.all([loadDriverOrders(), loadOrders()])'), 'Driver terminal status transitions refresh only driver data and avoid cross-role order loading');
@@ -243,3 +244,8 @@ assert.ok(app.includes('const statusLoadInFlightRef = useRef(false)') && app.inc
 
 assert.ok(app.includes('const activeOrderRef = useRef(activeOrder)') && app.includes('const hadActiveOrder = Boolean(activeOrderRef.current)') && !app.includes('setActiveOrder(current => {\n            if (current) void loadOrders();'), 'Status polling never performs nested network/state updates inside a React state updater');
 assert.ok(app.includes('setActiveOrder(current => active || (') && app.includes("['cancelled','completed','declined'].includes(current.status) ? current : null") && app.includes('activeOrderRef.current = cancelled;'), 'Terminal trip remains mounted through cancellation/completion refresh and does not blank the trip screen');
+
+assert.ok(app.includes("item.status==='cancelled'?'#E45B32'") && app.includes("o.status==='cancelled'?'#E45B32'"), 'Cancelled trips are highlighted in orange-red across passenger and admin history');
+assert.ok(app.includes("ladygo_admin_remove_driver") && app.includes("Снять с должности") && adminDriverMigration.includes("set role = 'passenger'") && adminDriverMigration.includes("status in ('accepted','arrived','in_progress')"), 'Admin can safely remove a driver role while preserving history and refusing active-trip removal');
+assert.ok(app.includes("[['24h','24 часа'],['7d','Неделя'],['30d','Месяц'],['all','Всё время']]") && app.includes('Общий заработок водителей за период') && app.includes('Заработок за выбранный период'), 'Admin can filter trip history and calculate total and per-driver earnings by period');
+assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_photo_signed_url: vehicle') && app.includes('license_photo_signed_url: license') && app.includes('Телефон водителя:'), 'Admin driver profile exposes signed driver, vehicle and license photos plus phone contact');
