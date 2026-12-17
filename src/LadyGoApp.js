@@ -2995,7 +2995,7 @@ export default function LadyGoApp() {
   // Only nonterminal orders keep the trip-only screen; completed and cancelled orders always return to history.
   const passengerHasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
   // Driver accounts may switch to the passenger workspace without changing their server role.
-  const passengerWorkspace = profile?.role === 'passenger' || (profile?.role === 'driver' && tab === 'ride');
+  const passengerWorkspace = profile?.role === 'passenger' || (profile?.role === 'driver' && tab !== 'driver');
   const waitingElapsedSeconds = activeOrder?.status === 'arrived' && activeOrder?.arrived_at
     ? Math.max(0, Math.floor((waitingClockNow - new Date(activeOrder.arrived_at).getTime()) / 1000)) : 0;
   const waitingElapsedMinutes = waitingElapsedSeconds / 60;
