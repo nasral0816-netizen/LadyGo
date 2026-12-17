@@ -87,7 +87,7 @@ assert.ok(!app.includes('activeTripScreenRef.current = Boolean(activeOrder'), 'N
 
 assert.ok(app.includes('const normalizeHistoryOrder = value =>') && app.includes('const historyText = (value, fallback =') && app.includes('const historyDate = value =>'), 'History rows are normalized before rendering');
 
-assert.ok(app.includes("tab === 'history' && (profile?.role === 'driver' || profile?.role === 'admin')") && app.includes("['history','clock','История'") && app.includes("key=\"shared-history\""), 'Driver and admin always have a dedicated history menu with a safe empty state');
+assert.ok(app.includes("tab === 'history' && (profile?.role === 'driver' || profile?.role === 'admin')") && app.includes("['history','clock','История'") && app.includes('shared-history-safe'), 'Driver and admin always have a dedicated safe history screen');
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
