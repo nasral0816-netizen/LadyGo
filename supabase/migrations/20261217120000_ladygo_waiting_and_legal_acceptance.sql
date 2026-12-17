@@ -6,7 +6,7 @@ set free_wait_min = 2,
     wait_per_min_rub = 15,
     updated_at = now()
 where active = true
-  and tariff_id in ('economy','comfort','comfort_plus');
+  and tariff_id in ('standard','economy','comfort','comfort_plus');
 
 -- Store explicit, auditable acceptance of the ride terms and privacy policy.
 create table if not exists public.user_legal_acceptances (
