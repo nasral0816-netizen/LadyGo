@@ -3709,7 +3709,7 @@ export default function LadyGoApp() {
               ]
             : [
                 ['ride','pin','Заказать',() => setTab('ride')],
-                ['orders','clock','История',() => { setHistoryFilter('all'); setTab('orders'); loadOrders(); }],
+                ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); void loadOrders(); }],
                 ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
                 ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
                 ['profile','user','Профиль',() => setTab('profile')]
