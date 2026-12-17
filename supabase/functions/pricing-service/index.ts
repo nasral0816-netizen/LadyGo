@@ -346,13 +346,15 @@ Deno.serve(async req=>{
   // Charge each started minute after the configured free waiting period.
   const waitCost=Math.ceil(Math.max(0,waitMinutes-n(t.free_wait_min)))*n(t.wait_per_min_rub);
   const tolls=0,discount=0;
-  const subtotal=baseFareRub+routeCost+optionsCost+tariffSurcharge+tolls+waitCost-discount;
+  const subtotal=baseFareRub+routeCost+optionsCost+tariffSurcharge+tolls-discount;
   const femaleFare=Math.max(n(t.min_price_rub),subtotal*timeMultiplier*demandMultiplier);
   // The old fare contained a 1.5 multiplier. Applying 70% of that total
   // reduces every route by exactly 30% while preserving child/delivery premiums.
   const allTariffsMultiplier=1.05;
   const minimumFareRub=190;
-  const total=Math.max(Math.round(minimumFareRub*tariffMultiplier),Math.round(femaleFare*tariffMultiplier*allTariffsMultiplier));
+  const fareBeforeWaiting=Math.max(Math.round(minimumFareRub*tariffMultiplier),Math.round(femaleFare*tariffMultiplier*allTariffsMultiplier));
+  // Waiting is an exact flat add-on: it is not multiplied by tariff, demand or time factors.
+  const total=fareBeforeWaiting+waitCost;
   const rawRoutePoints=Array.isArray(route.coordinates)?route.coordinates:[];
   const routeStride=Math.max(1,Math.ceil(rawRoutePoints.length/250));
   const routePoints=rawRoutePoints
