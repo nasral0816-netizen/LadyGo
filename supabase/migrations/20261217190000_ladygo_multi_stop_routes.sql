@@ -37,8 +37,8 @@ begin
      or p_destination_lat not between -90 and 90 or p_destination_lng not between -180 and 180 then
     raise exception 'Укажи корректные адреса и точки маршрута';
   end if;
-  if p_route_stops is null or jsonb_typeof(p_route_stops)<>'array' or jsonb_array_length(p_route_stops)>5 then
-    raise exception 'Можно добавить не более пяти промежуточных остановок';
+  if p_route_stops is null or jsonb_typeof(p_route_stops)<>'array' or jsonb_array_length(p_route_stops)>4 then
+    raise exception 'Можно добавить не более четырёх промежуточных остановок';
   end if;
   for v_stop in select value from jsonb_array_elements(p_route_stops)
   loop
