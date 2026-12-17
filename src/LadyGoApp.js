@@ -178,6 +178,16 @@ const TRIP_PROGRESS = [
   { status: 'arrived', label: 'Водитель на месте' },
   { status: 'in_progress', label: 'Поездка началась' }
 ];
+const normalizeRussianPhoneForCall = value => {
+  const raw = String(value || '').trim();
+  const digits = raw.replace(/\\D/g, '');
+  if (!digits) return '';
+  if (raw.startsWith('+')) return '+' + digits;
+  if (digits.startsWith('7') && digits.length === 11) return '+' + digits;
+  if (digits.startsWith('8') && digits.length === 11) return '+7' + digits.slice(1);
+  // Driver profiles commonly store a local mobile number without a country code.
+  return '+7' + digits;
+};
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 const getWaitingMetrics = (arrivedAt, now = Date.now()) => {
   const startedAt = Date.parse(arrivedAt || '');
@@ -3311,7 +3321,7 @@ export default function LadyGoApp() {
           <Text style={st.heading}>{[driverVehicle?.vehicle_color, driverVehicle?.vehicle_make, driverVehicle?.vehicle_model].filter(Boolean).join(' ') || 'Автомобиль водителя'}</Text>
           <Text style={st.orderAddress}>{driverVehicle?.vehicle_plate || 'Номер автомобиля не указан'}</Text>
           <Text style={st.muted}>{driverLocation ? (driverLocation.updated_at ? 'Местоположение обновлено в ' + new Date(driverLocation.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'Геопозиция получена') : 'Ожидаем первую геопозицию автомобиля…'}</Text>
-          {driverVehicle?.phone ? <TouchableOpacity onPress={() => Linking.openURL('tel:' + String(driverVehicle.phone).replace(/[^+0-9]/g,''))} style={st.primaryBtn}><Text style={st.primaryText}>Позвонить водителю</Text></TouchableOpacity> : null}
+          {driverVehicle?.phone ? <TouchableOpacity onPress={() => { const phone = normalizeRussianPhoneForCall(driverVehicle.phone); if (phone) Linking.openURL('tel:' + phone); }} style={st.primaryBtn}><Text style={st.primaryText}>Позвонить водителю</Text></TouchableOpacity> : null}
         </View>
         {renderTripChat()}
       </>}
