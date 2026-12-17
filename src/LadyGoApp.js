@@ -1599,7 +1599,7 @@ export default function LadyGoApp() {
       const pageSize = 500;
       for (let from = 0; ; from += pageSize) {
         const { data, error } = await supabase.from('orders')
-          .select('id,pickup_address,destination_address,status,price_rub,estimated_price_rub,created_at,completed_at,driver_id,requested_for,notes')
+          .select('id,passenger_id,passenger_phone,pickup_address,destination_address,status,price_rub,estimated_price_rub,created_at,completed_at,driver_id,requested_for,notes')
           .order('created_at', { ascending: false }).range(from, from + pageSize - 1);
         if (error) throw error;
         allOrders.push(...(data || []));
@@ -1607,8 +1607,10 @@ export default function LadyGoApp() {
       }
 
       const driverIds = [...new Set(allOrders.map(o => o.driver_id).filter(Boolean))];
+      const passengerIds = [...new Set(allOrders.map(o => o.passenger_id).filter(Boolean))];
       let profiles = [];
       let applications = [];
+      let passengerAccounts = [];
       if (driverIds.length) {
         const [profileResult, applicationResult] = await Promise.all([
           supabase.from('driver_profiles')
@@ -1623,13 +1625,21 @@ export default function LadyGoApp() {
         profiles = profileResult.data || [];
         applications = applicationResult.data || [];
       }
+      if (passengerIds.length) {
+        const { data, error } = await supabase.from('profiles').select('id,phone').in('id', passengerIds);
+        if (error) console.warn('Admin passenger phone lookup failed:', error.message);
+        passengerAccounts = data || [];
+      }
       const profileById = new Map(profiles.map(d => [d.driver_id, d]));
       const applicationById = new Map(applications.map(d => [d.user_id, d]));
+      const passengerById = new Map(passengerAccounts.map(account => [account.id, account]));
       setAdminOrders(allOrders.map(order => {
         const driver = profileById.get(order.driver_id) || {};
         const application = applicationById.get(order.driver_id) || {};
+        const passenger = passengerById.get(order.passenger_id) || {};
         return {
           ...order,
+          passenger_contact_phone: order.passenger_phone || passenger.phone || '',
           driver_full_name: application.full_name || driver.display_name || 'Имя не указано',
           driver_vehicle_make: driver.vehicle_make || application.vehicle_make || '',
           driver_vehicle_model: driver.vehicle_model || application.vehicle_model || '',
@@ -1829,7 +1839,7 @@ export default function LadyGoApp() {
       const account = profileById.get(ticket.user_id) || {};
       const driver = driverById.get(ticket.user_id) || {};
       const application = applicationById.get(ticket.user_id) || {};
-      return { ...ticket, sender_phone: driver.phone || application.phone || account.phone || '', sender_name: driver.display_name || application.full_name || account.full_name || account.display_name || '', sender_email: account.email || '' };
+      return { ...ticket, sender_phone: account.phone || driver.phone || application.phone || '', sender_name: driver.display_name || application.full_name || account.full_name || account.display_name || '', sender_email: account.email || '' };
     }));
   }, [profile?.role]);
 
@@ -3452,6 +3462,7 @@ export default function LadyGoApp() {
           <Text style={st.orderAddress}>● {o.pickup_address||'Место подачи не указано'}</Text>
           <Text style={st.orderAddress}>● {o.destination_address||'Назначение не указано'}</Text>
           <View style={{backgroundColor:P.pale,borderRadius:12,padding:11,marginTop:8,gap:5}}>
+            <Text style={st.adminDetail}>Телефон пассажира: {o.passenger_contact_phone || 'Не указан'}</Text>
             <Text style={st.adminDetail}>Водитель: {o.driver_id ? o.driver_full_name : 'Не назначен'}</Text>
             {o.driver_id ? <Text style={st.adminDetail}>Автомобиль: {[o.driver_vehicle_color,o.driver_vehicle_make,o.driver_vehicle_model].filter(Boolean).join(' ')||'Данные не указаны'}</Text> : null}
             {o.driver_id ? <Text style={st.adminDetail}>Госномер: {o.driver_vehicle_plate||'Не указан'}</Text> : null}
