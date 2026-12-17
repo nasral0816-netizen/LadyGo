@@ -1648,66 +1648,95 @@ export default function LadyGoApp() {
     return () => { alive = false; clearTimeout(timer); };
   }, [query, pickup?.latitude, pickup?.longitude]);
 
+  const adminOrdersLoadPromiseRef = useRef(null);
   const loadAdminOrders = useCallback(async () => {
     if (profile?.role !== 'admin' || !supabase) return;
+    // Several UI entry points can request the same history at once. Share one
+    // request so overlapping reads cannot race or create repeated error popups.
+    if (adminOrdersLoadPromiseRef.current) return adminOrdersLoadPromiseRef.current;
     setAdminLoading(true);
-    try {
-      // Загружаем всю историю порциями, чтобы старые поездки не терялись из-за лимита Supabase.
-      const allOrders = [];
-      const pageSize = 500;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase.from('orders')
-          .select('id,passenger_id,passenger_phone,pickup_address,destination_address,status,price_rub,estimated_price_rub,created_at,completed_at,driver_id,requested_for,notes')
-          .order('created_at', { ascending: false }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        allOrders.push(...(data || []));
-        if (!data || data.length < pageSize) break;
-      }
+    const request = (async () => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          // Fetch all pages before replacing state; the last good history stays
+          // visible if the network fails halfway through a refresh.
+          const allOrders = [];
+          const pageSize = 500;
+          for (let from = 0; ; from += pageSize) {
+            const { data, error } = await supabase.from('orders')
+              .select('id,passenger_id,passenger_phone,pickup_address,destination_address,status,price_rub,estimated_price_rub,created_at,completed_at,driver_id,requested_for,notes')
+              .order('created_at', { ascending: false }).range(from, from + pageSize - 1);
+            if (error) throw error;
+            allOrders.push(...(data || []));
+            if (!data || data.length < pageSize) break;
+          }
 
-      const driverIds = [...new Set(allOrders.map(o => o.driver_id).filter(Boolean))];
-      const passengerIds = [...new Set(allOrders.map(o => o.passenger_id).filter(Boolean))];
-      let profiles = [];
-      let applications = [];
-      let passengerAccounts = [];
-      if (driverIds.length) {
-        const [profileResult, applicationResult] = await Promise.all([
-          supabase.from('driver_profiles')
-            .select('driver_id,display_name,vehicle_make,vehicle_model,vehicle_color,vehicle_plate')
-            .in('driver_id', driverIds),
-          supabase.from('driver_applications')
-            .select('user_id,full_name,vehicle_make,vehicle_model,vehicle_plate,vehicle_color,status')
-            .in('user_id', driverIds).eq('status', 'approved')
-        ]);
-        if (profileResult.error) throw profileResult.error;
-        if (applicationResult.error) throw applicationResult.error;
-        profiles = profileResult.data || [];
-        applications = applicationResult.data || [];
+          const driverIds = [...new Set(allOrders.map(o => o.driver_id).filter(Boolean))];
+          const passengerIds = [...new Set(allOrders.map(o => o.passenger_id).filter(Boolean))];
+          let profiles = [];
+          let applications = [];
+          let passengerAccounts = [];
+          if (driverIds.length) {
+            const [profileResult, applicationResult] = await Promise.all([
+              supabase.from('driver_profiles')
+                .select('driver_id,display_name,vehicle_make,vehicle_model,vehicle_color,vehicle_plate')
+                .in('driver_id', driverIds),
+              supabase.from('driver_applications')
+                .select('user_id,full_name,vehicle_make,vehicle_model,vehicle_plate,vehicle_color,status')
+                .in('user_id', driverIds).eq('status', 'approved')
+            ]);
+            if (profileResult.error) throw profileResult.error;
+            if (applicationResult.error) throw applicationResult.error;
+            profiles = profileResult.data || [];
+            applications = applicationResult.data || [];
+          }
+          if (passengerIds.length) {
+            const { data, error } = await supabase.from('profiles').select('id,phone').in('id', passengerIds);
+            if (error) console.warn('LadyGo admin passenger phone lookup failed:', error.message);
+            passengerAccounts = data || [];
+          }
+          const profileById = new Map(profiles.map(d => [d.driver_id, d]));
+          const applicationById = new Map(applications.map(d => [d.user_id, d]));
+          const passengerById = new Map(passengerAccounts.map(account => [account.id, account]));
+          const enrichedOrders = allOrders.map(order => {
+            const driver = profileById.get(order.driver_id) || {};
+            const application = applicationById.get(order.driver_id) || {};
+            const passenger = passengerById.get(order.passenger_id) || {};
+            return {
+              ...order,
+              passenger_contact_phone: order.passenger_phone || passenger.phone || '',
+              driver_full_name: application.full_name || driver.display_name || 'Имя не указано',
+              driver_vehicle_make: driver.vehicle_make || application.vehicle_make || '',
+              driver_vehicle_model: driver.vehicle_model || application.vehicle_model || '',
+              driver_vehicle_plate: driver.vehicle_plate || application.vehicle_plate || '',
+              driver_vehicle_color: driver.vehicle_color || application.vehicle_color || ''
+            };
+          });
+          setAdminOrders(enrichedOrders);
+          return;
+        } catch (error) {
+          lastError = error;
+          const status = Number(error?.status || error?.context?.status || 0);
+          const message = String(error?.message || error || '').toLowerCase();
+          const transient = status === 0 || [408, 425, 429, 500, 502, 503, 504].includes(status)
+            || /network|fetch|timeout|temporar|connection|socket|aborted/.test(message);
+          if (attempt === 0 && transient) {
+            await new Promise(resolve => setTimeout(resolve, 700));
+            continue;
+          }
+          break;
+        }
       }
-      if (passengerIds.length) {
-        const { data, error } = await supabase.from('profiles').select('id,phone').in('id', passengerIds);
-        if (error) console.warn('Admin passenger phone lookup failed:', error.message);
-        passengerAccounts = data || [];
-      }
-      const profileById = new Map(profiles.map(d => [d.driver_id, d]));
-      const applicationById = new Map(applications.map(d => [d.user_id, d]));
-      const passengerById = new Map(passengerAccounts.map(account => [account.id, account]));
-      setAdminOrders(allOrders.map(order => {
-        const driver = profileById.get(order.driver_id) || {};
-        const application = applicationById.get(order.driver_id) || {};
-        const passenger = passengerById.get(order.passenger_id) || {};
-        return {
-          ...order,
-          passenger_contact_phone: order.passenger_phone || passenger.phone || '',
-          driver_full_name: application.full_name || driver.display_name || 'Имя не указано',
-          driver_vehicle_make: driver.vehicle_make || application.vehicle_make || '',
-          driver_vehicle_model: driver.vehicle_model || application.vehicle_model || '',
-          driver_vehicle_plate: driver.vehicle_plate || application.vehicle_plate || '',
-          driver_vehicle_color: driver.vehicle_color || application.vehicle_color || ''
-        };
-      }));
-    } catch (e) {
-      Alert.alert('Не удалось загрузить историю поездок', translateError(e));
+      // A transient history failure is not an app-wide alert. Keep the last
+      // successfully rendered records and leave a diagnostic for troubleshooting.
+      console.warn('LadyGo admin trip history refresh failed; previous data retained:', lastError?.message || lastError);
+    })();
+    adminOrdersLoadPromiseRef.current = request;
+    try {
+      await request;
     } finally {
+      if (adminOrdersLoadPromiseRef.current === request) adminOrdersLoadPromiseRef.current = null;
       setAdminLoading(false);
     }
   }, [profile?.role]);
