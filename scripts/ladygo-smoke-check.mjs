@@ -283,4 +283,4 @@ assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && a
 
 assert.ok(app.includes('scheduleEnabled') && app.includes('parseLadyGoSchedule') && app.includes('scheduled_at: scheduledAt'), 'Passengers can schedule city and intercity rides');
 assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
-assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledAt=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');
+assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledMillis=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');
