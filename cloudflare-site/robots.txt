@@ -1,3 +1,4 @@
+# Official LadyGo website
 User-agent: *
 Allow: /
 Sitemap: https://ladygo.pages.dev/sitemap.xml
