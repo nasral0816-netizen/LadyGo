@@ -4,3 +4,4 @@ Allow: /
 Sitemap: https://ladygo.pages.dev/sitemap.xml
 
 # deployment-check
+# live-deploy
