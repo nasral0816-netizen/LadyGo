@@ -14,8 +14,8 @@ const multiStopMigration = readFileSync(new URL('../supabase/migrations/20261217
 const waitingRate7Migration = readFileSync(new URL('../supabase/migrations/20261217160000_ladygo_waiting_rate_7_rub.sql', import.meta.url), 'utf8');
 const signupConsentMigration = readFileSync(new URL('../supabase/migrations/20261217123000_ladygo_signup_consent_trigger.sql', import.meta.url), 'utf8');
 const adminDriverMigration = readFileSync(new URL('../supabase/migrations/20261217140000_ladygo_admin_driver_management.sql', import.meta.url), 'utf8');
-const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
-const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
+const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214254700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
+const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214290000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
 const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214210000_ladygo_hide_driver_fare_until_completion.sql', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
@@ -96,9 +96,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.26', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 141, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.26', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.27', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 142, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.27', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -262,8 +262,8 @@ assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_pho
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.26', 'Android app version includes ordered multi-stop routes');
-assert.equal(config.expo.android.versionCode, 141, 'Android version code increments for ordered multi-stop routes');
+assert.equal(config.expo.version, '1.17.27', 'Android app version includes ordered multi-stop routes');
+assert.equal(config.expo.android.versionCode, 142, 'Android version code increments for ordered multi-stop routes');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
