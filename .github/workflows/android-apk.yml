@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      EXPO_PUBLIC_SUPABASE_URL: https://itlzvcklnxznrtaqjttc.supabase.co
+      EXPO_PUBLIC_SUPABASE_URL: https://ladygo-api.nasral08-16.workers.dev/supabase
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
       YANDEX_MAPKIT_API_KEY: ${{ secrets.YANDEX_MAPKIT_API_KEY }}
 
