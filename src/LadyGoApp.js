@@ -201,7 +201,7 @@ const TRIP_PROGRESS = [
 ];
 const normalizeRussianPhoneForCall = value => {
   const raw = String(value || '').trim();
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
   if (raw.startsWith('+')) return '+' + digits;
   if (digits.startsWith('7') && digits.length === 11) return '+' + digits;
@@ -211,13 +211,13 @@ const normalizeRussianPhoneForCall = value => {
 };
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 const formatLadyGoDateInput = value => {
-  const digits = String(value || '').replace(/\\D/g, '').slice(0, 8);
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 2) return digits;
   if (digits.length <= 4) return digits.slice(0, 2) + '.' + digits.slice(2);
   return digits.slice(0, 2) + '.' + digits.slice(2, 4) + '.' + digits.slice(4);
 };
 const formatLadyGoTimeInput = value => {
-  const digits = String(value || '').replace(/\\D/g, '').slice(0, 4);
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
   return digits.slice(0, 2) + ':' + digits.slice(2);
 };
