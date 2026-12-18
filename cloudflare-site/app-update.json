@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "minimumVersion": "1.17.36",
+  "title": "Обновите приложение",
+  "message": "Вышло важное обновление LadyGo. Установите новую версию, чтобы продолжить пользоваться приложением.",
+  "downloadUrl": "https://ladygo.pages.dev/#download"
+}

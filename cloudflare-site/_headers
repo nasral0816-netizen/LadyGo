@@ -8,3 +8,6 @@
 
 /*.svg
   Cache-Control: public, max-age=86400
+
+/app-update.json
+  Cache-Control: no-store, max-age=0
