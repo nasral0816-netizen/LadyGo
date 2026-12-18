@@ -837,6 +837,10 @@ export default function LadyGoApp() {
   const [adminEmailDraft, setAdminEmailDraft] = useState('');
   const [adminAccountsLoading, setAdminAccountsLoading] = useState(false);
   const [adminSelectedDriverId, setAdminSelectedDriverId] = useState(null);
+  const [adminDriverDetails, setAdminDriverDetails] = useState({});
+  const [adminDriverOrders, setAdminDriverOrders] = useState({});
+  const [adminDriverDetailsLoading, setAdminDriverDetailsLoading] = useState({});
+  const adminDriverDetailsLoadPromisesRef = useRef(new Map());
   const [adminPeriod, setAdminPeriod] = useState('24h');
   const [adminSection, setAdminSection] = useState('applications');
   const [application, setApplication] = useState({ full_name: '', phone: '', experience: '', vehicle_make: '', vehicle_model: '', vehicle_color: '', vehicle_plate: '' });
@@ -1796,45 +1800,128 @@ export default function LadyGoApp() {
   const loadAdminDrivers = useCallback(async () => {
     if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     try {
-      // Live state comes from the admin-only RPC; private documents are signed only for this admin session.
+      // The list stays intentionally lightweight: no storage signing, documents or trip history.
       const { data, error } = await supabase.rpc('ladygo_admin_list_live_drivers');
       if (error) throw error;
       const rows = data || [];
       const ids = rows.map(driver => driver.driver_id).filter(Boolean);
       const [profilesResult, applicationsResult] = ids.length ? await Promise.all([
-        supabase.from('driver_profiles').select('driver_id,phone,display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_photo_url,experience').in('driver_id', ids),
-        supabase.from('driver_applications').select('user_id,phone,full_name,experience,license_info,avatar_url,vehicle_photo_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,status,created_at').in('user_id', ids).eq('status','approved').order('created_at',{ascending:false})
+        supabase.from('driver_profiles')
+          .select('driver_id,phone,display_name,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,experience')
+          .in('driver_id', ids),
+        supabase.from('driver_applications')
+          .select('user_id,phone,full_name,experience,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,status,created_at')
+          .in('user_id', ids).eq('status','approved').order('created_at',{ascending:false})
       ]) : [{data:[],error:null},{data:[],error:null}];
       if (profilesResult.error) throw profilesResult.error;
       if (applicationsResult.error) throw applicationsResult.error;
       const profileById = new Map((profilesResult.data || []).map(item => [item.driver_id,item]));
       const applicationById = new Map();
       for (const item of applicationsResult.data || []) if (!applicationById.has(item.user_id)) applicationById.set(item.user_id,item);
-      const enriched = await Promise.all(rows.map(async driver => {
+      const compactRows = rows.map(driver => {
         const profile = profileById.get(driver.driver_id) || {};
         const application = applicationById.get(driver.driver_id) || {};
-        const licensePath = typeof application.license_info === 'string' && /^[0-9a-f-]{36}\/application-license-/i.test(application.license_info) ? application.license_info : '';
-        const sign = path => path ? supabase.storage.from('ladygo-driver-media').createSignedUrl(driverMediaObjectPath(path),3600).then(result => result.data?.signedUrl || null) : Promise.resolve(null);
-        const [avatar,vehicle,license] = await Promise.all([sign(profile.avatar_url || application.avatar_url),sign(profile.vehicle_photo_url || application.vehicle_photo_url),sign(licensePath)]);
         return {
-          ...driver, display_name: profile.display_name || application.full_name || driver.full_name,
+          ...driver,
+          display_name: profile.display_name || application.full_name || driver.full_name,
           phone: profile.phone || application.phone || driver.phone || '',
           experience: profile.experience || application.experience || '',
           vehicle_make: profile.vehicle_make || application.vehicle_make || driver.vehicle_make || '',
           vehicle_model: profile.vehicle_model || application.vehicle_model || driver.vehicle_model || '',
           vehicle_color: profile.vehicle_color || application.vehicle_color || driver.vehicle_color || '',
           vehicle_plate: profile.vehicle_plate || application.vehicle_plate || driver.vehicle_plate || '',
-          avatar_signed_url: avatar, vehicle_photo_signed_url: vehicle, license_photo_signed_url: license,
           presence: { updated_at: driver.presence_updated_at, online_since: driver.online_since },
           freeze: driver.frozen_until ? { expires_at: driver.frozen_until, reason: driver.freeze_reason } : null,
           is_on_line: ['available','in_order'].includes(driver.driver_status)
         };
-      }));
-      setAdminDrivers(enriched);
+      });
+      setAdminDrivers(compactRows);
     } catch (e) {
-      Alert.alert('Не удалось загрузить водителей', translateError(e));
+      console.warn('LadyGo admin driver list refresh failed:', e?.message || e);
     }
   }, [profile?.role]);
+
+  const loadAdminDriverDetails = useCallback(async (driverId, period = adminPeriod) => {
+    if (!driverId || !supabase || (profile?.role !== 'admin' && !profile?.is_super_admin)) return;
+    const cached = adminDriverOrders[driverId];
+    if (adminDriverDetails[driverId] && cached?.period === period) return;
+    const requestKey = driverId + ':' + period;
+    const existing = adminDriverDetailsLoadPromisesRef.current.get(requestKey);
+    if (existing) return existing;
+    setAdminDriverDetailsLoading(current => ({ ...current, [driverId]: true }));
+    const request = (async () => {
+      const [profileResult, applicationResult] = await Promise.all([
+        supabase.from('driver_profiles')
+          .select('driver_id,phone,display_name,avatar_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,vehicle_photo_url,experience')
+          .eq('driver_id', driverId).maybeSingle(),
+        supabase.from('driver_applications')
+          .select('user_id,phone,full_name,experience,license_info,avatar_url,vehicle_photo_url,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,status,created_at')
+          .eq('user_id', driverId).eq('status','approved').order('created_at',{ascending:false}).limit(1).maybeSingle()
+      ]);
+      if (profileResult.error) throw profileResult.error;
+      if (applicationResult.error) throw applicationResult.error;
+      const profile = profileResult.data || {};
+      const application = applicationResult.data || {};
+      const licensePath = typeof application.license_info === 'string'
+        && /^[0-9a-f-]{36}\/application-license-/i.test(application.license_info)
+        ? application.license_info : '';
+      const sign = async path => {
+        if (!path) return null;
+        const { data, error } = await supabase.storage.from('ladygo-driver-media')
+          .createSignedUrl(driverMediaObjectPath(path), 3600);
+        if (error) console.warn('LadyGo admin driver media signing failed:', error.message);
+        return data?.signedUrl || null;
+      };
+      const [avatar, vehicle, license] = await Promise.all([
+        sign(profile.avatar_url || application.avatar_url),
+        sign(profile.vehicle_photo_url || application.vehicle_photo_url),
+        sign(licensePath)
+      ]);
+      const listRow = adminDrivers.find(driver => driver.driver_id === driverId) || {};
+      const detail = {
+        ...listRow,
+        display_name: profile.display_name || application.full_name || listRow.display_name,
+        phone: profile.phone || application.phone || listRow.phone || '',
+        experience: profile.experience || application.experience || '',
+        vehicle_make: profile.vehicle_make || application.vehicle_make || listRow.vehicle_make || '',
+        vehicle_model: profile.vehicle_model || application.vehicle_model || listRow.vehicle_model || '',
+        vehicle_color: profile.vehicle_color || application.vehicle_color || listRow.vehicle_color || '',
+        vehicle_plate: profile.vehicle_plate || application.vehicle_plate || listRow.vehicle_plate || '',
+        avatar_signed_url: avatar,
+        vehicle_photo_signed_url: vehicle,
+        license_photo_signed_url: license
+      };
+      const cutoff = period === '24h' ? Date.now() - 86400000
+        : period === '7d' ? Date.now() - 7 * 86400000
+        : period === '30d' ? Date.now() - 30 * 86400000 : 0;
+      const pageSize = 200;
+      const trips = [];
+      for (let from = 0; ; from += pageSize) {
+        let query = supabase.from('orders')
+          .select('id,passenger_id,passenger_phone,pickup_address,destination_address,status,price_rub,estimated_price_rub,created_at,completed_at,driver_id,requested_for,notes')
+          .eq('driver_id', driverId).order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (cutoff) query = query.gte('created_at', new Date(cutoff).toISOString());
+        const { data, error } = await query;
+        if (error) throw error;
+        trips.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+      }
+      setAdminDriverDetails(current => ({ ...current, [driverId]: detail }));
+      setAdminDriverOrders(current => ({ ...current, [driverId]: { period, items: trips } }));
+    })();
+    adminDriverDetailsLoadPromisesRef.current.set(requestKey, request);
+    try {
+      await request;
+    } catch (error) {
+      Alert.alert('Не удалось открыть карточку водителя', translateError(error));
+    } finally {
+      if (adminDriverDetailsLoadPromisesRef.current.get(requestKey) === request) {
+        adminDriverDetailsLoadPromisesRef.current.delete(requestKey);
+      }
+      setAdminDriverDetailsLoading(current => ({ ...current, [driverId]: false }));
+    }
+  }, [adminPeriod, adminDriverOrders, adminDriverDetails, adminDrivers, profile?.role]);
 
   const freezeAdminDriver = (driver, hours) => {
     Alert.alert('Заморозить водителя?', `${driver.display_name || 'Водитель'} не сможет выходить на линию ${hours} ч.`, [
@@ -1862,7 +1949,7 @@ export default function LadyGoApp() {
           const { error } = await supabase.rpc('ladygo_admin_remove_driver', { p_driver_id: driver.driver_id });
           if (error) throw error;
           setAdminSelectedDriverId(null);
-          await Promise.all([loadAdminDrivers(),loadAdminOrders()]);
+          await loadAdminDrivers();
           Alert.alert('Готово', 'Пользователь переведён в пассажиры. История и документы сохранены.');
         } catch (e) { Alert.alert('Не удалось снять водителя', translateError(e)); }
       }}
@@ -1884,15 +1971,15 @@ export default function LadyGoApp() {
   };
 
   useEffect(() => {
-    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase || tab !== 'admin') return;
     loadAdminDrivers();
     const channel = supabase.channel('ladygo-admin-live-drivers')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_presence' }, loadAdminDrivers)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_freezes' }, loadAdminDrivers)
       .subscribe();
-    const refresh = setInterval(loadAdminDrivers, 15000);
+    const refresh = setInterval(loadAdminDrivers, 30000);
     return () => { clearInterval(refresh); supabase.removeChannel(channel); };
-  }, [profile?.role, loadAdminDrivers]);
+  }, [profile?.role, tab, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
     if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
@@ -3217,7 +3304,7 @@ export default function LadyGoApp() {
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
         <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
       </View>}
-      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
+      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminApplications(); loadAdminTickets(); loadAdminAccounts(); }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="gear" size={16} color={tab === 'admin' ? P.white : P.green}/><Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>Админ</Text></View>
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
@@ -3486,7 +3573,7 @@ export default function LadyGoApp() {
         })}
     </ScrollView></StatusScreenBoundary>)}
     {tab === 'admin' && (profile?.role === 'admin' || profile?.is_super_admin) && <ScrollView contentContainerStyle={st.pageContent}>
-      <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
+      <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { if(adminSection==='orders')loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
       <View style={st.adminStats}>
         <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon={<LineIcon name="user" size={16}/>}/>
         <MetricCard value={adminDrivers.filter(x=>x.is_on_line).length} label="Водителей на линии" icon={<LineIcon name="car" size={16}/>}/>
@@ -3499,7 +3586,7 @@ export default function LadyGoApp() {
           ['orders','Заказы',adminOrders.length],
           ['support','Поддержка',adminTickets.filter(x=>x.status==='open').length],
           ...(profile?.is_super_admin ? [['admins','Администраторы',adminAccounts.length]] : [])
-        ].map(([id,label,count])=><TouchableOpacity key={id} onPress={()=>setAdminSection(id)} style={[st.adminTab,adminSection===id&&st.adminTabActive]}>
+        ].map(([id,label,count])=><TouchableOpacity key={id} onPress={()=>{setAdminSection(id);if(id==='orders')loadAdminOrders();}} style={[st.adminTab,adminSection===id&&st.adminTabActive]}>
           <Text style={[st.adminTabText,adminSection===id&&st.adminTabTextActive]}>{label} · {count}</Text>
         </TouchableOpacity>)}
       </ScrollView>
@@ -3538,16 +3625,17 @@ export default function LadyGoApp() {
         <View style={st.rowBetween}><Text style={st.heading}>Водители и их смены</Text><Text style={st.muted}>{adminDrivers.filter(x=>x.is_on_line).length} на линии · {adminDrivers.length} всего</Text></View>
         <Text style={st.muted}>Откройте карточку, чтобы увидеть контакты, фотографии, документы, историю и заработок.</Text>
         <View style={st.adminPeriodRow}>
-          {[['24h','24 часа'],['7d','Неделя'],['30d','Месяц'],['all','Всё время']].map(([key,label])=><TouchableOpacity key={key} onPress={()=>setAdminPeriod(key)} style={[st.adminPeriodChip,adminPeriod===key&&st.adminPeriodChipActive]}><Text style={[st.adminPeriodText,adminPeriod===key&&st.adminPeriodTextActive]}>{label}</Text></TouchableOpacity>)}
+          {[['24h','24 часа'],['7d','Неделя'],['30d','Месяц'],['all','Всё время']].map(([key,label])=><TouchableOpacity key={key} onPress={()=>{setAdminPeriod(key);if(adminSelectedDriverId)loadAdminDriverDetails(adminSelectedDriverId,key);}} style={[st.adminPeriodChip,adminPeriod===key&&st.adminPeriodChipActive]}><Text style={[st.adminPeriodText,adminPeriod===key&&st.adminPeriodTextActive]}>{label}</Text></TouchableOpacity>)}
         </View>
         {adminDrivers.length===0?<View style={st.emptyCard}><Text style={st.heading}>Водителей пока нет</Text></View>:adminDrivers.map(d=>{
           const expanded = adminSelectedDriverId === d.driver_id;
-          const cutoff = adminPeriod==='24h' ? Date.now()-86400000 : adminPeriod==='7d' ? Date.now()-7*86400000 : adminPeriod==='30d' ? Date.now()-30*86400000 : 0;
-          const driverTrips = adminOrders.filter(o=>o.driver_id===d.driver_id && (adminPeriod==='all' || new Date(o.completed_at||o.created_at||0).getTime()>=cutoff));
+          const detail = adminDriverDetails[d.driver_id] || d;
+          const tripState = adminDriverOrders[d.driver_id];
+          const driverTrips = tripState?.period === adminPeriod ? tripState.items : [];
           const completedTrips = driverTrips.filter(o=>o.status==='completed');
           const earnings = completedTrips.reduce((sum,o)=>sum+Number(o.price_rub||0),0);
           return <View key={d.driver_id} style={st.adminApplicationCard}>
-            <TouchableOpacity activeOpacity={0.8} onPress={()=>setAdminSelectedDriverId(expanded?null:d.driver_id)}>
+            <TouchableOpacity activeOpacity={0.8} onPress={()=>{if(expanded){setAdminSelectedDriverId(null);}else{setAdminSelectedDriverId(d.driver_id);loadAdminDriverDetails(d.driver_id,adminPeriod);}}}>
               <View style={st.rowBetween}>
                 <Text style={st.adminApplicantName}>{d.display_name||'Водитель LadyGo'}</Text>
                 <Text style={[st.adminStatus,d.freeze?st.adminStatusRejected:d.is_on_line?st.adminStatusApproved:st.adminStatusPending]}>{d.freeze?'Заморожен':d.is_on_line?'На линии':'Не на линии'}</Text>
@@ -3555,18 +3643,19 @@ export default function LadyGoApp() {
               </View>
               <Text style={st.adminDetail}>{d.phone?'Телефон: '+d.phone:'Телефон не указан'}</Text>
               <Text style={st.adminDetail}>{[d.vehicle_color,d.vehicle_make,d.vehicle_model].filter(Boolean).join(' ')||'Автомобиль не заполнен'} · {d.vehicle_plate||'Госномер не указан'}</Text>
-              <Text style={[st.adminDetail,{color:P.green,fontWeight:'800'}]}>За период: {fmt(earnings)} · Завершено: {completedTrips.length} · Всего записей: {driverTrips.length}</Text>
+              <Text style={[st.adminDetail,{color:P.green,fontWeight:'800'}]}>{tripState?.period===adminPeriod?`За период: ${fmt(earnings)} · Завершено: ${completedTrips.length} · Всего записей: ${driverTrips.length}`:'История и заработок загрузятся при открытии профиля'}</Text>
             </TouchableOpacity>
             {expanded && <View style={{marginTop:12,gap:11}}>
               <View style={st.adminPhotoRow}>
-                {d.avatar_signed_url?<Image source={{uri:d.avatar_signed_url}} style={{width:96,height:96,borderRadius:18,backgroundColor:P.pale}}/>:<View style={st.adminPhotoPlaceholder}><Text style={st.muted}>Фото водителя нет</Text></View>}
-                {d.vehicle_photo_signed_url?<Image source={{uri:d.vehicle_photo_signed_url}} style={{width:150,height:96,borderRadius:14,backgroundColor:P.pale}}/>:<View style={st.adminCarPhotoPlaceholder}><Text style={st.muted}>Фото машины нет</Text></View>}
+                {detail.avatar_signed_url?<Image source={{uri:detail.avatar_signed_url}} style={{width:96,height:96,borderRadius:18,backgroundColor:P.pale}}/>:<View style={st.adminPhotoPlaceholder}><Text style={st.muted}>Фото водителя нет</Text></View>}
+                {detail.vehicle_photo_signed_url?<Image source={{uri:detail.vehicle_photo_signed_url}} style={{width:150,height:96,borderRadius:14,backgroundColor:P.pale}}/>:<View style={st.adminCarPhotoPlaceholder}><Text style={st.muted}>Фото машины нет</Text></View>}
               </View>
-              <Text style={st.adminDetail}>Телефон водителя: {d.phone||'Не указан'}</Text>
-              <Text style={st.adminDetail}>Автомобиль: {[d.vehicle_make,d.vehicle_model,d.vehicle_color].filter(Boolean).join(' ')||'Не указан'}</Text>
-              <Text style={st.adminDetail}>Госномер: {d.vehicle_plate||'Не указан'}</Text>
-              <Text style={st.adminDetail}>Опыт: {d.experience||'Не указан'}</Text>
-              {d.license_photo_signed_url?<View style={{gap:6}}><Text style={st.adminDetail}>Фото водительского удостоверения</Text><Image source={{uri:d.license_photo_signed_url}} style={{width:'100%',height:190,borderRadius:14,backgroundColor:P.pale}} resizeMode="contain"/></View>:<Text style={st.muted}>Фото прав не найдено в анкете водителя.</Text>}
+              <Text style={st.adminDetail}>Телефон водителя: {detail.phone||'Не указан'}</Text>
+              <Text style={st.adminDetail}>Автомобиль: {[detail.vehicle_make,detail.vehicle_model,detail.vehicle_color].filter(Boolean).join(' ')||'Не указан'}</Text>
+              <Text style={st.adminDetail}>Госномер: {detail.vehicle_plate||'Не указан'}</Text>
+              <Text style={st.adminDetail}>Опыт: {detail.experience||'Не указан'}</Text>
+              {adminDriverDetailsLoading[d.driver_id] ? <ActivityIndicator color={P.green}/> : null}
+              {detail.license_photo_signed_url?<View style={{gap:6}}><Text style={st.adminDetail}>Фото водительского удостоверения</Text><Image source={{uri:detail.license_photo_signed_url}} style={{width:'100%',height:190,borderRadius:14,backgroundColor:P.pale}} resizeMode="contain"/></View>:<Text style={st.muted}>Фото прав не найдено в анкете водителя.</Text>}
               <View style={st.adminEarningsCard}>
                 <Text style={st.adminEarningsTitle}>Заработок за выбранный период</Text>
                 <Text style={st.adminEarningsValue}>{fmt(earnings)}</Text>
@@ -3578,7 +3667,7 @@ export default function LadyGoApp() {
                 <TouchableOpacity style={[st.adminReject,{borderColor:'#E45B32'}]} onPress={()=>removeAdminDriver(d)}><Text style={{color:'#D94B27',fontWeight:'900',fontSize:12}}>Снять с должности</Text></TouchableOpacity>
               </View>
               <Text style={st.adminDetail}>История поездок за период</Text>
-              {driverTrips.length===0?<Text style={st.muted}>Поездок за выбранный период нет.</Text>:driverTrips.map(o=><View key={o.id} style={{backgroundColor:P.pale,borderRadius:12,padding:11,gap:5}}>
+              {adminDriverDetailsLoading[d.driver_id] && !tripState ? <Text style={st.muted}>Загружаем историю поездок…</Text> : driverTrips.length===0?<Text style={st.muted}>Поездок за выбранный период нет.</Text>:driverTrips.map(o=><View key={o.id} style={{backgroundColor:P.pale,borderRadius:12,padding:11,gap:5}}>
                 <View style={st.rowBetween}><Text style={[st.orderStatus,{color:o.status==='cancelled'?'#E45B32':P.green}]}>{STATUS[o.status]||o.status}</Text><Text style={st.orderDate}>{o.created_at?new Date(o.created_at).toLocaleString('ru-RU'):'Дата не указана'}</Text></View>
                 <Text style={st.orderAddress}>● {o.pickup_address||'Место подачи не указано'}</Text><Text style={st.orderAddress}>● {o.destination_address||'Назначение не указано'}</Text>
                 <View style={st.rowBetween}><Text style={st.orderPrice}>{o.status==='completed'?fmt(o.price_rub||0):'—'}</Text><Text style={st.muted}>ID: {String(o.id).slice(0,8)}</Text></View>
@@ -3915,7 +4004,7 @@ export default function LadyGoApp() {
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab(profile?.role === 'passenger' ? 'history' : 'orders'); if (profile?.role === 'passenger') loadOrders(); else loadDriverOrders(); }}><View style={st.profileRowIcon}><LineIcon name="clock" size={22}/></View><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.profileRow} onPress={() => { setSearchField('pickup'); setQuery(''); }}><View style={st.profileRowIcon}><LineIcon name="pin" size={22}/></View><Text style={st.profileRowText}>Избранные адреса</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('settings')}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>Настройки приложения</Text><Text style={st.muted}>Разрешения, уведомления и доступ к геолокации</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>
-      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
+      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminApplications(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
       {profile?.role === 'passenger' && (myApplication?.status === 'pending'
         ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Повторно отправлять анкету не нужно. Администратор рассмотрит её и обновит статус здесь.</Text></View>
         : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>)}
@@ -3935,7 +4024,7 @@ export default function LadyGoApp() {
           ]
         : (profile?.role === 'admin' || profile?.is_super_admin)
           ? [
-              ['admin','gear','Панель',() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }],
+              ['admin','gear','Панель',() => { setTab('admin'); loadAdminApplications(); loadAdminTickets(); loadAdminAccounts(); }],
               ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadAdminOrders(); }],
               ['notifications','bell','Уведомления',() => { setTab('notifications'); loadNotifications(); }],
               ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
