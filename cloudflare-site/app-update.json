@@ -1,6 +1,7 @@
 {
   "enabled": true,
   "minimumVersion": "1.17.36",
+  "policyRevision": "1.17.36-2",
   "title": "Обновите приложение",
   "message": "Вышло важное обновление LadyGo. Установите новую версию, чтобы продолжить пользоваться приложением.",
   "downloadUrl": "https://ladygo.pages.dev/#download"
