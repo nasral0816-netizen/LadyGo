@@ -12,6 +12,18 @@ const SUPABASE_FALLBACK_URL = new URL(SUPABASE_URL).origin === SUPABASE_DIRECT_U
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
 const SUPABASE_REQUEST_TIMEOUT_MS = 60000;
 const SUPABASE_READ_RETRIES = 1;
+const isGatewayInfrastructureFailure = async response => {
+  if (![404, 502, 503, 504].includes(response?.status)) return false;
+  const contentType = response.headers?.get?.('content-type') || '';
+  if (response.status === 404 && /text\\/html/i.test(contentType)) return true;
+  if (response.status >= 500) {
+    try {
+      const body = await response.clone().text();
+      return /LADYGO_PROXY_UNAVAILABLE|temporarily unavailable|service unavailable|suspended/i.test(body);
+    } catch { return true; }
+  }
+  return false;
+};
 
 const makeFallbackInput = input => {
   const rawUrl = String(input?.url || input || '');
@@ -39,7 +51,8 @@ const fetchWithTimeout = async (input, init = {}) => {
   // Never replay order creation, payments, profile mutations, or other writes.
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
   const externalSignal = init?.signal || input?.signal;
-  const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 1;
+  const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 2;
+  const gatewayIsPrimary = new URL(SUPABASE_URL).origin === new URL(SUPABASE_GATEWAY_URL).origin;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const controller = new AbortController();
@@ -51,13 +64,14 @@ const fetchWithTimeout = async (input, init = {}) => {
     try {
       const attemptInput = attempt === 0 ? input : makeFallbackInput(input);
       const response = await fetch(attemptInput, { ...init, signal: controller.signal });
-      if (retryable && (response.status === 408 || response.status >= 500) && attempt + 1 < maxAttempts) {
+      const fallbackForGateway = attempt === 0 && gatewayIsPrimary && await isGatewayInfrastructureFailure(response);
+      if ((retryable && (response.status === 408 || response.status >= 500) || fallbackForGateway) && attempt + 1 < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 250));
         continue;
       }
       return response;
     } catch (error) {
-      if (externalSignal?.aborted || attempt + 1 >= maxAttempts) throw error;
+      if (externalSignal?.aborted || attempt + 1 >= maxAttempts || (!retryable && !gatewayIsPrimary)) throw error;
       await new Promise(resolve => setTimeout(resolve, 250));
     } finally {
       clearTimeout(timeoutId);
