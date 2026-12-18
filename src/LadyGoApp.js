@@ -3114,7 +3114,7 @@ export default function LadyGoApp() {
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={st.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-    <View style={st.authLogo}><Image source={require('../icon.png')} style={st.authBrandMark} resizeMode="contain"/><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · Кавказ</Text></View></View>
+    <View style={st.authLogo}><View style={st.authBrandMark}><Text style={st.authBrandMarkText}>L</Text></View><Text style={st.logo}>LadyGo</Text><Text style={st.tagline}>Поездки с заботой</Text><View style={st.authBrandPill}><View style={st.authBrandDot}/><Text style={st.authBrandPillText}>ЖЕНСКОЕ ТАКСИ · Кавказ</Text></View></View>
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {authMode === 'phone' || register ? <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
@@ -3212,7 +3212,7 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   return <SafeAreaView style={st.screen}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin') && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><Image source={require('../icon.png')} style={st.topLogo} resizeMode="contain"/><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
+    <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin') && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><View style={st.topLogo}><Text style={st.topLogoText}>L</Text></View><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
         <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
@@ -4007,7 +4007,8 @@ const st = StyleSheet.create({
   authKeyboard: { flex: 1 },
   authScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 24 },
   authLogo: { alignItems: 'center', marginBottom: 22 },
-  authBrandMark: { width: 76, height: 76, borderRadius: 24, marginBottom: 10 },
+  authBrandMark: { width: 76, height: 76, borderRadius: 24, marginBottom: 10, backgroundColor: '#13834B', alignItems: 'center', justifyContent: 'center' },
+  authBrandMarkText: { color: '#FFFFFF', fontSize: 44, fontWeight: '900', letterSpacing: -2 },
   authBrandPill: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 13, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: '#E8F5EC' },
   authBrandDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   authBrandPillText: { color: P.green, fontSize: 9, lineHeight: 13, fontWeight: '900', letterSpacing: 0.9 },
@@ -4045,7 +4046,8 @@ const st = StyleSheet.create({
   topbarWithMode: { height: 132, alignItems: 'flex-start', paddingTop: 10, paddingBottom: 55 },
   topbarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'transparent', borderBottomWidth: 0, elevation: 0, zIndex: 40 },
   brandBlock: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1, minWidth: 0, backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 17, borderWidth: 1, borderColor: '#E5ECE7', elevation: 3 },
-  topLogo: { width: 40, height: 40, borderRadius: 20, borderWidth: 0, backgroundColor: '#EAF5EE' },
+  topLogo: { width: 40, height: 40, borderRadius: 13, borderWidth: 0, backgroundColor: '#13834B', alignItems: 'center', justifyContent: 'center' },
+  topLogoText: { color: '#FFFFFF', fontSize: 26, lineHeight: 30, fontWeight: '900' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 0 },
   headerAction: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E4EBE6', elevation: 1 },
   headerActionIcon: { color: P.green, fontSize: 23, fontWeight: '700' },
