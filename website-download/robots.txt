@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://ladygo-download.onrender.com/sitemap.xml
