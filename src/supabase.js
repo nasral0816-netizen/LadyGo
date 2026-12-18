@@ -5,10 +5,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const SUPABASE_URL = (
   process.env.EXPO_PUBLIC_SUPABASE_URL ||
-  'https://ladygo-api.nasral08-16.workers.dev/supabase'
+  'https://ladygo.pages.dev/supabase'
 ).replace(/\/+$/, '');
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
-const SUPABASE_REQUEST_TIMEOUT_MS = 60000;
+const SUPABASE_REQUEST_TIMEOUT_MS = 15000;
+const SUPABASE_STORAGE_TIMEOUT_MS = 60000;
 const SUPABASE_READ_RETRIES = 1;
 
 const fetchWithTimeout = async (input, init = {}) => {
@@ -24,7 +25,8 @@ const fetchWithTimeout = async (input, init = {}) => {
     const abortFromCaller = () => controller.abort();
     if (externalSignal?.aborted) controller.abort();
     else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
-    const timeoutId = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
+    const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl) ? SUPABASE_STORAGE_TIMEOUT_MS : SUPABASE_REQUEST_TIMEOUT_MS;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const requestInput = input instanceof Request ? input.clone() : input;
