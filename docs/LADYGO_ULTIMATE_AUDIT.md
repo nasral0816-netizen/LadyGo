@@ -16,7 +16,7 @@
 - Supabase project `itlzvcklnxznrtaqjttc` находится в состоянии `ACTIVE_HEALTHY`.
 - RLS включён на проверенных основных таблицах.
 - В production активны два Cron-процесса каждую минуту: истечение предложений и запуск запланированных заказов.
-- Render APK gateway и сайт загрузки существуют; gateway получает последний опубликованный GitHub Release динамически.
+- Cloudflare Worker обслуживает API-шлюз Supabase (Auth, REST, Storage, Functions, Realtime); Cloudflare Pages обслуживает сайт загрузки, а GitHub Releases хранит APK.
 
 ## Обнаруженные функциональные пробелы
 
@@ -67,7 +67,7 @@
 
 ## Что ещё не подтверждено
 
-- Работа Supabase Auth, Realtime, Edge Functions, Push и Render из российских сетей без VPN.
+- Проверить Supabase Auth, Realtime, Edge Functions и Push через Cloudflare Worker из российских сетей без VPN.
 - Полная загрузка карты Yandex и OpenFreeMap на реальном Android-устройстве в РФ.
 - Установка APK с нуля и обновление поверх всех поддерживаемых предыдущих версий на физических устройствах.
 - Полный сквозной сценарий passenger → dispatch → driver → trip → payment → rating.
