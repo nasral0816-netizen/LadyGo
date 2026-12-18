@@ -258,14 +258,14 @@ const translateError = error => {
   if (error?.code === '23505' || /duplicate key|unique constraint/.test(message)) return 'Такая заявка или запись уже существует. Обнови экран и проверь её статус.';
   if (/only verified drivers can change availability/.test(message)) return 'Профиль водителя ещё не подтверждён администратором. После одобрения можно будет выйти на линию.';
   if (/valid gps coordinates are required/.test(message)) return 'Не удалось получить точные координаты. Проверь разрешение на геолокацию и попробуй снова.';
-  if (/permission denied|not allowed|unauthorized|forbidden|jwt/.test(message)) return 'Недостаточно прав для этого действия. Перезайди в аккаунт и попробуй снова.';
+  if (/permission denied|not allowed|unauthorized|forbidden|jwt|недостаточно прав|admin access required|только главный администратор/.test(message)) return 'Сервер отклонил действие: у этого аккаунта недостаточно прав. Проверь, что выполнен вход в главный аккаунт 79911116922.';
   if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
   if (/поездка уже завершена|заказ не найден|нет прав на отмену|отменить поездку может только пассажир|недопустимое изменение заказа/.test(message)) return raw;
   if (/маршрут|координат|тариф|mapkit|yandex/.test(message)) return raw;
   if (/маршрут не найден/.test(message)) return 'Не удалось построить маршрут. Проверь выбранные адреса.';
   if (/edge function returned a non-2xx|internal server error|http (?:500|502|503|504)|gateway timeout|bad gateway/.test(message)) return 'Сервис расчёта стоимости временно недоступен. Повтори расчёт чуть позже.';
-  return 'Не удалось выполнить действие. Проверь подключение к интернету и попробуй ещё раз.';
+  return raw.length <= 180 ? raw : 'Сервер не принял действие. Обнови экран и попробуй ещё раз.';
 };
 
 
@@ -927,7 +927,7 @@ export default function LadyGoApp() {
         setTab(current => current === 'driver' ? 'ride' : current);
       }
       setProfile(current => {
-        if (current && current.role === row.role && current.phone === row.phone) return current;
+        if (current && current.role === row.role && current.phone === row.phone && current.is_super_admin === row.is_super_admin && current.admin_previous_role === row.admin_previous_role) return current;
         return { ...(current || {}), ...row };
       });
     };
@@ -936,7 +936,7 @@ export default function LadyGoApp() {
       requestInFlight = true;
       try {
         const { data, error } = await supabase.from('profiles')
-          .select('id,role,phone,email').eq('id', userId).maybeSingle();
+          .select('id,role,phone,email,is_super_admin,admin_previous_role').eq('id', userId).maybeSingle();
         if (error) throw error;
         if (alive && data) applyProfile(data);
       } catch (error) {
@@ -1895,7 +1895,7 @@ export default function LadyGoApp() {
   }, [profile?.role, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
-    if (!profile?.is_super_admin || !supabase) return;
+    if (profile?.role !== 'admin' || !supabase) return;
     setAdminAccountsLoading(true);
     try {
       const { data, error } = await supabase.rpc('ladygo_list_admins');
