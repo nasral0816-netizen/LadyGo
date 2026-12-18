@@ -253,7 +253,7 @@ const translateError = error => {
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
   if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
   if (/водитель временно заморожен администратором/.test(message)) return 'Администратор временно ограничил выход на линию. Проверь статус блокировки и срок её действия в панели водителя.';
-  if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out/.test(message)) return 'Не удалось подключиться к серверу. Проверь интернет и попробуй ещё раз.';
+  if (/network request failed|failed to fetch|fetch failed|networkerror|aborterror|aborted|timeout|timed out|LADYGO_PROXY_UNAVAILABLE/.test(message)) return 'Сервер LadyGo не ответил. Повтори действие через несколько секунд; если ошибка повторяется, проблема на стороне сервера, а не обязательно в твоём интернете.';
   if (/orders_one_active_per_passenger_idx|у вас уже есть активн(?:ый пассажирский заказ|ая поездка)/.test(message)) return 'У тебя уже есть активный заказ. Открой раздел «Мои поездки».';
   if (error?.code === '23505' || /duplicate key|unique constraint/.test(message)) return 'Такая заявка или запись уже существует. Обнови экран и проверь её статус.';
   if (/only verified drivers can change availability/.test(message)) return 'Профиль водителя ещё не подтверждён администратором. После одобрения можно будет выйти на линию.';
@@ -3785,7 +3785,7 @@ export default function LadyGoApp() {
         <Text style={st.footnote}>Заказы поступают только одобренным водителям, находящимся на линии и передающим актуальную геопозицию.</Text></>}
       </ScrollView></StatusScreenBoundary>;
     })()}
-    {tab === 'history' && (profile?.role === 'passenger' || profile?.role === 'driver' || profile?.role === 'admin') && <StatusScreenBoundary key="shared-history-safe" screenLabel="shared-history">
+    {tab === 'history' && (profile?.role === 'passenger' || profile?.role === 'driver' || profile?.role === 'admin' || profile?.is_super_admin) && <StatusScreenBoundary key="shared-history-safe" screenLabel="shared-history">
       <ScrollView contentContainerStyle={[st.pageContent,{flexGrow:1}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={profile?.role === 'driver' ? loadDriverOrders : profile?.role === 'passenger' ? loadOrders : loadAdminOrders} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{gap:5,marginBottom:14}}>
           <Text style={{color:P.green,fontSize:11,fontWeight:'900',letterSpacing:1}}>ПОЕЗДКИ LADYGO</Text>
