@@ -1906,10 +1906,10 @@ export default function LadyGoApp() {
     } finally {
       setAdminAccountsLoading(false);
     }
-  }, [profile?.is_super_admin]);
+  }, [profile?.role]);
 
   const changeAdminAccess = async (email, grantAccess) => {
-    if (!profile?.is_super_admin || !supabase) return;
+    if (profile?.role !== 'admin' || !supabase) return;
     try {
       const { error } = await supabase.rpc('ladygo_set_admin_by_email', {
         target_email: email,
