@@ -1677,7 +1677,7 @@ export default function LadyGoApp() {
 
   const adminOrdersLoadPromiseRef = useRef(null);
   const loadAdminOrders = useCallback(async () => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     // Several UI entry points can request the same history at once. Share one
     // request so overlapping reads cannot race or create repeated error popups.
     if (adminOrdersLoadPromiseRef.current) return adminOrdersLoadPromiseRef.current;
@@ -1769,7 +1769,7 @@ export default function LadyGoApp() {
   }, [profile?.role]);
 
   const loadAdminApplications = useCallback(async () => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     setAdminLoading(true);
     try {
       const { data, error } = await supabase.from('driver_applications').select('*').order('created_at', { ascending: false }).limit(100);
@@ -1794,7 +1794,7 @@ export default function LadyGoApp() {
   }, [profile?.role]);
 
   const loadAdminDrivers = useCallback(async () => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     try {
       // Live state comes from the admin-only RPC; private documents are signed only for this admin session.
       const { data, error } = await supabase.rpc('ladygo_admin_list_live_drivers');
@@ -1884,7 +1884,7 @@ export default function LadyGoApp() {
   };
 
   useEffect(() => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     loadAdminDrivers();
     const channel = supabase.channel('ladygo-admin-live-drivers')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_presence' }, loadAdminDrivers)
@@ -1895,7 +1895,7 @@ export default function LadyGoApp() {
   }, [profile?.role, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     setAdminAccountsLoading(true);
     try {
       const { data, error } = await supabase.rpc('ladygo_list_admins');
@@ -1909,7 +1909,7 @@ export default function LadyGoApp() {
   }, [profile?.role]);
 
   const changeAdminAccess = async (email, grantAccess) => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     try {
       const { error } = await supabase.rpc('ladygo_set_admin_by_email', {
         target_email: email,
@@ -1931,7 +1931,7 @@ export default function LadyGoApp() {
   }, [session?.user?.id]);
 
   const loadAdminTickets = useCallback(async () => {
-    if (profile?.role !== 'admin' || !supabase) return;
+    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
     try {
       const { data, error } = await supabase.rpc('ladygo_admin_list_support_tickets');
       if (error) throw error;
@@ -3212,12 +3212,12 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   return <SafeAreaView style={st.screen}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
-    <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin') && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><View style={st.topLogo}><Text style={st.topLogoText}>L</Text></View><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
+    <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin' || profile?.is_super_admin) && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><View style={st.topLogo}><Text style={st.topLogoText}>L</Text></View><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
         <TouchableOpacity onPress={() => { setTab('driver'); loadDriverOrders(); }} style={[st.modeOption, tab === 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="car" size={17} color={tab === 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab === 'driver' && st.modeTextActive]}>Водитель</Text></View></TouchableOpacity>
       </View>}
-      {profile?.role === 'admin' && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
+      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={[st.adminTopButton, tab === 'admin' && st.adminTopButtonActive]} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="gear" size={16} color={tab === 'admin' ? P.white : P.green}/><Text style={[st.adminTopButtonText, tab === 'admin' && st.adminTopButtonTextActive]}>Админ</Text></View>
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
@@ -3485,7 +3485,7 @@ export default function LadyGoApp() {
           </View>;
         })}
     </ScrollView></StatusScreenBoundary>)}
-    {tab === 'admin' && profile?.role === 'admin' && <ScrollView contentContainerStyle={st.pageContent}>
+    {tab === 'admin' && (profile?.role === 'admin' || profile?.is_super_admin) && <ScrollView contentContainerStyle={st.pageContent}>
       <SurfaceCard style={st.adminHero}><ScreenHeader eyebrow="Панель управления LadyGo" title="Администрирование" subtitle="Заявки, водители и поездки — в одном месте" action={<TouchableOpacity style={st.adminRefresh} onPress={() => { loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}>{adminLoading ? <ActivityIndicator color={P.green}/> : <Text style={st.adminRefreshText}>↻</Text>}</TouchableOpacity>}/></SurfaceCard>
       <View style={st.adminStats}>
         <MetricCard value={adminApplications.filter(x=>x.status==='pending').length} label="Заявки на проверке" icon={<LineIcon name="user" size={16}/>}/>
@@ -3911,11 +3911,11 @@ export default function LadyGoApp() {
       </View>)}
     </ScrollView>}
     {tab === 'profile' && <ScrollView contentContainerStyle={st.pageContent}><ScreenHeader eyebrow="Личный кабинет" title="Профиль" subtitle="Данные аккаунта и настройки сервиса"/>
-      <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : profile?.role === 'admin' ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
+      <SurfaceCard style={st.profileCard}><View style={st.profileAvatar}><Text style={st.profileAvatarText}>{(profile?.phone || profile?.email || 'L').slice(0,1).toUpperCase()}</Text></View><Text style={st.heading}>{profile?.phone || profile?.email || 'Аккаунт LadyGo'}</Text><StatusPill label={profile?.role === 'driver' ? 'Водитель' : (profile?.role === 'admin' || profile?.is_super_admin) ? 'Администратор' : 'Пассажир'} tone="success"/></SurfaceCard>
       <TouchableOpacity style={st.profileRow} onPress={() => { setTab(profile?.role === 'passenger' ? 'history' : 'orders'); if (profile?.role === 'passenger') loadOrders(); else loadDriverOrders(); }}><View style={st.profileRowIcon}><LineIcon name="clock" size={22}/></View><Text style={st.profileRowText}>История поездок</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.profileRow} onPress={() => { setSearchField('pickup'); setQuery(''); }}><View style={st.profileRowIcon}><LineIcon name="pin" size={22}/></View><Text style={st.profileRowText}>Избранные адреса</Text><Text style={st.chevron}>›</Text></TouchableOpacity>
       <TouchableOpacity style={st.profileRow} onPress={() => setTab('settings')}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>Настройки приложения</Text><Text style={st.muted}>Разрешения, уведомления и доступ к геолокации</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>
-      {profile?.role === 'admin' && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
+      {(profile?.role === 'admin' || profile?.is_super_admin) && <TouchableOpacity style={st.profileRow} onPress={() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }}><View style={st.profileRowIcon}><LineIcon name="gear" size={22}/></View><Text style={st.profileRowText}>Панель администратора</Text><Text style={st.chevron}>›</Text></TouchableOpacity>}
       {profile?.role === 'passenger' && (myApplication?.status === 'pending'
         ? <View style={st.applicationStatusCard}><Text style={st.applicationStatusTitle}>Заявка водителя на проверке</Text><Text style={st.muted}>Повторно отправлять анкету не нужно. Администратор рассмотрит её и обновит статус здесь.</Text></View>
         : <TouchableOpacity style={st.profileRow} onPress={() => setTab('apply')}><View style={st.profileRowIcon}><LineIcon name="car" size={22}/></View><View style={{flex:1}}><Text style={st.profileRowText}>{myApplication?.status === 'rejected' ? 'Подать заявку водителя повторно' : 'Стать водителем LadyGo'}</Text><Text style={st.muted}>{myApplication?.status === 'rejected' ? (myApplication.review_note || myApplication.admin_note || 'Можно отправить новую заявку') : 'Подключиться к сервису и принимать заказы'}</Text></View><Text style={st.chevron}>›</Text></TouchableOpacity>)}
@@ -3933,7 +3933,7 @@ export default function LadyGoApp() {
             ['support','chat','Поддержка',() => { setTab('support'); loadMyTickets(); }],
             ['profile','user','Профиль',() => setTab('profile')]
           ]
-        : profile?.role === 'admin'
+        : (profile?.role === 'admin' || profile?.is_super_admin)
           ? [
               ['admin','gear','Панель',() => { setTab('admin'); loadAdminOrders(); loadAdminApplications(); loadAdminDrivers(); loadAdminTickets(); loadAdminAccounts(); }],
               ['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); loadAdminOrders(); }],
