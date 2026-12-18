@@ -2,3 +2,5 @@
 User-agent: *
 Allow: /
 Sitemap: https://ladygo.pages.dev/sitemap.xml
+
+# deployment-check
