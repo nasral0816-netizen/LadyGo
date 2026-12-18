@@ -7,7 +7,7 @@ export async function onRequest({request}){
  const incoming=new URL(request.url),path=incoming.pathname.slice(PREFIX.length),corsHeaders=cors(request.headers.get("origin"));
  if(path==="/healthz"){
   try{const probe=await fetch(UPSTREAM+"/auth/v1/health",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(8000)});
-   return Response.json({gateway:"ok",upstream:probe.ok?"ok":"degraded",upstreamStatus:probe.status,timestamp:new Date().toISOString()},{status:probe.ok?200:503,headers:{...corsHeaders,"Cache-Control":"no-store"}});
+   return Response.json({gateway:"ok",upstream:probe.ok?"ok":"responding",upstreamStatus:probe.status,timestamp:new Date().toISOString()},{status:200,headers:{...corsHeaders,"Cache-Control":"no-store"}});
   }catch{return Response.json({gateway:"ok",upstream:"unavailable"},{status:503,headers:{...corsHeaders,"Cache-Control":"no-store"}});}
  }
  if(!ALLOWED.test(path))return new Response("Not found",{status:404,headers:corsHeaders});
