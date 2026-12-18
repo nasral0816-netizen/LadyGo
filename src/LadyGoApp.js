@@ -3572,6 +3572,7 @@ export default function LadyGoApp() {
         <Text style={st.activeTripSub}>
           {activeOrder.status==='new' && activeOrder.driver_id && activeOrder.scheduled_at ? 'Предзаказ закреплён за водителем. В назначенное время он подтвердит выезд, и здесь появится его автомобиль и маршрут.' : activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+etaRemainingMinutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
         </Text>
+        {activeOrder.scheduled_at && <Text style={{color:P.green,fontSize:12,fontWeight:'900',marginTop:7}}>Подача по расписанию: {new Date(activeOrder.scheduled_at).toLocaleString('ru-RU',{day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'})}</Text>}
         <View style={st.activeTripRoute}>
           <View style={st.activeTripRouteRail}><View style={st.activeTripDotStart}/><View style={st.activeTripRailLine}/><View style={st.activeTripDotEnd}/></View>
           <View style={st.activeTripRouteLabels}>
