@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Keyboard, KeyboardAvoidingView, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
+  ActivityIndicator, Alert, Animated, AppState, BackHandler, Dimensions, Keyboard, KeyboardAvoidingView, Linking, Platform, SafeAreaView, ScrollView, PanResponder, Vibration,
   StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, RefreshControl
 } from 'react-native';
 import { YandexMapView, Marker as YandexMarker, Polyline as YandexPolyline, suggest as yandexSuggest, searchText as yandexSearchText, searchPoint as yandexSearchPoint, resolveURI as yandexResolveURI, findDrivingRoutes as yandexFindDrivingRoutes } from 'expo-yandex-mapkit';
@@ -18,6 +18,18 @@ import { ScreenHeader, SectionHeader, SurfaceCard, MetricCard, StatusPill, IconT
 
 
 const LADYGO_DRIVER_LOCATION_TASK = 'ladygo-driver-location';
+const LADYGO_UPDATE_POLICY_URL = 'https://ladygo.pages.dev/app-update.json';
+
+function compareLadyGoVersions(currentVersion, minimumVersion) {
+  const parse = value => String(value || '0').split('.').map(part => Number.parseInt(part, 10) || 0);
+  const current = parse(currentVersion);
+  const minimum = parse(minimumVersion);
+  for (let index = 0; index < Math.max(current.length, minimum.length); index += 1) {
+    const difference = (current[index] || 0) - (minimum[index] || 0);
+    if (difference !== 0) return difference > 0 ? 1 : -1;
+  }
+  return 0;
+}
 
 function buildYandexNavigatorUrl(order, currentLocation) {
   const isToPickup = order?.status === 'accepted';
@@ -735,6 +747,62 @@ export default function LadyGoApp() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [boot, setBoot] = useState(true);
+  const [mandatoryUpdate, setMandatoryUpdate] = useState(null);
+  const appVersion = Constants.expoConfig?.version || '0.0.0';
+
+  useEffect(() => {
+    let alive = true;
+    let inFlight = false;
+    const checkForRequiredUpdate = async () => {
+      if (!alive || inFlight) return;
+      inFlight = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
+      try {
+        const response = await fetch(`${LADYGO_UPDATE_POLICY_URL}?_=${Date.now()}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!response.ok) return;
+        const policy = await response.json();
+        if (!alive) return;
+        if (policy?.enabled === false || !policy?.minimumVersion
+            || compareLadyGoVersions(appVersion, policy.minimumVersion) >= 0) {
+          setMandatoryUpdate(null);
+          return;
+        }
+        setMandatoryUpdate({
+          title: typeof policy.title === 'string' ? policy.title : 'Обновите приложение',
+          message: typeof policy.message === 'string' ? policy.message : 'Вышло важное обновление LadyGo. Установите новую версию, чтобы продолжить пользоваться приложением.',
+          downloadUrl: typeof policy.downloadUrl === 'string' && policy.downloadUrl.startsWith('https://')
+            ? policy.downloadUrl : 'https://ladygo.pages.dev/#download'
+        });
+      } catch {
+        // If the network or update service is unavailable, do not lock users out.
+      } finally {
+        clearTimeout(timeout);
+        inFlight = false;
+      }
+    };
+    checkForRequiredUpdate();
+    const appStateSubscription = AppState.addEventListener('change', state => {
+      if (state === 'active') checkForRequiredUpdate();
+    });
+    const interval = setInterval(checkForRequiredUpdate, 4 * 60 * 60 * 1000);
+    return () => {
+      alive = false;
+      appStateSubscription.remove();
+      clearInterval(interval);
+    };
+  }, [appVersion]);
+
+  useEffect(() => {
+    if (!mandatoryUpdate) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [mandatoryUpdate]);
   const [email, setEmail] = useState('');
   const [authMode, setAuthMode] = useState('phone');
   const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
@@ -3280,6 +3348,20 @@ export default function LadyGoApp() {
   const visibleHistoryRows = profile?.role === 'passenger' ? passengerHistoryRows : historyRows;
 
 
+  if (mandatoryUpdate) return <SafeAreaView style={st.updateGate}>
+    <StatusBar hidden={true} barStyle="dark-content" backgroundColor="#F3F7F4"/>
+    <View style={st.updateCard}>
+      <View style={st.updateIcon}><Text style={st.updateIconText}>↻</Text></View>
+      <Text style={st.updateEyebrow}>ВАЖНОЕ ОБНОВЛЕНИЕ LADYGO</Text>
+      <Text style={st.updateTitle}>{mandatoryUpdate.title}</Text>
+      <Text style={st.updateMessage}>{mandatoryUpdate.message}</Text>
+      <TouchableOpacity style={st.updateButton} onPress={() => Linking.openURL(mandatoryUpdate.downloadUrl).catch(() => Alert.alert('Не удалось открыть сайт', 'Откройте https://ladygo.pages.dev/#download в браузере.'))} accessibilityRole="button">
+        <Text style={st.updateButtonText}>Обновить</Text>
+      </TouchableOpacity>
+      <Text style={st.updateFootnote}>Установите обновление, чтобы продолжить работу.</Text>
+    </View>
+  </SafeAreaView>;
+
   if (boot || authFinalizing) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -4194,6 +4276,16 @@ const IS_NARROW_SCREEN = Dimensions.get('window').width < 370;
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F5F7F6' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: '#F5F7F6' },
+  updateGate: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28, backgroundColor: '#F3F7F4' },
+  updateCard: { width: '100%', maxWidth: 430, alignItems: 'center', paddingHorizontal: 25, paddingVertical: 30, borderRadius: 28, borderWidth: 1, borderColor: '#DCE9DF', backgroundColor: '#FFFFFF', gap: 13, elevation: 10, shadowColor: '#173A27', shadowOpacity: 0.12, shadowRadius: 25, shadowOffset: { width: 0, height: 10 } },
+  updateIcon: { width: 68, height: 68, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8F5EC' },
+  updateIconText: { color: '#13834B', fontSize: 43, lineHeight: 50, fontWeight: '700' },
+  updateEyebrow: { color: '#13834B', fontSize: 10, letterSpacing: 1.2, fontWeight: '900', textAlign: 'center' },
+  updateTitle: { color: '#183D2A', fontSize: 25, lineHeight: 31, fontWeight: '900', textAlign: 'center' },
+  updateMessage: { color: '#65736A', fontSize: 14, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
+  updateButton: { width: '100%', minHeight: 54, alignItems: 'center', justifyContent: 'center', marginTop: 6, borderRadius: 16, backgroundColor: '#13834B' },
+  updateButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  updateFootnote: { color: '#89958D', fontSize: 11, lineHeight: 16, textAlign: 'center' },
   auth: { flex: 1, backgroundColor: '#F5F7F6' },
   authKeyboard: { flex: 1 },
   authScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 24 },

@@ -59,11 +59,11 @@ assert.ok(pricingService.includes('tariffMultiplier = tariffId === "comfort" ? 1
 assert.ok(pricingService.includes('route_provider:"OSRM / OpenStreetMap"') && pricingService.includes('route_points:safeRoutePoints'), 'Pricing service records the free road-routing provider and persists its geometry');
 assert.ok(pricingService.includes('quote.breakdown?.route_estimated === true'), 'Server refuses order creation from an approximate route quote');
 assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = true'), 'Pricing service JWT verification is tracked explicitly');
-assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests use bounded timeout and use bounded safe retry');
+assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 15000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests use bounded timeout and use bounded safe retry');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS']") && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Supabase retries only safe reads and password login with a bounded policy');
 assert.ok(supabaseClient.includes('https://ladygo.pages.dev/supabase') && !supabaseClient.includes('onrender' + '.com') && !supabaseClient.includes('SUPABASE_FALLBACK_URL'), 'Supabase client uses only the Cloudflare Pages API gateway');
 assert.ok(envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo.pages.dev/supabase'), 'Local environment uses the Cloudflare Pages API gateway');
-assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase gateway requests use bounded timeout and bounded safe retries');
+assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 15000') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase gateway requests use bounded timeout and bounded safe retries');
 assert.ok(workflow.includes('Verify Cloudflare API gateway and Supabase Auth before building') && workflow.includes('/auth/v1/settings') && workflow.includes('/healthz'), 'APK release verifies Cloudflare Pages API gateway and upstream Supabase Auth before building');
 assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://ladygo.pages.dev/supabase'), 'APK uses the Cloudflare Pages API gateway as its only Supabase endpoint');
 assert.ok(!app.includes('toSupabaseProxyUrl'), 'Supabase SDK generates media URLs from the configured gateway base URL');
@@ -96,9 +96,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.35', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 150, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.35', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.36', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 151, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.36', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -176,7 +176,7 @@ assert.ok(app.includes('ladygo-trip-chat-') && app.includes('setInterval(refresh
 assert.ok(app.includes('setInterval(refreshActiveOrder, 4000)') && app.includes('setInterval(loadDriverOrders, 2500)') && app.includes('setInterval(refreshDriverLocation, 8000)') && app.includes('setInterval(refresh, 12000)') && !app.includes('setInterval(refresh, 2000)'), 'Passenger order and driver GPS have bounded polling fallbacks; trip chat retains 12-second polling');
 assert.ok(app.includes('setInterval(tick, 1000)'), 'Driver offer countdown only refreshes once per second');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('grant_type=password'), 'Password login retries once after a network failure without replaying signup or mutations');
-assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 60000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Gateway requests use bounded timeouts and use bounded timeouts');
+assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 15000') && supabaseClient.includes('SUPABASE_READ_RETRIES = 1'), 'Gateway requests use bounded timeouts and use bounded timeouts');
 assert.ok(supabaseClient.includes('ladygo.pages.dev') && !supabaseClient.includes('SUPABASE_DIRECT_URL') && !supabaseClient.includes('makeFallbackInput'), 'Supabase client has one Cloudflare gateway and no dead fallback');
 assert.ok(supabaseClient.includes('Never replay order creation') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin"), 'Network retry never replays order creation, payments, or other mutations');
 assert.ok(app.includes('KeyboardAvoidingView') && app.includes('authScroll'), 'Authentication screen remains scrollable and keyboard-safe on compact phones');
@@ -269,8 +269,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.35', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 150, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
+assert.equal(config.expo.version, '1.17.36', 'Android app version includes the server schema and photo fixes');
+assert.equal(config.expo.android.versionCode, 151, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -287,3 +287,8 @@ assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && p
 
 assert.ok(supabaseClient.includes('https://ladygo.pages.dev/supabase') && envFile.includes('https://ladygo.pages.dev/supabase'), 'App and build use the Pages-hosted API gateway');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 15000') && app.includes('Auth bootstrap exceeded 20 seconds'), 'Unavailable network cannot block app startup indefinitely');
+
+assert.ok(app.includes('LADYGO_UPDATE_POLICY_URL') && app.includes('https://ladygo.pages.dev/app-update.json'), 'App checks the remote mandatory-update policy');
+assert.ok(app.includes('compareLadyGoVersions') && app.includes('BackHandler.addEventListener') && app.includes('Обновите приложение'), 'Mandatory update gate compares versions and cannot be dismissed with Android back');
+assert.ok(app.includes('Linking.openURL(mandatoryUpdate.downloadUrl)') && app.includes('Обновить'), 'Mandatory update button opens the official download page');
+assert.ok(app.includes('AppState.addEventListener') && app.includes('setInterval(checkForRequiredUpdate'), 'Mandatory update policy is refreshed when the app returns and periodically');
