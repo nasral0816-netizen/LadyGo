@@ -15,6 +15,7 @@ const fetchWithTimeout = async (input, init = {}) => {
   const method = String(init?.method || input?.method || 'GET').toUpperCase();
   const requestUrl = String(input?.url || input || '');
   const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
+  // Never replay order creation, payments, profile mutations, or other writes.
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
   const externalSignal = init?.signal || input?.signal;
 
