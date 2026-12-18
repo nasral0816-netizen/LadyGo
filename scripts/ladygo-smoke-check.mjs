@@ -31,6 +31,11 @@ assert.ok(tariffBlock, 'Tariff catalogue exists');
 assert.ok(app.includes('const P = {') && app.includes('const STATUS = {') && app.includes('const TRIP_PROGRESS = ['), 'Shared palette and trip status constants are defined before component use');
 assert.ok(app.includes('LadyGoTheme') && app.includes('./design-system'), 'Shared LadyGo design tokens are imported into the production app');
 assert.ok(app.includes('const fmt =') && app.includes('const translateError =') && app.includes('async function findAddresses('), 'Shared formatting, error translation and address search helpers are defined');
+assert.ok(app.includes('const formatLadyGoDateInput =') && app.includes("digits.slice(0, 2) + '.' + digits.slice(2, 4) + '.' + digits.slice(4)"), 'Preorder date input inserts DD.MM.YYYY separators automatically');
+assert.ok(app.includes('replace(/\\\\D/g'), 'Preorder input formatters strip all non-digit characters before adding separators');
+assert.ok(app.includes('const formatLadyGoTimeInput =') && app.includes("digits.slice(0, 2) + ':' + digits.slice(2)"), 'Preorder time input inserts HH:MM colon automatically');
+assert.ok(app.includes('onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))}') && app.includes('onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))}'), 'Preorder fields apply date and time formatting while typing');
+assert.ok(app.includes('placeholder="ДД.ММ.ГГГГ" placeholderTextColor=') && app.includes('placeholder="ЧЧ:ММ" placeholderTextColor='), 'Preorder fields show muted format examples');
 const tariffIds = [...tariffBlock[1].matchAll(/id:\s*'([^']+)'/g)].map(x => x[1]);
 assert.deepEqual(tariffIds, ['economy', 'comfort', 'comfort_plus'], 'Only the three agreed LadyGo tariffs are exposed');
 

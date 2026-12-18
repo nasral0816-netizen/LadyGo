@@ -201,7 +201,7 @@ const TRIP_PROGRESS = [
 ];
 const normalizeRussianPhoneForCall = value => {
   const raw = String(value || '').trim();
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
   if (raw.startsWith('+')) return '+' + digits;
   if (digits.startsWith('7') && digits.length === 11) return '+' + digits;
@@ -210,6 +210,17 @@ const normalizeRussianPhoneForCall = value => {
   return '+7' + digits;
 };
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
+const formatLadyGoDateInput = value => {
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return digits.slice(0, 2) + '.' + digits.slice(2);
+  return digits.slice(0, 2) + '.' + digits.slice(2, 4) + '.' + digits.slice(4);
+};
+const formatLadyGoTimeInput = value => {
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return digits.slice(0, 2) + ':' + digits.slice(2);
+};
 const parseLadyGoSchedule = (dateText,timeText) => {
   const d=String(dateText||'').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
   const t=String(timeText||'').trim().match(/^(\d{2}):(\d{2})$/);
@@ -3580,7 +3591,7 @@ export default function LadyGoApp() {
           </ScrollView>
         </View>
 
-        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={setScheduleDate} placeholder="ДД.ММ.ГГГГ" keyboardType="numeric" maxLength={10} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View><View style={{width:104,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={setScheduleTime} placeholder="ЧЧ:ММ" keyboardType="numeric" maxLength={5} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View></View>}</View>
+        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))} placeholder="ДД.ММ.ГГГГ" placeholderTextColor="#A6ADA8" keyboardType="number-pad" maxLength={10} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View><View style={{width:104,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))} placeholder="ЧЧ:ММ" placeholderTextColor="#A6ADA8" keyboardType="number-pad" maxLength={5} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View></View>}</View>
 
         {quoteReady && <View style={{backgroundColor:'#FFFFFF',borderRadius:18,borderWidth:1,borderColor:'#E7EEE8',padding:14,gap:10}}>
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
