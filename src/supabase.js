@@ -3,58 +3,22 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const SUPABASE_GATEWAY_URL = 'https://ladygo-apk-gateway.onrender.com/supabase';
-const SUPABASE_DIRECT_URL = 'https://itlzvcklnxznrtaqjttc.supabase.co';
-export const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_DIRECT_URL).replace(/\/+$/, '');
-const SUPABASE_FALLBACK_URL = new URL(SUPABASE_URL).origin === SUPABASE_DIRECT_URL
-  ? SUPABASE_GATEWAY_URL
-  : SUPABASE_DIRECT_URL;
+export const SUPABASE_URL = (
+  process.env.EXPO_PUBLIC_SUPABASE_URL ||
+  'https://ladygo-api.nasral08-16.workers.dev/supabase'
+).replace(/\/+$/, '');
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
 const SUPABASE_REQUEST_TIMEOUT_MS = 60000;
 const SUPABASE_READ_RETRIES = 1;
-const isGatewayInfrastructureFailure = async response => {
-  if (![404, 502, 503, 504].includes(response?.status)) return false;
-  const contentType = response.headers?.get?.('content-type') || '';
-  if (response.status === 404 && contentType.toLowerCase().includes('text/html')) return true;
-  if (response.status >= 500) {
-    try {
-      const body = await response.clone().text();
-      return /LADYGO_PROXY_UNAVAILABLE|temporarily unavailable|service unavailable|suspended/i.test(body);
-    } catch { return true; }
-  }
-  return false;
-};
-
-const makeFallbackInput = input => {
-  const rawUrl = String(input?.url || input || '');
-  const source = new URL(rawUrl);
-  const configured = new URL(SUPABASE_URL);
-  if (source.origin !== configured.origin) return input;
-
-  const configuredPath = configured.pathname.replace(/\/+$/, '');
-  let requestPath = source.pathname;
-  if (configuredPath && configuredPath !== '/' && requestPath.startsWith(configuredPath + '/')) {
-    requestPath = requestPath.slice(configuredPath.length);
-  }
-
-  const target = new URL(SUPABASE_FALLBACK_URL);
-  target.pathname = target.pathname.replace(/\/+$/, '') + requestPath;
-  target.search = source.search;
-  target.hash = source.hash;
-  return typeof input === 'string' ? target.toString() : new Request(target.toString(), input);
-};
 
 const fetchWithTimeout = async (input, init = {}) => {
   const method = String(init?.method || input?.method || 'GET').toUpperCase();
   const requestUrl = String(input?.url || input || '');
   const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
-  // Never replay order creation, payments, profile mutations, or other writes.
   const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
   const externalSignal = init?.signal || input?.signal;
-  const maxAttempts = retryable ? SUPABASE_READ_RETRIES + 1 : 2;
-  const gatewayIsPrimary = new URL(SUPABASE_URL).origin === new URL(SUPABASE_GATEWAY_URL).origin;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  for (let attempt = 0; attempt <= (retryable ? SUPABASE_READ_RETRIES : 0); attempt += 1) {
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort();
     if (externalSignal?.aborted) controller.abort();
@@ -62,24 +26,22 @@ const fetchWithTimeout = async (input, init = {}) => {
     const timeoutId = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
 
     try {
-      const attemptInput = attempt === 0 ? input : makeFallbackInput(input);
-      const response = await fetch(attemptInput, { ...init, signal: controller.signal });
-      const fallbackForGateway = attempt === 0 && gatewayIsPrimary && await isGatewayInfrastructureFailure(response);
-      if ((retryable && (response.status === 408 || response.status >= 500) || fallbackForGateway) && attempt + 1 < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, 250));
+      const requestInput = input instanceof Request ? input.clone() : input;
+      const response = await fetch(requestInput, { ...init, signal: controller.signal });
+      if (retryable && (response.status === 408 || response.status >= 500) && attempt < SUPABASE_READ_RETRIES) {
+        await new Promise(resolve => setTimeout(resolve, 300));
         continue;
       }
       return response;
     } catch (error) {
-      if (externalSignal?.aborted || attempt + 1 >= maxAttempts || !retryable) throw error;
-      await new Promise(resolve => setTimeout(resolve, 250));
+      if (externalSignal?.aborted || !retryable || attempt >= SUPABASE_READ_RETRIES) throw error;
+      await new Promise(resolve => setTimeout(resolve, 300));
     } finally {
       clearTimeout(timeoutId);
       externalSignal?.removeEventListener?.('abort', abortFromCaller);
     }
   }
-
-  throw new Error('Supabase request failed after bounded primary and fallback attempts');
+  throw new Error('LadyGo Cloudflare API gateway request failed after bounded retry');
 };
 
 export const isConfigured =
