@@ -158,7 +158,7 @@ const androidBuildProperties = config.expo.plugins.find(plugin => Array.isArray(
 assert.deepEqual(androidBuildProperties?.buildArchs, ['arm64-v8a'], 'Release APK contains only the supported 64-bit ARM architecture');
 assert.equal(androidBuildProperties?.enableMinifyInReleaseBuilds, true, 'R8 minification is enabled for release');
 assert.equal(androidBuildProperties?.enableShrinkResourcesInReleaseBuilds, true, 'Unused Android resources are removed from release');
-assert.ok(app.includes("Auth bootstrap exceeded 65 seconds") && app.includes('Keep the auth callback synchronous'), 'Auth bootstrap tolerates slow network startup and keeps database work outside the auth callback lock');
+assert.ok(app.includes("Auth bootstrap exceeded 20 seconds") && app.includes('Keep the auth callback synchronous'), 'Auth bootstrap tolerates slow network startup and keeps database work outside the auth callback lock');
 assert.ok(packageJson.dependencies['expo-yandex-mapkit'] && !packageJson.dependencies['@maplibre/maplibre-react-native'], 'Yandex MapKit native dependency replaces MapLibre');
 assert.ok(!packageJson.dependencies['react-native-maps'], 'Unused alternate native map package is removed');
 assert.ok(config.expo.android.permissions.includes('CAMERA'), 'Android CAMERA permission is declared');

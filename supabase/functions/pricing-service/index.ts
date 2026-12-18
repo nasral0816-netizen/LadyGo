@@ -143,7 +143,7 @@ Deno.serve(async req=>{
     const paymentMethod=body.payment_method==="transfer_to_driver"?"transfer_to_driver":"cash";
     const passengerPhone=String(body.passenger_phone??"").trim();
     const scheduledMillis=body.scheduled_at==null?null:Date.parse(String(body.scheduled_at));
-    if(body.scheduled_at!=null&&(!Number.isFinite(scheduledMillis)||scheduledMillis<Date.now()+30*60*1000||scheduledMillis>Date.now()+3*24*60*60*1000))return json({error:"Предзаказ доступен минимум за 30 минут и максимум за 3 дня."},400);
+    if(body.scheduled_at!=null&&(scheduledMillis===null||!Number.isFinite(scheduledMillis)||scheduledMillis<Date.now()+30*60*1000||scheduledMillis>Date.now()+3*24*60*60*1000))return json({error:"Предзаказ доступен минимум за 30 минут и максимум за 3 дня."},400);
     const validPoint=(p:any)=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&p.latitude>=-90&&p.latitude<=90&&p.longitude>=-180&&p.longitude<=180;
     const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",who.user.id).maybeSingle();
     if(profileError)throw profileError;
