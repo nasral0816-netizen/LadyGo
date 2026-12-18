@@ -96,9 +96,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.31', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 146, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.31', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.32', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 147, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.32', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -260,7 +260,7 @@ assert.ok(app.includes("ladygo_admin_remove_driver") && app.includes("Снять
 assert.ok(app.includes("[['24h','24 часа'],['7d','Неделя'],['30d','Месяц'],['all','Всё время']]") && app.includes('Общий заработок водителей за период') && app.includes('Заработок за выбранный период'), 'Admin can filter trip history and calculate total and per-driver earnings by period');
 assert.ok(app.includes('avatar_signed_url: avatar') && app.includes('vehicle_photo_signed_url: vehicle') && app.includes('license_photo_signed_url: license') && app.includes('Телефон водителя:'), 'Admin driver profile exposes signed driver, vehicle and license photos plus phone contact');
 assert.ok(!app.includes('passenger_phone,pickup_address') && !app.includes('order.passenger_phone'), 'Admin driver trip history never selects the missing orders.passenger_phone column');
-assert.ok(app.includes("from('expo-image-manipulator')") && app.includes('prepareDriverMediaBytes') && app.includes("cacheControl: '31536000'"), 'Driver photos and license images are resized, JPEG-compressed and cached before upload');
+assert.ok(app.includes("from 'expo-image-manipulator'") && app.includes('prepareDriverMediaBytes') && app.includes("cacheControl: '31536000'"), 'Driver photos and license images are resized, JPEG-compressed and cached before upload');
 assert.ok(app.includes('createSignedUrls(normalized') && app.includes('DRIVER_MEDIA_SIGNED_URL_TTL'), 'Driver media uses batched signed URLs with a longer expiry instead of one request per image');
 assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Photo compression module matches Expo SDK 55');
 
