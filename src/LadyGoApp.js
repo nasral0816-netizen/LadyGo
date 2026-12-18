@@ -1290,6 +1290,8 @@ export default function LadyGoApp() {
           activeOrderRef.current = data;
           setActiveOrder(current => current?.id === data.id
             && current?.status === data.status
+            && current?.driver_id === data.driver_id
+            && current?.scheduled_at === data.scheduled_at
             && current?.updated_at === data.updated_at
             ? current : data);
         } else {
