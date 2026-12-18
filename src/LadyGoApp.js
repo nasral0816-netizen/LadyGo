@@ -199,8 +199,8 @@ const normalizeRussianPhoneForCall = value => {
 };
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
 const parseLadyGoSchedule = (dateText,timeText) => {
-  const d=String(dateText||'').trim().match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
-  const t=String(timeText||'').trim().match(/^(\\d{2}):(\\d{2})$/);
+  const d=String(dateText||'').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  const t=String(timeText||'').trim().match(/^(\d{2}):(\d{2})$/);
   if(!d||!t)return null;
   const value=new Date(+d[3],+d[2]-1,+d[1],+t[1],+t[2],0,0);
   if(value.getFullYear()!==+d[3]||value.getMonth()!==+d[2]-1||value.getDate()!==+d[1]||value.getHours()!==+t[1]||value.getMinutes()!==+t[2])return null;
@@ -2380,6 +2380,12 @@ export default function LadyGoApp() {
     } finally { setDriverLoading(false); }
   }, [session?.user?.id, profile?.role]);
 
+  useEffect(() => {
+    if (profile?.role !== 'driver' || !session?.user?.id) return;
+    const timer = setInterval(() => { void loadDriverOrders(); }, 30000);
+    return () => clearInterval(timer);
+  }, [profile?.role, session?.user?.id, loadDriverOrders]);
+
   const toggleDriverShift = async () => {
     if (!session?.user?.id || driverPresenceLoading) return;
     if (driverOnline) {
@@ -3561,10 +3567,10 @@ export default function LadyGoApp() {
           <Text style={st.orderDate}>{activeOrder.created_at?new Date(activeOrder.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''}</Text>
         </View>
         <Text style={st.activeTripTitle} accessibilityLiveRegion="polite">
-          {activeOrder.status==='new' ? 'Подбираем ближайшего водителя' : activeOrder.status==='accepted' ? 'Водитель уже едет к вам' : activeOrder.status==='arrived' ? 'Водитель ожидает у подачи' : activeOrder.status==='in_progress' ? 'Вы в пути' : activeOrder.status==='completed' ? 'Поездка завершена' : 'Поездка отменена'}
+          {activeOrder.status==='new' && activeOrder.driver_id && activeOrder.scheduled_at ? 'Водитель забронировал вашу поездку' : activeOrder.status==='new' ? 'Подбираем ближайшего водителя' : activeOrder.status==='accepted' ? 'Водитель уже едет к вам' : activeOrder.status==='arrived' ? 'Водитель ожидает у подачи' : activeOrder.status==='in_progress' ? 'Вы в пути' : activeOrder.status==='completed' ? 'Поездка завершена' : 'Поездка отменена'}
         </Text>
         <Text style={st.activeTripSub}>
-          {activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+etaRemainingMinutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
+          {activeOrder.status==='new' && activeOrder.driver_id && activeOrder.scheduled_at ? 'Предзаказ закреплён за водителем. В назначенное время он подтвердит выезд, и здесь появится его автомобиль и маршрут.' : activeOrder.status==='new' ? 'Как только водитель примет заказ, здесь появится время прибытия.' : activeOrder.status==='accepted' ? (driverEta?.orderId===activeOrder.id ? 'Прибытие примерно через '+etaRemainingMinutes+' мин' : 'Рассчитываем время прибытия водителя…') : activeOrder.status==='arrived' ? 'Проверьте автомобиль и номер перед посадкой.' : activeOrder.status==='in_progress' ? 'Следите за маршрутом и статусом поездки на карте.' : 'Детали поездки сохранены в истории.'}
         </Text>
         <View style={st.activeTripRoute}>
           <View style={st.activeTripRouteRail}><View style={st.activeTripDotStart}/><View style={st.activeTripRailLine}/><View style={st.activeTripDotEnd}/></View>
