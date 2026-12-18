@@ -220,9 +220,26 @@ const DRIVER_MEDIA_SIGNED_URL_TTL = 7 * 24 * 60 * 60;
 async function createSignedDriverMediaUrls(paths, expiresIn = DRIVER_MEDIA_SIGNED_URL_TTL) {
   const normalized = [...new Set((paths || []).map(driverMediaObjectPath).filter(Boolean))];
   if (!normalized.length) return new Map();
-  const { data, error } = await supabase.storage.from('ladygo-driver-media').createSignedUrls(normalized, expiresIn);
-  if (error) throw error;
-  return new Map((data || []).filter(item => item?.path && item?.signedUrl).map(item => [item.path, item.signedUrl]));
+  const signed = new Map();
+  try {
+    const { data, error } = await supabase.storage.from('ladygo-driver-media').createSignedUrls(normalized, expiresIn);
+    if (error) throw error;
+    (data || []).forEach((item, index) => {
+      if (item?.signedUrl) signed.set(item.path || normalized[index], item.signedUrl);
+    });
+  } catch (batchError) {
+    console.warn('LadyGo batch photo signing failed; retrying individually:', batchError?.message || batchError);
+  }
+  const missing = normalized.filter(path => !signed.has(path));
+  if (missing.length) {
+    const fallbackResults = await Promise.all(missing.map(async path => {
+      const { data, error } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, expiresIn);
+      if (error) return null;
+      return data?.signedUrl ? [path, data.signedUrl] : null;
+    }));
+    fallbackResults.filter(Boolean).forEach(([path, url]) => signed.set(path, url));
+  }
+  return signed;
 }
 
 // Convert the camera's base64 payload into raw bytes without relying on Node Buffer
@@ -2140,7 +2157,7 @@ export default function LadyGoApp() {
       }
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1,1] : [4,3], quality: 0.78, base64: true });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1,1] : [4,3], quality: 0.78, base64: false });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     try {
@@ -2244,7 +2261,7 @@ export default function LadyGoApp() {
     if (vehicleUploading || !session?.user?.id) return;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) { Alert.alert('Нужен доступ к фото', 'Разреши доступ к галерее, чтобы добавить фотографию автомобиля.'); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.82, base64: true });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.82, base64: false });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     setVehicleUploading(true);
@@ -2254,7 +2271,7 @@ export default function LadyGoApp() {
       const path = `${session.user.id}/vehicle-${Date.now()}.jpg`;
       const { error } = await supabase.storage.from('ladygo-driver-media').upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false });
       if (error) throw error;
-      const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
+      const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, DRIVER_MEDIA_SIGNED_URL_TTL);
       setVehiclePhotoPath(path);
       setVehiclePhotoPreview(signed?.signedUrl || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
@@ -2265,7 +2282,7 @@ export default function LadyGoApp() {
     if (driverPhotoUploading || !session?.user?.id) return;
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) { Alert.alert('Нужен доступ к камере', 'Разреши доступ к камере, чтобы сделать фотографию профиля водителя.'); return; }
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82, base64: true });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82, base64: false });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     setDriverPhotoUploading(true);
@@ -2275,7 +2292,7 @@ export default function LadyGoApp() {
       const path = `${session.user.id}/avatar-${Date.now()}.jpg`;
       const { error } = await supabase.storage.from('ladygo-driver-media').upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false });
       if (error) throw error;
-      const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, 3600);
+      const { data: signed } = await supabase.storage.from('ladygo-driver-media').createSignedUrl(path, DRIVER_MEDIA_SIGNED_URL_TTL);
       setDriverPhotoPath(path);
       setDriverPhotoPreview(signed?.signedUrl || asset.uri);
     } catch (e) { Alert.alert('Не удалось загрузить фото', translateError(e)); }
