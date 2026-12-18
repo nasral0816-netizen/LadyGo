@@ -96,9 +96,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.33', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 148, 'Android versionCode stays monotonic for in-place updates');
-assert.equal(packageJson.version, '1.17.33', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.34', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 149, 'Android versionCode stays monotonic for in-place updates');
+assert.equal(packageJson.version, '1.17.34', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -280,3 +280,7 @@ assert.ok(app.includes("sender_phone") && app.includes("Телефон отпр�
 
 assert.ok(app.includes("supabase.rpc('ladygo_admin_list_support_tickets')") && app.includes("sender_phone") && app.includes("Телефон отправителя:"), 'Admin support inbox loads sender contact details from an admin-only RPC instead of RLS-blocked profile queries');
 assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && app.includes("p_status: 'resolved'") && app.includes("ticket.status==='resolved'?'Открыть снова':'Закрыть без ответа'"), 'Admin support ticket close/reopen uses valid resolved/open database statuses through the guarded RPC');
+
+assert.ok(app.includes('scheduleEnabled') && app.includes('parseLadyGoSchedule') && app.includes('scheduled_at: scheduledAt'), 'Passengers can schedule city and intercity rides');
+assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
+assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledAt=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');

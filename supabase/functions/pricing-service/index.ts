@@ -142,6 +142,8 @@ Deno.serve(async req=>{
     const destinationAddress=String(body.destination_address??"").trim();
     const paymentMethod=body.payment_method==="transfer_to_driver"?"transfer_to_driver":"cash";
     const passengerPhone=String(body.passenger_phone??"").trim();
+    const scheduledAt=body.scheduled_at==null?null:new Date(body.scheduled_at);
+    if(body.scheduled_at!=null&&(!Number.isFinite(scheduledAt.getTime())||scheduledAt.getTime()<Date.now()+30*60*1000||scheduledAt.getTime()>Date.now()+3*24*60*60*1000))return json({error:"Предзаказ доступен минимум за 30 минут и максимум за 3 дня."},400);
     const validPoint=(p:any)=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&p.latitude>=-90&&p.latitude<=90&&p.longitude>=-180&&p.longitude<=180;
     const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",who.user.id).maybeSingle();
     if(profileError)throw profileError;
@@ -229,7 +231,8 @@ Deno.serve(async req=>{
       p_payment_method:paymentMethod,
       p_price_quote_id:quote.id,
       p_passenger_phone:passengerPhone,
-      p_route_stops:Array.isArray(quote.breakdown?.route_stops)?quote.breakdown.route_stops:[]
+      p_route_stops:Array.isArray(quote.breakdown?.route_stops)?quote.breakdown.route_stops:[],
+      p_scheduled_at:body.scheduled_at??null
     });
     if(insertError){
       if(/orders_one_active_per_passenger|duplicate key|unique constraint/i.test(insertError.message??"")){

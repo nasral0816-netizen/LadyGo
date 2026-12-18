@@ -198,6 +198,14 @@ const normalizeRussianPhoneForCall = value => {
   return '+7' + digits;
 };
 const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' руб.';
+const parseLadyGoSchedule = (dateText,timeText) => {
+  const d=String(dateText||'').trim().match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
+  const t=String(timeText||'').trim().match(/^(\\d{2}):(\\d{2})$/);
+  if(!d||!t)return null;
+  const value=new Date(+d[3],+d[2]-1,+d[1],+t[1],+t[2],0,0);
+  if(value.getFullYear()!==+d[3]||value.getMonth()!==+d[2]-1||value.getDate()!==+d[1]||value.getHours()!==+t[1]||value.getMinutes()!==+t[2])return null;
+  return value;
+};
 const getWaitingMetrics = (arrivedAt, now = Date.now()) => {
   const startedAt = Date.parse(arrivedAt || '');
   const seconds = Number.isFinite(startedAt) ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
@@ -773,6 +781,10 @@ export default function LadyGoApp() {
     }
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
+  const [scheduleEnabled,setScheduleEnabled]=useState(false);
+  const [scheduleDate,setScheduleDate]=useState('');
+  const [scheduleTime,setScheduleTime]=useState('');
+  const [availablePreorders,setAvailablePreorders]=useState([]);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
   const [quoteRefresh, setQuoteRefresh] = useState(0);
@@ -2336,14 +2348,17 @@ export default function LadyGoApp() {
     if (!session?.user?.id || profile?.role !== 'driver' || !supabase) return;
     setDriverLoading(true);
     try {
-      const [presenceResult, driverOrdersResult, earningsResult, freezeResult] = await Promise.all([
+      const [presenceResult, driverOrdersResult, preordersResult, earningsResult, freezeResult] = await Promise.all([
         supabase.from('driver_presence').select('is_online,updated_at').eq('driver_id', session.user.id).maybeSingle(),
         supabase.rpc('ladygo_get_driver_orders'),
+        supabase.rpc('ladygo_get_available_preorders'),
         supabase.rpc('ladygo_get_driver_earnings'),
         supabase.from('driver_freezes').select('expires_at,reason').eq('driver_id', session.user.id).is('lifted_at', null).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
       ]);
       if (presenceResult.error && presenceResult.error.code !== 'PGRST116') throw presenceResult.error;
       if (driverOrdersResult.error) throw driverOrdersResult.error;
+      if (preordersResult.error) throw preordersResult.error;
+      setAvailablePreorders(Array.isArray(preordersResult.data)?preordersResult.data.map(normalizeHistoryOrder).filter(Boolean):[]);
       if (earningsResult.error) throw earningsResult.error;
       if (freezeResult.error) throw freezeResult.error;
       setDriverFreeze(freezeResult.data || null);
@@ -2474,6 +2489,10 @@ export default function LadyGoApp() {
       await loadDriverOrders();
     } finally { setBusy(false); }
   };
+
+  const reservePreorder=async order=>{if(!order?.id||busy)return;setBusy(true);try{const {error}=await supabase.rpc('ladygo_reserve_preorder',{p_order_id:order.id});if(error)throw error;await loadDriverOrders();Alert.alert('Предзаказ закреплён','Он появится в «Мои предзаказы». Отменить бронь можно не позднее чем за 15 минут до подачи.');}catch(error){Alert.alert('Не удалось забронировать',translateError(error));}finally{setBusy(false);}};
+  const releasePreorder=async order=>{if(!order?.id||busy)return;Alert.alert('Отменить бронь?','Предзаказ снова станет доступен другим водителям.',[{text:'Назад',style:'cancel'},{text:'Отменить бронь',style:'destructive',onPress:async()=>{setBusy(true);try{const {error}=await supabase.rpc('ladygo_release_preorder',{p_order_id:order.id});if(error)throw error;await loadDriverOrders();}catch(error){Alert.alert('Не удалось отменить бронь',translateError(error));}finally{setBusy(false);}}}]);};
+  const startPreorder=async order=>{if(!order?.id||busy)return;setBusy(true);try{const {error}=await supabase.rpc('ladygo_start_preorder',{p_order_id:order.id});if(error)throw error;await loadDriverOrders();Alert.alert('Поездка назначена вам','Откройте маршрут и направляйтесь к пассажиру.');}catch(error){Alert.alert('Пока нельзя начать поездку',translateError(error));}finally{setBusy(false);}};
 
   const declineDriverOrder = async (order, automatic = false) => {
     if (!order?.id || !order?.offer_id) return;
@@ -2969,6 +2988,9 @@ export default function LadyGoApp() {
       setTab('orders');
       return Alert.alert('У тебя уже есть активный заказ', 'Сначала заверши или отмени текущую поездку.');
     }
+    const scheduledDateValue=scheduleEnabled?parseLadyGoSchedule(scheduleDate,scheduleTime):null;
+    if(scheduleEnabled&&(!scheduledDateValue||scheduledDateValue.getTime()<Date.now()+30*60000||scheduledDateValue.getTime()>Date.now()+3*86400000))return Alert.alert('Проверьте дату и время','Предзаказ доступен минимум за 30 минут и максимум за 3 дня. Формат даты: ДД.ММ.ГГГГ, время: ЧЧ:ММ.');
+    const scheduledAt=scheduledDateValue?scheduledDateValue.toISOString():null;
     const amount = Number(quote?.amount_rub || quote?.price_rub);
     if (!quote?.price_token || !Number.isFinite(amount) || amount <= 0) {
       return Alert.alert('Не удалось рассчитать стоимость', 'Проверь маршрут и тариф. Заказ без рассчитанной стоимости не будет отправлен.');
@@ -2992,7 +3014,8 @@ export default function LadyGoApp() {
           destination_address: orderedDestinationAddress,
           route_stops: destinationStops,
           payment_method: payment,
-          passenger_phone: phone.trim() || profile?.phone || ''
+          passenger_phone: phone.trim() || profile?.phone || '',
+          scheduled_at: scheduledAt
         }
       });
       if (error) throw error;
@@ -3001,7 +3024,7 @@ export default function LadyGoApp() {
       setActiveOrder(data);
       setTab('orders');
       await loadOrders();
-      Alert.alert('Заказ отправлен', 'LadyGo ищет ближайшего свободного водителя. Когда водитель примет заказ, его имя, автомобиль и геопозиция появятся здесь.');
+      Alert.alert(scheduledAt?'Предзаказ создан':'Заказ отправлен',scheduledAt?'Поездка запланирована. Водители увидят время, маршрут и стоимость в разделе «Предзаказы».':'LadyGo ищет ближайшего свободного водителя. Когда водитель примет заказ, его имя, автомобиль и геопозиция появятся здесь.');
     } catch (error) {
       const message = String(error?.message || '');
       if (/orders_one_active_per_passenger|duplicate key|unique constraint/i.test(message)) {
@@ -3467,6 +3490,8 @@ export default function LadyGoApp() {
           </ScrollView>
         </View>
 
+        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={setScheduleDate} placeholder="ДД.ММ.ГГГГ" keyboardType="numeric" maxLength={10} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View><View style={{width:104,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={setScheduleTime} placeholder="ЧЧ:ММ" keyboardType="numeric" maxLength={5} style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/></View></View>}</View>
+
         {quoteReady && <View style={{backgroundColor:'#FFFFFF',borderRadius:18,borderWidth:1,borderColor:'#E7EEE8',padding:14,gap:10}}>
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
             <Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Детали стоимости</Text>
@@ -3781,12 +3806,15 @@ export default function LadyGoApp() {
       const active = mine.filter(o => ['accepted','arrived','in_progress'].includes(o.status));
       const available = driverOrders.filter(o => o.status === 'new' && !o.driver_id && !o.offer_id);
       const history = mine.filter(o => ['completed','cancelled','declined'].includes(o.status));
+      const minePreorders=mine.filter(o=>o.status==='new'&&o.scheduled_at);
+      const preorders=[...minePreorders,...availablePreorders.filter(o=>!minePreorders.some(m=>m.id===o.id))];
       const earnings = history.filter(o => o.status === 'completed').reduce((sum,o) => sum + Number(o.price_rub || 0), 0);
       const shown = active.length ? active : driverSection === 'available' ? available
+        : driverSection === 'preorders' ? preorders
         : driverSection === 'active' ? active
         : driverSection === 'history' ? history
         : [...active, ...available];
-      const tabs = [['overview','Обзор'],['available','Новые'],['active','Активные'],['history','История']];
+      const tabs = [['overview','Обзор'],['available','Новые'],['preorders','Предзаказы'],['active','Активные'],['history','История']];
       return <StatusScreenBoundary key="driver-workspace" screenLabel="driver-history"><ScrollView contentContainerStyle={st.pageContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/> }>
         {active[0] && <View style={st.driverNavigationCard}>
           <View style={st.rowBetween}>
@@ -3851,7 +3879,7 @@ export default function LadyGoApp() {
         </ScrollView>}
         {shown.length===0 ? <View style={st.emptyCard}>
           <IconTile size={56}><LineIcon name="car" size={26}/></IconTile>
-          <Text style={st.heading}>{driverSection==='available'?'Пока нет предложений':driverSection==='active'?'Нет активных поездок':driverSection==='history'?'История пока пуста':'Ожидаем заказы'}</Text>
+          <Text style={st.heading}>{driverSection==='available'?'Пока нет предложений':driverSection==='preorders'?'Нет доступных предзаказов':driverSection==='active'?'Нет активных поездок':driverSection==='history'?'История пока пуста':'Ожидаем заказы'}</Text>
           <Text style={st.muted}>{driverOnline?'Когда рядом появится заказ, предложение отобразится здесь.':'Выйдите на линию, чтобы начать получать заказы.'}</Text>
         </View> : shown.map(order=><View key={order.id} style={st.orderCard}>
           <View style={st.rowBetween}>
@@ -3860,6 +3888,7 @@ export default function LadyGoApp() {
           </View>
           <Text style={st.orderAddress}>● {historyText(order.pickup_address, 'Адрес подачи не указан')}</Text>
           <Text style={st.orderAddress}>● {historyText(order.destination_address, 'Адрес назначения не указан')}</Text>
+          {!!order.scheduled_at&&<View style={{backgroundColor:'#EEF7F0',borderRadius:11,padding:10,marginTop:5}}><Text style={{color:P.green,fontWeight:'900',fontSize:13}}>ПОДАЧА: {new Date(order.scheduled_at).toLocaleString('ru-RU',{day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'})}</Text><Text style={{color:P.ink,fontWeight:'900',fontSize:18,marginTop:4}}>{fmt(order.price_rub||order.estimated_price_rub||0)}</Text></View>}
           {order.driver_id === session.user.id && order.status === 'completed' && order.price_rub != null && <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingVertical:9, paddingHorizontal:12, marginTop:5, marginBottom:4, borderRadius:12, backgroundColor:'#E8F5EC' }}><Text style={{ color:P.ink, fontSize:12, fontWeight:'800' }}>Взять с пассажира</Text><Text style={{ color:P.green, fontSize:20, fontWeight:'900' }}>{fmt(order.price_rub)}</Text></View>}
           <Text style={st.muted}>{order.offer_expires_at && historyDate(order.offer_expires_at) ? 'Предложение до ' + new Date(order.offer_expires_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'ID ' + String(order.id).slice(0,8)}</Text>
           {order.driver_id === session.user.id && ['accepted','arrived','in_progress'].includes(order.status) && <View style={{ backgroundColor:'#E8F5EC', borderRadius:13, padding:12, marginTop:8, marginBottom:4, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
@@ -3875,6 +3904,8 @@ export default function LadyGoApp() {
               <Text style={{ color: P.green, fontWeight: '900' }}>Позвонить</Text>
             </TouchableOpacity>}
           </View>}
+          {order.scheduled_at&&!order.driver_id&&<TouchableOpacity onPress={()=>reservePreorder(order)} disabled={busy} style={[st.primaryBtn,{marginTop:9}]}><Text style={st.primaryText}>Забронировать предзаказ</Text></TouchableOpacity>}
+          {order.scheduled_at&&order.driver_id===session.user.id&&order.status==='new'&&<View style={{gap:8,marginTop:9}}><Text style={{color:P.muted,fontSize:11}}>Предзаказ закреплён за вами. Подтвердить выезд можно за час до подачи.</Text><TouchableOpacity onPress={()=>startPreorder(order)} disabled={busy||new Date(order.scheduled_at).getTime()>Date.now()+60*60000} style={[st.primaryBtn,{opacity:new Date(order.scheduled_at).getTime()>Date.now()+60*60000?0.45:1}]}><Text style={st.primaryText}>Подтвердить выезд</Text></TouchableOpacity><TouchableOpacity onPress={()=>releasePreorder(order)} disabled={busy} style={{padding:11,alignItems:'center'}}><Text style={{color:'#C24D35',fontWeight:'900'}}>Отменить бронь</Text></TouchableOpacity></View>}
           {order.offer_id && <View style={{flexDirection:'row',gap:8,marginTop:10}}>
             <TouchableOpacity onPress={()=>acceptDriverOrder(order)} disabled={busy} style={{flex:1,backgroundColor:P.green,borderRadius:12,padding:13,alignItems:'center'}}>
               <Text style={{color:P.white,fontWeight:'900'}}>Принять заказ</Text>
