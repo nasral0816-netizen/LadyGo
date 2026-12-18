@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SUPABASE_GATEWAY_URL = 'https://ladygo-apk-gateway.onrender.com/supabase';
 const SUPABASE_DIRECT_URL = 'https://itlzvcklnxznrtaqjttc.supabase.co';
-export const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_GATEWAY_URL).replace(/\/+$/, '');
+export const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_DIRECT_URL).replace(/\/+$/, '');
 const SUPABASE_FALLBACK_URL = new URL(SUPABASE_URL).origin === SUPABASE_DIRECT_URL
   ? SUPABASE_GATEWAY_URL
   : SUPABASE_DIRECT_URL;
@@ -15,7 +15,7 @@ const SUPABASE_READ_RETRIES = 1;
 const isGatewayInfrastructureFailure = async response => {
   if (![404, 502, 503, 504].includes(response?.status)) return false;
   const contentType = response.headers?.get?.('content-type') || '';
-  if (response.status === 404 && /text\\/html/i.test(contentType)) return true;
+  if (response.status === 404 && contentType.toLowerCase().includes('text/html')) return true;
   if (response.status >= 500) {
     try {
       const body = await response.clone().text();
@@ -71,7 +71,7 @@ const fetchWithTimeout = async (input, init = {}) => {
       }
       return response;
     } catch (error) {
-      if (externalSignal?.aborted || attempt + 1 >= maxAttempts || (!retryable && !gatewayIsPrimary)) throw error;
+      if (externalSignal?.aborted || attempt + 1 >= maxAttempts || !retryable) throw error;
       await new Promise(resolve => setTimeout(resolve, 250));
     } finally {
       clearTimeout(timeoutId);
