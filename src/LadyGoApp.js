@@ -1022,7 +1022,23 @@ export default function LadyGoApp() {
       const rows = Array.isArray(data) ? data.map(normalizeHistoryOrder).filter(Boolean) : [];
       const terminalOrders = rows.filter(o => ['completed','cancelled','declined'].includes(o?.status));
       const active = rows.find(o => !cancelledOrderIdsRef.current.has(o.id) && ['new','accepted','arrived','in_progress'].includes(o?.status)) || null;
-      setOrders(terminalOrders);
+      const historicalDriverOrderIds = terminalOrders.filter(o => o.driver_id).map(o => o.id).slice(0, 50);
+      let historicalDriverContacts = new Map();
+      if (historicalDriverOrderIds.length) {
+        const { data: contactRows, error: contactError } = await supabase.rpc(
+          'ladygo_get_passenger_trip_driver_contacts',
+          { p_order_ids: historicalDriverOrderIds }
+        );
+        if (contactError) console.warn('LadyGo historical driver contacts load failed:', contactError.message);
+        if (Array.isArray(contactRows)) {
+          historicalDriverContacts = new Map(contactRows.filter(Boolean).map(contact => [String(contact.order_id), contact]));
+        }
+      }
+      const historyRows = terminalOrders.map(order => ({
+        ...order,
+        ...(historicalDriverContacts.get(String(order.id)) || {})
+      }));
+      setOrders(historyRows);
       // Do not tear down the current trip screen after a terminal transition.
       // Keep the just-finished/cancelled order visible while history refreshes.
       setActiveOrder(current => active || (
@@ -3594,6 +3610,12 @@ export default function LadyGoApp() {
             <View style={st.rowBetween}><StatusPill label={STATUS[o.status] || historyText(o.status, 'Статус неизвестен')} tone={o.status==='completed'?'success':o.status==='cancelled'?'danger':o.status==='new'?'warning':'neutral'}/><Text style={st.orderDate}>{o.created_at && Number.isFinite(new Date(o.created_at).getTime()) ? new Date(o.created_at).toLocaleDateString('ru-RU') : 'Дата не указана'}</Text></View>
             <Text style={st.orderAddress}>● {String(o.pickup_address || 'Адрес подачи не указан')}</Text>
             <Text style={st.orderAddress}>● {String(o.destination_address || 'Адрес назначения не указан')}</Text>
+            {o.driver_id ? <View style={{ backgroundColor: '#F3F8F4', borderRadius: 12, padding: 11, gap: 5 }}>
+              <Text style={st.adminDetail}>Водитель: {o.driver_full_name || 'Данные водителя недоступны'}</Text>
+              <Text style={st.adminDetail}>Автомобиль: {[o.vehicle_color, o.vehicle_make, o.vehicle_model].filter(Boolean).join(' ') || 'Не указан'}</Text>
+              <Text style={st.adminDetail}>Госномер: {o.vehicle_plate || 'Не указан'}</Text>
+              {o.driver_phone ? <TouchableOpacity onPress={() => { const phone = normalizeRussianPhoneForCall(o.driver_phone); if (phone) Linking.openURL('tel:' + phone).catch(() => Alert.alert('Не удалось позвонить', 'Проверьте доступность телефонного приложения.')); }} style={[st.primaryBtn, { marginTop: 4 }]}><Text style={st.primaryText}>Позвонить водителю</Text></TouchableOpacity> : <Text style={st.muted}>Телефон водителя не указан</Text>}
+            </View> : null}
             <View style={st.rowBetween}>
               <Text style={st.orderPrice}>{fmt(o.price_rub || o.estimated_price_rub || 0)}</Text>
               {o.status === 'new' && <TouchableOpacity onPress={() => cancelOrder(o)}><Text style={st.cancelText}>Отменить</Text></TouchableOpacity>}
@@ -4020,6 +4042,10 @@ export default function LadyGoApp() {
     {tab === 'support' && <ScrollView contentContainerStyle={st.pageContent} keyboardShouldPersistTaps="handled">
       <ScreenHeader eyebrow="Мы на связи" title="Поддержка" subtitle="Опиши вопрос — обращение попадёт в систему"/>
       <SurfaceCard style={st.formSurface}>
+        <Text style={st.formLabel}>Позвонить в поддержку</Text>
+        <Text style={st.formIntro}>Выберите номер для прямого звонка в службу поддержки LadyGo.</Text>
+        <TouchableOpacity style={[st.primaryBtn, { marginBottom: 8 }]} onPress={() => Linking.openURL('tel:+79911121227').catch(() => Alert.alert('Не удалось позвонить', 'Проверьте доступность телефонного приложения.'))}><Text style={st.primaryText}>Позвонить в поддержку · +7 991 112-12-27</Text></TouchableOpacity>
+        <TouchableOpacity style={[st.primaryBtn, { marginBottom: 10 }]} onPress={() => Linking.openURL('tel:+79287654333').catch(() => Alert.alert('Не удалось позвонить', 'Проверьте доступность телефонного приложения.'))}><Text style={st.primaryText}>Позвонить в поддержку · +7 928 765-43-33</Text></TouchableOpacity>
       <Text style={st.formIntro}>Сначала укажи тему, затем подробно опиши вопрос. Обращение сохранится в системе и будет доступно администратору.</Text>
       <Text style={st.formLabel}>Тема обращения</Text>
       <TextInput style={st.authInput} value={supportSubject} onChangeText={setSupportSubject} placeholder="Например: Не могу войти в аккаунт" placeholderTextColor="#8A8377" maxLength={120} returnKeyType="next"/>
