@@ -84,16 +84,17 @@ jobs:
               print(f'{filename}: verified {width}x{height}')
           PY
 
-      - name: Verify direct Supabase endpoint before building
+      - name: Verify Cloudflare API gateway and Supabase Auth before building
         shell: bash
         run: |
           set -euo pipefail
-          SUPABASE="https://itlzvcklnxznrtaqjttc.supabase.co"
+          GATEWAY="https://ladygo-api.nasral08-16.workers.dev"
+          SUPABASE="$GATEWAY/supabase"
           SUPABASE_KEY="${EXPO_PUBLIC_SUPABASE_ANON_KEY:-sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z}"
+          curl --silent --show-error --fail --retry 3 --retry-delay 2 --retry-connrefused --max-time 30 "$GATEWAY/healthz" >/dev/null
           curl --silent --show-error --fail --retry 3 --retry-delay 2 --retry-connrefused --max-time 45 \
             -H "apikey: $SUPABASE_KEY" "$SUPABASE/auth/v1/settings" >/dev/null
-          echo "Direct Supabase Auth endpoint is reachable."
-
+          echo "Cloudflare Worker and upstream Supabase Auth are reachable."
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
 
