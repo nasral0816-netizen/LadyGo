@@ -181,3 +181,16 @@ button.outline,.outline{border:1.5px solid #176344;color:#176344;background:#FFF
 .download-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 15px;border-radius:13px;background:#176344;color:#fff;text-decoration:none;font-size:12px;font-weight:850;white-space:nowrap}
 .download-app-link:active{transform:translateY(1px)}
 @media(max-width:520px){.workspace-actions{gap:6px}.download-app-link{padding:0 10px;font-size:10px;min-height:42px}.welcome{gap:8px}}
+
+.booking label{position:relative;display:block}
+.booking label>input{position:relative;z-index:1}
+.address-suggestions{position:absolute;z-index:100;top:calc(100% - 1px);left:0;right:0;max-height:270px;overflow-y:auto;margin:0;border:1px solid #cbd9ce;border-radius:0 0 16px 16px;background:#fff;box-shadow:0 14px 32px rgba(20,50,32,.18);overscroll-behavior:contain}
+.address-suggestions[hidden]{display:none}
+.address-suggestion{display:block;width:100%;min-height:50px;text-align:left;padding:12px 15px;border:0;border-bottom:1px solid #edf0ec;background:#fff;color:#1F2923;font-size:14px;font-weight:650;line-height:1.35;white-space:normal}
+.address-suggestion:last-child{border-bottom:0}
+.address-suggestion:active,.address-suggestion:focus{background:#edf5ee;color:#176344;outline:0}
+.suggestion-hint{padding:14px 15px;color:#756F63;font-size:12px;line-height:1.5}
+.suggestion-error{color:#a34832}
+.booking-message,.booking .hint{display:block;min-height:20px;margin-top:8px;color:#756F63;font-size:12px;line-height:1.45}
+.actions-row button:disabled{opacity:.65;pointer-events:none}
+@media(max-width:600px){.address-suggestions{max-height:230px}.address-suggestion{min-height:48px;font-size:13px}}
