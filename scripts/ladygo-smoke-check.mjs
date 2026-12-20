@@ -98,9 +98,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.39', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 2000000003, 'Android versionCode supports in-place updates from legacy installs');
-assert.equal(packageJson.version, '1.17.39', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.40', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 2000000004, 'Android versionCode supports in-place updates from legacy installs');
+assert.equal(packageJson.version, '1.17.40', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -273,8 +273,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.39', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 2000000003, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
+assert.equal(config.expo.version, '1.17.40', 'Android app version includes the server schema and photo fixes');
+assert.equal(config.expo.android.versionCode, 2000000004, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -289,6 +289,7 @@ assert.ok(app.includes('scheduleEnabled') && app.includes('parseLadyGoSchedule')
 assert.ok(app.includes('keyboardType="number-pad"') && app.includes('formatLadyGoDateInput(value)') && app.includes('formatLadyGoTimeInput(value)') && app.includes('placeholder="ДД.ММ.ГГГГ"') && app.includes('placeholder="ЧЧ:ММ"') && app.includes('Например, 25.12.2026') && app.includes('Например, 14:30'), 'Preorder date and time use numeric-only entry with automatic separators and visible gray examples');
 assert.ok(app.includes('ref={scheduleScrollRef}') && app.includes('automaticallyAdjustKeyboardInsets') && app.includes('scrollToEnd({animated:true})'), 'Preorder inputs stay visible while the keyboard is open');
 assert.ok(app.includes('resetPasswordForEmail') && app.includes("event === 'PASSWORD_RECOVERY'") && app.includes('updateUser({ password: newPassword })') && app.includes('Забыли пароль?'), 'Email users can securely recover and replace a forgotten password');
+assert.ok(app.includes('signInWithOtp({') && app.includes('shouldCreateUser: false') && app.includes("type: 'sms'") && app.includes('phoneRecoveryMode') && app.includes('Подтвердить номер'), 'Phone accounts can recover access only after a six-digit SMS OTP without creating a replacement account');
 assert.ok(app.includes('Linking.addEventListener') && app.includes('Linking.getInitialURL()') && app.includes('exchangeCodeForSession(code)') && app.includes('recoveryLinkSubscription.remove()'), 'Password recovery handles cold-start and warm deep links with a one-time PKCE exchange');
 assert.ok(theme.includes("subtle: '#F7F4EC'") && theme.includes("tinted: '#EEF4E9'"), 'App surfaces use a warm beige and green palette');
 assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
