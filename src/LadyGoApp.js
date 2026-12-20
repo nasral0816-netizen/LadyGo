@@ -1279,10 +1279,38 @@ export default function LadyGoApp() {
         setActiveOrder(null);
       }
     }) || { data: { subscription: null } };
+
+    // Password reset emails return a PKCE code to the installed app.
+    // Handle both warm links and cold starts, and exchange each URL only once.
+    const handledRecoveryUrls = new Set();
+    const handleRecoveryUrl = async rawUrl => {
+      if (!supabase || typeof rawUrl !== 'string'
+          || !/^ladygo:\/\/reset-password(?:[?#]|$)/i.test(rawUrl)
+          || handledRecoveryUrls.has(rawUrl)) return;
+      handledRecoveryUrls.add(rawUrl);
+      try {
+        const code = new URL(rawUrl).searchParams.get('code');
+        if (!code) throw new Error('В ссылке восстановления отсутствует код подтверждения.');
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+        if (alive) setPasswordRecoveryMode(true);
+      } catch (error) {
+        console.warn('LadyGo password recovery link failed:', error?.message || error);
+        if (alive) Alert.alert('Ссылка недействительна', 'Запросите новое письмо для восстановления пароля и откройте самую свежую ссылку.');
+      }
+    };
+    const recoveryLinkSubscription = Linking.addEventListener('url', ({ url }) => {
+      void handleRecoveryUrl(url);
+    });
+    Linking.getInitialURL().then(handleRecoveryUrl).catch(error => {
+      console.warn('LadyGo initial recovery link check failed:', error?.message || error);
+    });
+
     return () => {
       alive = false;
       clearTimeout(bootTimeout);
       listener?.subscription?.unsubscribe?.();
+      recoveryLinkSubscription.remove();
     };
   }, [loadProfile]);
 
