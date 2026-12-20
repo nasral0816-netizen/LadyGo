@@ -149,7 +149,6 @@ if(action==='ticket-progress'||action==='ticket-close'){const reply=$('reply-'+i
 if(action==='install'){alert('В меню браузера выберите «Добавить на главный экран».');return}
 }catch(e){alert(e.message||'Операция не выполнена');}}
 async function toggleOnline(){if(driverOnline){if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}const {error}=await db.rpc('ladygo_driver_heartbeat',{p_is_online:false,p_latitude:null,p_longitude:null,p_heading:null});if(error)throw error;driverOnline=false;return render()}if(!navigator.geolocation)throw Error('Геолокация не поддерживается браузером');navigator.geolocation.getCurrentPosition(async pos=>{try{const {error}=await db.rpc('ladygo_driver_heartbeat',{p_is_online:true,p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude,p_heading:pos.coords.heading});if(error)throw error;driverOnline=true;gpsWatch=navigator.geolocation.watchPosition(async p=>{await db.rpc('ladygo_driver_heartbeat',{p_is_online:true,p_latitude:p.coords.latitude,p_longitude:p.coords.longitude,p_heading:p.coords.heading})},e=>console.warn(e),{enableHighAccuracy:true,maximumAge:5000,timeout:15000});await render()}catch(e){alert(e.message)}},e=>alert('Не удалось получить геолокацию: '+e.message),{enableHighAccuracy:true,timeout:15000})}
-let suggestTimer=null,suggestSeq=0;
 async function locateMe(){
  const field=$('pickup-address');if(!field)throw Error('Сначала откройте форму заказа.');
  if(!navigator.geolocation)throw Error('Браузер не поддерживает определение местоположения.');
