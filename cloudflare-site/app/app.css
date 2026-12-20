@@ -83,3 +83,87 @@ button.outline,.outline{border:1.5px solid #176344;color:#176344;background:#FFF
  input,select{min-height:54px}
  .item{padding:14px}
 }
+
+
+/* Native-app screen system */
+#tabs{position:fixed;z-index:40;left:50%;bottom:0;transform:translateX(-50%);width:min(980px,100%);display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #E8DEC9;background:rgba(255,252,246,.97);backdrop-filter:blur(16px);box-shadow:0 -8px 26px rgba(31,41,35,.07);scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1 0 auto;min-width:80px;min-height:48px;padding:0 12px;border:1px solid transparent;border-radius:15px;background:transparent;color:#756F63;font-size:12px;font-weight:800;white-space:nowrap}
+#tabs button.active{background:#176344;color:#FFFCF6;border-color:#176344}
+#content{padding-bottom:18px;margin-bottom:110px}
+.shell{padding-bottom:110px}
+#workspace{min-height:calc(100dvh - 100px)}
+.welcome{padding:10px 2px}
+.welcome h1{font-size:25px;margin:2px 0}
+.welcome p{margin:2px 0}
+.trip-status-head{padding:4px 0 12px}
+.trip-status-head h2{margin:5px 0 2px;font-size:26px}
+.trip-status-head p{font-size:12px;margin:0}
+.trip-route{display:grid;gap:0;padding:16px;border:1px solid #E8DEC9;border-radius:18px;background:#fff;margin:12px 0}
+.route-point{display:flex;gap:12px;align-items:center;padding:8px 0}
+.route-point>b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#176344;color:white;font-size:12px}
+.route-point.destination-point>b{background:#C79A38}
+.route-point small{display:block;color:#756F63;font-size:10px;font-weight:800;letter-spacing:1px}
+.route-point strong{display:block;color:#1F2923;font-size:14px;margin-top:3px}
+.trip-progress{display:grid;gap:9px;padding:16px 2px}
+.progress-step{display:flex;align-items:center;gap:10px;color:#969b94;font-size:13px;font-weight:700}
+.progress-step i{width:24px;height:24px;display:grid;place-items:center;border:1px solid #d6ddd6;border-radius:50%;font-style:normal;font-size:11px}
+.progress-step.done{color:#176344}
+.progress-step.done i{background:#176344;border-color:#176344;color:#fff}
+.driver-summary,.profile-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border:1px solid #E8DEC9;border-radius:18px;background:#fff;margin:12px 0}
+.driver-summary strong,.profile-hero strong{font-weight:850;color:#1F2923}
+.driver-summary p,.profile-hero p{margin:4px 0;font-size:12px}
+.plate{border:2px solid #343a35;border-radius:5px;padding:5px 7px;font-size:12px;font-weight:900;white-space:nowrap}
+.profile-avatar{width:52px;height:52px;border-radius:18px;background:#176344;color:#fff;display:grid;place-items:center;font-size:22px;font-weight:900}
+.booking-title h2{font-size:25px;margin:5px 0 14px}
+#map,.mapbox{height:250px;min-height:220px;border-radius:20px;overflow:hidden}
+.booking{margin-top:12px;display:grid;gap:13px}
+.tariff-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tariff-option{display:flex;align-items:center;gap:6px;border:1px solid #E8DEC9;border-radius:15px;padding:10px 8px;min-height:68px;background:#fff}
+.tariff-option:has(input:checked){border:1.5px solid #176344;background:#edf5ee}
+.tariff-option input{width:16px;min-height:16px;height:16px;margin:0;accent-color:#176344}
+.tariff-option span{display:grid;gap:3px}
+.tariff-option b{font-size:11px;color:#1F2923}
+.tariff-option small{font-size:9px;color:#756F63;line-height:1.2}
+.preorder{border:1px solid #E8DEC9;border-radius:15px;padding:12px;background:#fff}
+.preorder summary{font-weight:800;color:#176344;cursor:pointer;min-height:27px}
+.preorder label{margin-top:10px}
+.preorder small{display:block;margin-top:8px;color:#756F63}
+.notification-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E8DEC9;border-radius:17px;padding:15px;margin:9px 0;color:#1F2923}
+.notification-item.unread{background:#eff6f0;border-color:#b9d5bf}
+.notification-item strong{display:block;font-size:14px}
+.notification-item p{margin:6px 0;font-size:13px}
+.notification-item small{font-size:10px;color:#756F63}
+.photo-upload-grid,.admin-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.upload-tile{min-height:105px;border:1px dashed #9ab9a3;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#176344;background:#f4f8f3;padding:10px;text-align:center}
+.upload-tile input{width:100%;min-height:unset;height:auto;padding:0;border:0;font-size:10px}
+.upload-tile small{font-size:11px;color:#756F63}
+.adult-check{display:flex;align-items:center;gap:10px}
+.adult-check input{width:20px;min-height:20px;height:20px;accent-color:#176344}
+.admin-photos img{width:100%;height:130px;object-fit:cover;border-radius:14px;border:1px solid #E8DEC9}
+#content form{display:grid;gap:14px}
+#content h3{margin:20px 0 8px;font-size:16px}
+#content .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#content .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#content .stats>div{background:#fff;border:1px solid #E8DEC9;border-radius:17px;padding:14px}
+#content .stats b{font-size:23px;color:#176344;display:block}
+#content .stats span{color:#756F63;font-size:11px}
+#content .fare{display:grid;gap:6px;background:#edf5ee;border:1px solid #c8ddca;border-radius:17px;padding:16px;margin:12px 0}
+#content .fare span{font-size:12px;color:#52675a}
+#content .fare strong{font-size:27px;color:#176344}
+@media(max-width:600px){
+ body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+ .shell{padding:0 12px calc(100px + env(safe-area-inset-bottom))}
+ header{height:66px}
+ #tabs{width:100%;border-radius:0;padding-left:9px;padding-right:9px}
+ #tabs button{min-width:72px;font-size:11px;padding:0 9px}
+ #content{margin-bottom:0;padding:14px 12px 18px}
+ .welcome{padding:12px 2px 6px}
+ .tariff-options{gap:5px}
+ .tariff-option{padding:8px 5px}
+ .tariff-option b{font-size:10px}
+ .tariff-option small{font-size:8px}
+ #map,.mapbox{height:220px;min-height:200px}
+ .actions-row{display:grid;grid-template-columns:1fr 1fr}
+ .actions-row button{width:100%}
+}
