@@ -818,6 +818,8 @@ export default function LadyGoApp() {
   const [authMode, setAuthMode] = useState('phone');
   const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [legalExpanded, setLegalExpanded] = useState(false);
@@ -860,6 +862,7 @@ export default function LadyGoApp() {
     }
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
+  const scheduleScrollRef = useRef(null);
   const [scheduleEnabled,setScheduleEnabled]=useState(false);
   const [scheduleDate,setScheduleDate]=useState('');
   const [scheduleTime,setScheduleTime]=useState('');
@@ -1261,7 +1264,8 @@ export default function LadyGoApp() {
 
     // Keep the auth callback synchronous: Supabase holds its auth lock while
     // notifying listeners. Profile/database work is scheduled outside that lock.
-    const { data: listener } = supabase?.auth.onAuthStateChange((_event, next) => {
+    const { data: listener } = supabase?.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecoveryMode(true);
       setSession(next);
       if (next?.user) {
         setTimeout(() => {
@@ -2773,6 +2777,40 @@ export default function LadyGoApp() {
       if (duplicate) setRatedOrderIds(current => [...new Set([...current, order.id])]);
     } finally { setRatingSaving(false); }
   };
+  const sendPasswordRecovery = async () => {
+    if (authMode !== 'email' || register) {
+      Alert.alert('Восстановление пароля', 'Для сброса пароля по номеру телефона нужна проверка владельца номера по SMS. Переключитесь на вход по email, если email привязан к вашему аккаунту.');
+      return;
+    }
+    const recoveryEmail = email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recoveryEmail)) {
+      Alert.alert('Укажите email', 'Введите email, который использовали при регистрации LadyGo.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, { redirectTo: 'ladygo://reset-password' });
+      if (error) throw error;
+      Alert.alert('Письмо отправлено', 'Если аккаунт с таким email существует, на него придёт ссылка для создания нового пароля. Проверьте также папку «Спам».');
+    } catch (error) {
+      Alert.alert('Не удалось отправить ссылку', translateError(error));
+    } finally { setBusy(false); }
+  };
+
+  const saveRecoveredPassword = async () => {
+    if (newPassword.length < 6) return Alert.alert('Слишком короткий пароль', 'Новый пароль должен содержать не менее 6 символов.');
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setPasswordRecoveryMode(false);
+      setNewPassword('');
+      Alert.alert('Пароль изменён', 'Теперь можно войти в LadyGo с новым паролем.');
+    } catch (error) {
+      Alert.alert('Не удалось изменить пароль', translateError(error));
+    } finally { setBusy(false); }
+  };
+
   const signIn = async () => {
     if (!legalAccepted) return Alert.alert('Нужно принять условия', 'Для входа и регистрации отметь согласие с условиями поездки и политикой конфиденциальности.');
     const isPhoneMode = authMode === 'phone' || register;
@@ -3374,6 +3412,7 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   if (boot || authFinalizing) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
+  if (passwordRecoveryMode) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/><KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={[st.authCard,{margin:20,marginTop:40}]}><Text style={st.heading}>Новый пароль</Text><Text style={st.muted}>Придумайте пароль не короче 6 символов.</Text><TextInput style={st.authInput} value={newPassword} onChangeText={setNewPassword} placeholder="Новый пароль" secureTextEntry autoCapitalize="none" textContentType="newPassword"/><TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={saveRecoveredPassword} disabled={busy}><Text style={st.primaryText}>{busy?'Сохраняем…':'Сохранить пароль'}</Text></TouchableOpacity></View></KeyboardAvoidingView></SafeAreaView>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={st.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -3397,7 +3436,8 @@ export default function LadyGoApp() {
           />
         </View>
       </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
-      <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry/>
+      <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry textContentType="password"/>
+      {!register && authMode === 'email' && <TouchableOpacity onPress={sendPasswordRecovery} disabled={busy} style={{alignSelf:'flex-end',paddingVertical:5}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Забыли пароль?</Text></TouchableOpacity>}
       <TouchableOpacity onPress={() => setLegalAccepted(value => !value)} activeOpacity={0.8} accessibilityRole="checkbox" accessibilityState={{ checked: legalAccepted }} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:10}}>
         <View style={{width:22,height:22,borderRadius:6,borderWidth:1.5,borderColor:legalAccepted?P.green:'#AAB5AC',backgroundColor:legalAccepted?P.green:'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>{legalAccepted?'✓':''}</Text></View>
         <Text style={{flex:1,color:P.ink,fontSize:12,lineHeight:18}}>Я принимаю условия поездки и политику конфиденциальности LadyGo.</Text>
@@ -3487,7 +3527,7 @@ export default function LadyGoApp() {
     </View>
     {tab === 'ride' && !passengerHasActiveTrip && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
       <MapPanel pickup={pickup} destination={destination} destinationStops={destinationStops} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
-      <ScrollView style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:20,gap:15}]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+      <ScrollView ref={scheduleScrollRef} style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:scheduleEnabled?260:20,gap:15}]} keyboardShouldPersistTaps="always" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{alignItems:'center',paddingTop:1,gap:7}}>
           <View style={{width:38,height:4,borderRadius:4,backgroundColor:'#D8E1DA'}}/>
           <View style={{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
@@ -3591,7 +3631,7 @@ export default function LadyGoApp() {
           </ScrollView>
         </View>
 
-        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · за 30 минут — до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))} placeholder="ДД.ММ.ГГГГ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={10} textContentType="none" style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 25.12.2026</Text></View><View style={{width:112,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))} placeholder="ЧЧ:ММ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={5} textContentType="none" style={{height:46,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'700'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 14:30</Text></View></View>}</View>
+        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · за 30 минут — до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ДД.ММ.ГГГГ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={10} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 25.12.2026</Text></View><View style={{width:112,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ЧЧ:ММ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={5} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 14:30</Text></View></View>}</View>
 
         {quoteReady && <View style={{backgroundColor:'#FFFFFF',borderRadius:18,borderWidth:1,borderColor:'#E7EEE8',padding:14,gap:10}}>
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
