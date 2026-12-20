@@ -14,6 +14,7 @@ const waitingAndLegalMigration = readFileSync(new URL('../supabase/migrations/20
 const multiStopMigration = readFileSync(new URL('../supabase/migrations/20261217190000_ladygo_multi_stop_routes.sql', import.meta.url), 'utf8');
 const waitingRate7Migration = readFileSync(new URL('../supabase/migrations/20261217160000_ladygo_waiting_rate_7_rub.sql', import.meta.url), 'utf8');
 const signupConsentMigration = readFileSync(new URL('../supabase/migrations/20261217123000_ladygo_signup_consent_trigger.sql', import.meta.url), 'utf8');
+const triggerFunctionSecurityMigration = readFileSync(new URL('../supabase/migrations/20261220182029_restrict_trigger_function_execution.sql', import.meta.url), 'utf8');
 const adminDriverMigration = readFileSync(new URL('../supabase/migrations/20261217140000_ladygo_admin_driver_management.sql', import.meta.url), 'utf8');
 const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
@@ -134,6 +135,8 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(workerSource.includes('const PREFIX = "/supabase"') && workerSource.includes('const ALLOWED =') && workerSource.includes('Upgrade') && workerSource.includes('realtime'), 'Cloudflare Worker proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
+assert.ok(workerSource.includes('const ALLOWED_ORIGINS = new Set(["https://ladygo.pages.dev"])') && workerSource.includes('if (origin && !ALLOWED_ORIGINS.has(origin))') && !workerSource.includes('origin || "*"'), 'API gateway only grants browser CORS access to the official LadyGo website');
+assert.ok(triggerFunctionSecurityMigration.includes('revoke all on function public.ladygo_prevent_driver_second_active_trip()') && triggerFunctionSecurityMigration.includes('revoke all on function public.ladygo_record_signup_legal_acceptance()'), 'Trigger-only SECURITY DEFINER functions cannot be called directly through the public API');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo screen render failed ('), 'Passenger and driver screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
