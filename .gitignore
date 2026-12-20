@@ -1,0 +1,25 @@
+# Local environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# JavaScript dependencies and Expo caches
+node_modules/
+.expo/
+.expo-shared/
+
+# Native build outputs
+android/
+ios/
+dist/
+web-build/
+
+# Local signing material
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Logs and temporary files
+*.log
+.DS_Store
