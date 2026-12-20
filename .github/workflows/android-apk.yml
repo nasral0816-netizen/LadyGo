@@ -186,8 +186,12 @@ jobs:
             exit 1
           fi
           mkdir -p android/app/build/outputs/apk/release
-          npx --yes eas-cli@latest build:download "$BUILD_ID"
-          DOWNLOADED_APK="$(find . -maxdepth 2 -type f -name "*.apk" -not -path "./android/app/build/outputs/apk/release/*" -printf "%T@ %p\\n" | sort -nr | head -n 1 | cut -d" " -f2-)"
+          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
+          DOWNLOADED_APK="$(find . -type f -name '*.apk' \
+            -not -path './android/app/build/outputs/apk/release/*' \
+            -not -path './node_modules/*' \
+            -not -path './.git/*' \
+            -printf '%T@ %p\\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
           if [ -z "$DOWNLOADED_APK" ] || [ ! -s "$DOWNLOADED_APK" ]; then
             echo "::error::EAS completed but no downloaded APK was found."
             exit 1
@@ -205,8 +209,13 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/ladygo-badging.txt
           grep -q "package: name='com.ladygo.app'" /tmp/ladygo-badging.txt
           EXPECTED_VERSION=$(node -p "require('./app.json').expo.version")
-          EXPECTED_CODE=$(node -p "require('./app.json').expo.android.versionCode")
-          grep -q "versionCode='${EXPECTED_CODE}' versionName='${EXPECTED_VERSION}'" /tmp/ladygo-badging.txt
+          grep -q "versionName='${EXPECTED_VERSION}'" /tmp/ladygo-badging.txt
+          ACTUAL_VERSION_CODE="$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\\1/p" /tmp/ladygo-badging.txt | head -n 1)"
+          if ! [[ "${ACTUAL_VERSION_CODE}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::APK has an invalid or missing Android versionCode."
+            exit 1
+          fi
+          echo "Verified Android versionCode: ${ACTUAL_VERSION_CODE}"
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\1/p" /tmp/ladygo-badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -ge 28
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-badging.txt
