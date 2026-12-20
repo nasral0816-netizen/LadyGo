@@ -275,7 +275,7 @@ jobs:
 
       - name: Check whether this version is already published
         id: release_check
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main'
         uses: actions/github-script@v7
         with:
           script: |
@@ -301,7 +301,7 @@ jobs:
           make_latest: true
 
       - name: Update existing public GitHub Release assets
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_check.outputs.exists == 'true'
+        if: github.ref == 'refs/heads/main' && steps.release_check.outputs.exists == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.app_version.outputs.version }}
@@ -311,8 +311,8 @@ jobs:
             "android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk" \
             "android/app/build/outputs/apk/release/LadyGo.apk" --clobber
           gh release view "v${VERSION}" --json assets > /tmp/ladygo-release-assets.json
-          grep -q '"name": "LadyGo.${VERSION}.apk"' /tmp/ladygo-release-assets.json
-          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-release-assets.json
+          grep -q "\"name\": \"LadyGo.${VERSION}.apk\"" /tmp/ladygo-release-assets.json
+          grep -q '\"name\": \"LadyGo.apk\"' /tmp/ladygo-release-assets.json
 
       - name: Publish or update stable latest APK release
         if: github.ref == 'refs/heads/main'
