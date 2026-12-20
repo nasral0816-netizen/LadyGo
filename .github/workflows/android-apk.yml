@@ -186,7 +186,13 @@ jobs:
             exit 1
           fi
           mkdir -p android/app/build/outputs/apk/release
-          npx --yes eas-cli@latest build:download "$BUILD_ID" --path android/app/build/outputs/apk/release/app-release.apk
+          npx --yes eas-cli@latest build:download "$BUILD_ID"
+          DOWNLOADED_APK="$(find . -maxdepth 2 -type f -name "*.apk" -not -path "./android/app/build/outputs/apk/release/*" -printf "%T@ %p\\n" | sort -nr | head -n 1 | cut -d" " -f2-)"
+          if [ -z "$DOWNLOADED_APK" ] || [ ! -s "$DOWNLOADED_APK" ]; then
+            echo "::error::EAS completed but no downloaded APK was found."
+            exit 1
+          fi
+          mv "$DOWNLOADED_APK" android/app/build/outputs/apk/release/app-release.apk
           test -s android/app/build/outputs/apk/release/app-release.apk
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
