@@ -13,17 +13,35 @@ const stateNames={new:'Ищем водителя',accepted:'Водитель н�
 function phoneEmail(value){const v=value.trim();if(v.includes('@'))return v.toLowerCase();const d=v.replace(/\D/g,'');const n=d.startsWith('8')?'7'+d.slice(1):d.startsWith('7')?d:'7'+d;return 'phone-'+n+'@auth.ladygo.app'}
 function messageBox(msg){return '<div class="notice">'+esc(msg)+'</div>'}
 async function ensureYandex(){
- if(window.ymaps&&typeof window.ymaps.ready==='function'){await new Promise((resolve,reject)=>{try{window.ymaps.ready(resolve)}catch(e){reject(e)}});return window.ymaps}
+ if(window.ymaps&&typeof window.ymaps.ready==='function'){
+  await new Promise((resolve,reject)=>{try{window.ymaps.ready(resolve)}catch(e){reject(e)}});
+  return window.ymaps;
+ }
  if(yandexLoadPromise)return yandexLoadPromise;
  yandexLoadPromise=new Promise((resolve,reject)=>{
-  const fail=msg=>{yandexLoadPromise=null;reject(new Error(msg))};
+  let done=false,timer=null;
+  const fail=msg=>{if(done)return;done=true;if(timer)clearTimeout(timer);yandexLoadPromise=null;reject(new Error(msg))};
+  const succeed=()=>{
+   if(done)return;
+   if(!window.ymaps||typeof window.ymaps.ready!=='function'){fail('Яндекс API загрузился без объекта ymaps. Проверьте JavaScript API key.');return}
+   window.ymaps.ready(()=>{if(done)return;done=true;if(timer)clearTimeout(timer);resolve(window.ymaps)});
+  };
   let script=document.querySelector('script[data-ladygo-yandex="true"]');
-  if(!script){script=document.createElement('script');script.dataset.ladygoYandex='true';script.async=true;script.src='https://api-maps.yandex.ru/2.1/?apikey='+encodeURIComponent(YANDEX_MAPS_KEY)+'&lang=ru_RU&load=package.full';document.head.appendChild(script)}
-  let done=false;
-  const timer=setTimeout(()=>{if(!done){done=true;fail('Яндекс Карты не ответили за 20 секунд. Проверьте интернет и ограничения API-ключа по домену ladygo.pages.dev.')}},20000);
-  const ready=()=>{if(done)return;if(!window.ymaps||typeof window.ymaps.ready!=='function'){done=true;clearTimeout(timer);fail('Скрипт загружен, но объект ymaps не создан. Проверьте ключ JavaScript API Яндекс Карт.');return}window.ymaps.ready(()=>{if(done)return;done=true;clearTimeout(timer);resolve(window.ymaps)})};
-  script.addEventListener('error',()=>{if(!done){done=true;clearTimeout(timer);fail('Не удалось загрузить api-maps.yandex.ru. Проверьте доступ к домену и настройки ключа JavaScript API.')}},{once:true});
-  if(window.ymaps)ready();else script.addEventListener('load',ready,{once:true});
+  if(!script){
+   script=document.createElement('script');
+   script.dataset.ladygoYandex='true';
+   script.async=true;
+   script.src='https://api-maps.yandex.ru/2.1/?apikey='+encodeURIComponent(YANDEX_MAPS_KEY)+'&lang=ru_RU';
+   script.addEventListener('load',succeed,{once:true});
+   script.addEventListener('error',()=>fail('Браузер не смог загрузить api-maps.yandex.ru. Проверьте интернет, блокировщик и доменные ограничения ключа.'),{once:true});
+   timer=setTimeout(()=>fail('Яндекс Карты не ответили за 20 секунд.'),20000);
+   document.head.appendChild(script);
+  }else{
+   script.addEventListener('load',succeed,{once:true});
+   script.addEventListener('error',()=>fail('Ошибка загрузки JavaScript API Яндекс Карт.'),{once:true});
+   timer=setTimeout(()=>fail('Загрузка Яндекс Карт зависла.'),20000);
+   if(window.ymaps)succeed();
+  }
  });
  return yandexLoadPromise;
 }
