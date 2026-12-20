@@ -321,6 +321,9 @@ const translateError = error => {
   const message = raw.toLowerCase();
   if (!raw) return 'Произошла ошибка. Попробуй ещё раз.';
   if (/invalid login credentials|invalid email or password/.test(message)) return 'Неверный номер телефона/email или пароль.';
+  if (/unsupported phone provider|phone provider.*(disabled|not enabled)|phone authentication.*disabled|sms provider.*not configured/.test(message)) return 'Восстановление по SMS пока не включено на сервере LadyGo. Обратитесь в поддержку.';
+  if (/(phone|sms|otp).*(not found|does not exist|not registered)/.test(message)) return 'Не удалось найти аккаунт с этим номером. Проверьте номер или восстановите доступ через email.';
+  if (/invalid otp|otp.*expired|token has expired|invalid token/.test(message)) return 'Код неверный или устарел. Запросите новый SMS-код.';
   if (/email not confirmed/.test(message)) return 'Подтверди адрес электронной почты по ссылке в письме.';
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
@@ -819,6 +822,9 @@ export default function LadyGoApp() {
   const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
   const [password, setPassword] = useState('');
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [phoneRecoveryMode, setPhoneRecoveryMode] = useState(false);
+  const [phoneRecoveryStep, setPhoneRecoveryStep] = useState('phone');
+  const [recoveryOtp, setRecoveryOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
@@ -2805,6 +2811,58 @@ export default function LadyGoApp() {
       if (duplicate) setRatedOrderIds(current => [...new Set([...current, order.id])]);
     } finally { setRatingSaving(false); }
   };
+  const openPhonePasswordRecovery = () => {
+    setPhoneRecoveryStep('phone');
+    setRecoveryOtp('');
+    setPhoneRecoveryMode(true);
+    Keyboard.dismiss();
+  };
+
+  const closePhonePasswordRecovery = () => {
+    setPhoneRecoveryMode(false);
+    setPhoneRecoveryStep('phone');
+    setRecoveryOtp('');
+    Keyboard.dismiss();
+  };
+
+  const requestPhonePasswordRecovery = async () => {
+    const digits = normalizeRussianNationalPhone(phoneDigitsInput);
+    if (digits.length !== 10) return Alert.alert('Проверь номер', 'Введи все 10 цифр номера телефона после +7.');
+    setPhoneDigitsInput(digits);
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        phone: '+7' + digits,
+        options: { shouldCreateUser: false }
+      });
+      if (error) throw error;
+      setPhoneRecoveryStep('otp');
+      Alert.alert('Код отправлен', 'На номер +7' + digits + ' отправлен SMS-код. Введи его в приложении.');
+    } catch (error) {
+      Alert.alert('Не удалось отправить код', translateError(error));
+    } finally { setBusy(false); }
+  };
+
+  const verifyPhonePasswordRecovery = async () => {
+    const digits = normalizeRussianNationalPhone(phoneDigitsInput);
+    const token = recoveryOtp.replace(/\\D/g, '');
+    if (digits.length !== 10) return Alert.alert('Проверь номер', 'Укажи номер телефона, на который был отправлен код.');
+    if (token.length !== 6) return Alert.alert('Проверь код', 'Введи все 6 цифр из SMS.');
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ phone: '+7' + digits, token, type: 'sms' });
+      if (error) throw error;
+      if (!data?.session) throw new Error('Сеанс подтверждения не создан. Запроси новый SMS-код.');
+      setPhoneRecoveryMode(false);
+      setRecoveryOtp('');
+      setPasswordRecoveryMode(true);
+      setNewPassword('');
+      Alert.alert('Номер подтверждён', 'Теперь придумай новый пароль для прежнего аккаунта LadyGo.');
+    } catch (error) {
+      Alert.alert('Не удалось подтвердить номер', translateError(error));
+    } finally { setBusy(false); }
+  };
+
   const sendPasswordRecovery = async () => {
     if (authMode !== 'email' || register) {
       Alert.alert('Восстановление пароля', 'Для сброса пароля по номеру телефона нужна проверка владельца номера по SMS. Переключитесь на вход по email, если email привязан к вашему аккаунту.');
@@ -3440,6 +3498,10 @@ export default function LadyGoApp() {
   </SafeAreaView>;
 
   if (boot || authFinalizing) return <View style={st.loading}><ActivityIndicator size="large" color={P.green}/><Text style={st.muted}>Загружаем LadyGo…</Text></View>;
+  if (phoneRecoveryMode) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/><KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={[st.authCard,{margin:20,marginTop:40}]}><Text style={st.heading}>Восстановление доступа</Text><Text style={st.muted}>Подтверди номер телефона через SMS, чтобы установить новый пароль для существующего аккаунта.</Text>
+    <Text style={{color:P.muted,fontSize:12,fontWeight:'700'}}>Номер телефона</Text><View style={{minHeight:50,flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:P.line,borderRadius:14,backgroundColor:'#FFFFFF',paddingHorizontal:14,gap:12}}><Text style={{color:P.ink,fontSize:17,fontWeight:'900'}}>+7</Text><View style={{width:1,height:26,backgroundColor:P.line}}/><TextInput value={phoneDigitsInput} onChangeText={value=>setPhoneDigitsInput(normalizeRussianNationalPhone(value))} placeholder="(900) 000-00-00" placeholderTextColor="#9AA19B" keyboardType="phone-pad" maxLength={24} style={{flex:1,minHeight:48,color:P.ink,fontSize:15,paddingVertical:8}} editable={phoneRecoveryStep==='phone'}/></View>
+    {phoneRecoveryStep==='phone' ? <TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={requestPhonePasswordRecovery} disabled={busy}><Text style={st.primaryText}>{busy?'Отправляем…':'Отправить SMS-код'}</Text></TouchableOpacity> : <><Text style={{color:P.muted,fontSize:12,fontWeight:'700'}}>6-значный код из SMS</Text><TextInput style={st.authInput} value={recoveryOtp} onChangeText={value=>setRecoveryOtp(value.replace(/\\D/g,'').slice(0,6))} placeholder="000000" placeholderTextColor="#9AA19B" keyboardType="number-pad" maxLength={6} textContentType="oneTimeCode"/><TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={verifyPhonePasswordRecovery} disabled={busy}><Text style={st.primaryText}>{busy?'Проверяем…':'Подтвердить номер'}</Text></TouchableOpacity><TouchableOpacity onPress={requestPhonePasswordRecovery} disabled={busy} style={{alignSelf:'center',paddingVertical:8}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Отправить код повторно</Text></TouchableOpacity></>}
+    <TouchableOpacity onPress={closePhonePasswordRecovery} style={{alignSelf:'center',paddingVertical:8}}><Text style={st.switchText}>Назад ко входу</Text></TouchableOpacity></View></KeyboardAvoidingView></SafeAreaView>;
   if (passwordRecoveryMode) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/><KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={[st.authCard,{margin:20,marginTop:40}]}><Text style={st.heading}>Новый пароль</Text><Text style={st.muted}>Придумайте пароль не короче 6 символов.</Text><TextInput style={st.authInput} value={newPassword} onChangeText={setNewPassword} placeholder="Новый пароль" secureTextEntry autoCapitalize="none" textContentType="newPassword"/><TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={saveRecoveredPassword} disabled={busy}><Text style={st.primaryText}>{busy?'Сохраняем…':'Сохранить пароль'}</Text></TouchableOpacity></View></KeyboardAvoidingView></SafeAreaView>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -3465,6 +3527,7 @@ export default function LadyGoApp() {
         </View>
       </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
       <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry textContentType="password"/>
+      {!register && authMode === 'phone' && <TouchableOpacity onPress={openPhonePasswordRecovery} disabled={busy} style={{alignSelf:'flex-end',paddingVertical:5}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Забыли пароль?</Text></TouchableOpacity>}
       {!register && authMode === 'email' && <TouchableOpacity onPress={sendPasswordRecovery} disabled={busy} style={{alignSelf:'flex-end',paddingVertical:5}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Забыли пароль?</Text></TouchableOpacity>}
       <TouchableOpacity onPress={() => setLegalAccepted(value => !value)} activeOpacity={0.8} accessibilityRole="checkbox" accessibilityState={{ checked: legalAccepted }} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:10}}>
         <View style={{width:22,height:22,borderRadius:6,borderWidth:1.5,borderColor:legalAccepted?P.green:'#AAB5AC',backgroundColor:legalAccepted?P.green:'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>{legalAccepted?'✓':''}</Text></View>
