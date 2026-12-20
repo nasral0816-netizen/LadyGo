@@ -176,3 +176,8 @@ button.outline,.outline{border:1.5px solid #176344;color:#176344;background:#FFF
 .profile-avatar-img{width:54px;height:54px;border-radius:18px;object-fit:cover}
 .profile-car-img{display:block;width:100%;max-height:210px;object-fit:cover;border-radius:16px;margin:8px 0}
 #pickup-address:disabled{opacity:.75;background:#f0f5f0;color:#176344}
+
+.workspace-actions{display:flex;align-items:center;gap:9px}
+.download-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 15px;border-radius:13px;background:#176344;color:#fff;text-decoration:none;font-size:12px;font-weight:850;white-space:nowrap}
+.download-app-link:active{transform:translateY(1px)}
+@media(max-width:520px){.workspace-actions{gap:6px}.download-app-link{padding:0 10px;font-size:10px;min-height:42px}.welcome{gap:8px}}
