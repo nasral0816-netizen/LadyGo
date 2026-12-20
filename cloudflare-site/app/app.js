@@ -226,7 +226,7 @@ async function locateMe(){
    if(message)message.textContent='Местоположение определено.';
   }catch(geoError){
    field.value='Моё местоположение';
-   if(message)message.textContent='GPS определён. Адрес не распознан: '+geoError.message+' Координаты сохранены — можно продолжить.';
+   if(message)message.textContent='Местоположение определено по GPS. Название улицы сейчас недоступно, но точные координаты сохранены — расчёт можно выполнить.';
   }
   drawMap();if(map)map.setCenter([lat,lng],16,{duration:250});
   const q=$('quote-result');if(q)q.innerHTML='';
@@ -278,7 +278,7 @@ async function showSuggestions(id){
   if(!rows.length)box.innerHTML='<div class="suggestion-hint">Адрес не найден. Уточните улицу, город или номер дома.</div>';
  }catch(error){
   if(seq!==suggestSeq)return;
-  box.innerHTML='<div class="suggestion-hint suggestion-error">'+esc(error.message||'Не удалось загрузить подсказки Яндекс Карт.')+'</div><button type="button" class="address-map-fallback">Выбрать точку на карте</button>';
+  const invalidKey=/invalid api key|ключ.*недейств|403/i.test(error.message||'');const hint=invalidKey?'Яндекс отклонил ключ Геосаджеста/Геокодера (403). Для автоматических подсказок нужны отдельные активные ключи этих сервисов. Пока можно выбрать точку на карте.':(error.message||'Не удалось загрузить подсказки Яндекс Карт.');box.innerHTML='<div class="suggestion-hint suggestion-error">'+esc(hint)+'</div><button type="button" class="address-map-fallback">Выбрать точку на карте</button>';
   box.querySelector('.address-map-fallback')?.addEventListener('pointerdown',e=>e.preventDefault());
   box.querySelector('.address-map-fallback')?.addEventListener('click',()=>{
    mapPickTarget=id;box.hidden=true;
