@@ -150,60 +150,107 @@ if(action==='install'){alert('В меню браузера выберите «Д
 }catch(e){alert(e.message||'Операция не выполнена');}}
 async function toggleOnline(){if(driverOnline){if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}const {error}=await db.rpc('ladygo_driver_heartbeat',{p_is_online:false,p_latitude:null,p_longitude:null,p_heading:null});if(error)throw error;driverOnline=false;return render()}if(!navigator.geolocation)throw Error('Геолокация не поддерживается браузером');navigator.geolocation.getCurrentPosition(async pos=>{try{const {error}=await db.rpc('ladygo_driver_heartbeat',{p_is_online:true,p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude,p_heading:pos.coords.heading});if(error)throw error;driverOnline=true;gpsWatch=navigator.geolocation.watchPosition(async p=>{await db.rpc('ladygo_driver_heartbeat',{p_is_online:true,p_latitude:p.coords.latitude,p_longitude:p.coords.longitude,p_heading:p.coords.heading})},e=>console.warn(e),{enableHighAccuracy:true,maximumAge:5000,timeout:15000});await render()}catch(e){alert(e.message)}},e=>alert('Не удалось получить геолокацию: '+e.message),{enableHighAccuracy:true,timeout:15000})}
 async function locateMe(){
- const field=$('pickup-address');if(!field)throw Error('Сначала откройте форму заказа.');
- if(!navigator.geolocation)throw Error('Браузер не поддерживает определение местоположения.');
- field.value='Определяем ваше местоположение…';field.disabled=true;
+ const field=$('pickup-address'),message=$('booking-message'),button=$('content')?.querySelector('[data-action="locate"]');
+ if(!field)throw Error('Форма заказа не открыта.');
+ if(!navigator.geolocation)throw Error('Этот браузер не поддерживает геолокацию.');
+ if(!window.isSecureContext)throw Error('Геолокация доступна только на защищённом HTTPS-сайте.');
+ const original=field.value;field.disabled=true;if(button){button.disabled=true;button.textContent='Определяем…'}if(message)message.textContent='Получаем координаты GPS…';
  try{
-  const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:20000}));
-  const lat=pos.coords.latitude,lng=pos.coords.longitude;
-  if(!Number.isFinite(lat)||!Number.isFinite(lng))throw Error('Телефон не вернул координаты.');
-  pickup={latitude:lat,longitude:lng};quote=null;
+  const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:25000}));
+  const lat=Number(pos.coords.latitude),lng=Number(pos.coords.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))throw Error('Телефон не вернул корректные координаты.');
   await ensureYandex();
   const result=await ymaps.geocode([lat,lng],{results:1});
-  const geo=result.geoObjects.get(0);
-  const address=geo?.getAddressLine();
-  if(!address)throw Error('Яндекс Карты не смогли определить адрес по координатам.');
-  field.value=address;field.disabled=false;drawMap();map?.setCenter([lat,lng],16,{duration:250});
-  const msg=$('booking-message');if(msg)msg.textContent='Местоположение определено.';
-  $('quote-result').innerHTML='';
+  const geo=result.geoObjects.get(0),address=geo?.getAddressLine();
+  if(!address)throw Error('Яндекс Карты не смогли определить адрес. Укажите его вручную.');
+  pickup={latitude:lat,longitude:lng};field.value=address;quote=null;drawMap();if(map)map.setCenter([lat,lng],16,{duration:250});
+  const q=$('quote-result');if(q)q.innerHTML='';if(message)message.textContent='Местоположение определено: '+address;
+  return true;
  }catch(e){
-  field.disabled=false;field.value='';
-  const msg=$('booking-message');if(msg)msg.textContent=e.code===1?'Разрешите доступ к геолокации для сайта в настройках браузера.':e.code===3?'Не удалось получить координаты за 20 секунд. Включите GPS и попробуйте снова.':(e.message||'Не удалось определить местоположение.');
-  throw Error(msg?.textContent||e.message);
- }
+  field.value=original;const reason=e.code===1?'Доступ к геолокации запрещён. Разрешите местоположение для сайта в настройках браузера.':e.code===2?'GPS не смог определить координаты. Включите геолокацию и попробуйте ещё раз.':e.code===3?'Истекло время ожидания GPS. Включите геолокацию и повторите попытку.':(e.message||'Не удалось определить местоположение.');
+  if(message)message.textContent=reason;throw Error(reason);
+ }finally{field.disabled=false;if(button){button.disabled=false;button.textContent='Моё местоположение'}}
 }
 function suggestionBox(id){let node=$(id+'-suggestions');if(!node){node=document.createElement('div');node.id=id+'-suggestions';node.className='address-suggestions';$(id).parentElement.appendChild(node)}return node}
 function closeSuggestions(except){document.querySelectorAll('.address-suggestions').forEach(n=>{if(n.id!==except)n.hidden=true})}
 async function showSuggestions(id){
  const input=$(id),value=input.value.trim(),box=suggestionBox(id),seq=++suggestSeq;
- if(value.length<3){box.hidden=true;return}
+ box.hidden=false;
+ if(value.length<2){box.innerHTML='<div class="suggestion-hint">Введите улицу и номер дома — покажем адреса Яндекс Карт.</div>';return}
+ box.innerHTML='<div class="suggestion-hint">Ищем адреса…</div>';
  try{
-  await ensureYandex();const rows=await ymaps.suggest(value,{results:7});if(seq!==suggestSeq)return;
+  const api=await ensureYandex();
+  const result=await api.geocode(value,{results:7,kind:'house'});
+  if(seq!==suggestSeq||document.activeElement!==input)return;
+  const collection=result.geoObjects,rows=[];
+  for(let i=0;i<collection.getLength();i++){
+   const geo=collection.get(i),coords=geo.geometry.getCoordinates(),label=geo.getAddressLine();
+   if(label&&Array.isArray(coords)&&Number.isFinite(coords[0])&&Number.isFinite(coords[1]))rows.push({label,coords});
+  }
   box.innerHTML='';
-  (rows||[]).forEach(item=>{const btn=document.createElement('button');btn.type='button';btn.className='address-suggestion';btn.textContent=item.displayName||item.value;btn.onclick=async()=>{input.value=item.value||item.displayName;box.hidden=true;await resolveAddress(id,true)};box.appendChild(btn)});
-  box.hidden=!box.childElementCount;
- }catch(e){box.hidden=true;console.warn('Yandex suggest:',e.message)}
+  rows.forEach(row=>{
+   const option=document.createElement('button');option.type='button';option.className='address-suggestion';option.textContent=row.label;
+   option.addEventListener('pointerdown',e=>e.preventDefault());
+   option.addEventListener('click',()=>{
+    input.value=row.label;
+    if(id==='pickup-address')pickup={latitude:row.coords[0],longitude:row.coords[1]};
+    else destination={latitude:row.coords[0],longitude:row.coords[1]};
+    quote=null;const qr=$('quote-result');if(qr)qr.innerHTML='';box.hidden=true;drawMap();
+    if(map)map.setCenter(row.coords,16,{duration:250});
+   });
+   box.appendChild(option);
+  });
+  if(!rows.length)box.innerHTML='<div class="suggestion-hint">Адрес не найден. Уточните улицу или номер дома.</div>';
+ }catch(e){
+  if(seq!==suggestSeq)return;
+  box.innerHTML='<div class="suggestion-hint suggestion-error">Не удалось загрузить подсказки Яндекс Карт. '+esc(e.message||'Проверьте подключение.')+'</div>';
+ }
 }
 function bindAddressInput(id){
- const input=$(id);if(!input)return;const box=suggestionBox(id);box.hidden=true;
- input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');
- input.addEventListener('input',()=>{if(id==='pickup-address')pickup=null;else destination=null;quote=null;clearTimeout(suggestTimer);suggestTimer=setTimeout(()=>showSuggestions(id),260)});
- input.addEventListener('focus',()=>{if(input.value.trim().length>=3)showSuggestions(id)});
- input.addEventListener('keydown',e=>{if(e.key==='Escape')box.hidden=true;if(e.key==='Enter'&&!box.hidden){const first=box.querySelector('button');if(first){e.preventDefault();first.click()}}});
- input.addEventListener('blur',()=>setTimeout(()=>{box.hidden=true},180));
+ const input=$(id);if(!input||input.dataset.suggestBound==='1')return;input.dataset.suggestBound='1';
+ const box=suggestionBox(id);box.hidden=true;input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');
+ input.addEventListener('focus',()=>{closeSuggestions(id+'-suggestions');showSuggestions(id)});
+ input.addEventListener('click',()=>{if(box.hidden)showSuggestions(id)});
+ input.addEventListener('input',()=>{
+  if(id==='pickup-address')pickup=null;else destination=null;
+  quote=null;const qr=$('quote-result');if(qr)qr.innerHTML='';
+  clearTimeout(suggestTimer);suggestTimer=setTimeout(()=>showSuggestions(id),320);
+ });
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){box.hidden=true;return}
+  if(e.key==='Enter'&&!box.hidden){const first=box.querySelector('button');if(first){e.preventDefault();first.click()}}
+ });
+ input.addEventListener('blur',()=>setTimeout(()=>{box.hidden=true},220));
 }
 async function initYandexMap(){
+ const node=$('map');if(!node)return;
  try{
-  await ensureYandex();const node=$('map');if(!node)return;
-  map=new ymaps.Map(node,{center:[43.9,42.7],zoom:11,controls:['zoomControl']},{suppressMapOpenBlock:true});
-  map.events.add('click',async e=>{const coords=e.get('coords');try{const g=await ymaps.geocode(coords,{results:1}),address=g.geoObjects.get(0)?.getAddressLine()||coords.join(', ');if(!pickup||destination){pickup={latitude:coords[0],longitude:coords[1]};$('pickup-address').value=address;destination=null;$('destination-address').value=''}else{destination={latitude:coords[0],longitude:coords[1]};$('destination-address').value=address}quote=null;$('quote-result').innerHTML='';drawMap()}catch(err){alert('Не удалось определить адрес точки: '+err.message)}});
+  const api=await ensureYandex();
+  map=new api.Map(node,{center:[43.9,42.7],zoom:11,controls:['zoomControl']},{suppressMapOpenBlock:true});
+  map.events.add('click',async e=>{
+   const coords=e.get('coords');
+   try{
+    const g=(await api.geocode(coords,{results:1})).geoObjects.get(0),address=g?.getAddressLine()||coords.join(', ');
+    if(!pickup||destination){pickup={latitude:coords[0],longitude:coords[1]};$('pickup-address').value=address;destination=null;$('destination-address').value=''}
+    else{destination={latitude:coords[0],longitude:coords[1]};$('destination-address').value=address}
+    quote=null;$('quote-result').innerHTML='';drawMap();
+   }catch(err){$('booking-message').textContent='Не удалось определить адрес точки: '+err.message}
+  });
   bindAddressInput('pickup-address');bindAddressInput('destination-address');
-  if(navigator.permissions?.query){try{const p=await navigator.permissions.query({name:'geolocation'});if(p.state==='granted')locateMe().catch(()=>{})}catch{}}
- }catch(e){const target=$('map');if(target)target.innerHTML=messageBox(e.message+' — проверьте доступность ключа JavaScript API Яндекс Карт.')}
+ }catch(e){
+  const msg=$('booking-message');if(msg)msg.textContent='Яндекс Карты недоступны: '+(e.message||'ошибка загрузки API');
+ }
 }
 async function resolveAddress(id,quiet=false){
  const input=$(id),val=input?.value.trim();if(!val)return false;
- try{await ensureYandex();const r=await ymaps.geocode(val,{results:1}),g=r.geoObjects.get(0);if(!g)throw Error('Адрес не найден. Выберите вариант из подсказок или уточните адрес.');const c=g.geometry.getCoordinates();if(!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))throw Error('Яндекс Карты не вернули координаты адреса.');if(id==='pickup-address')pickup={latitude:c[0],longitude:c[1]};else destination={latitude:c[0],longitude:c[1]};input.value=g.getAddressLine()||val;drawMap();return true}catch(e){if(!quiet)throw Error('Не удалось найти адрес через Яндекс Карты: '+e.message);return false}
+ try{
+  const api=await ensureYandex(),r=await api.geocode(val,{results:5,kind:'house'}),g=r.geoObjects.get(0);
+  if(!g)throw Error('Адрес не найден. Выберите вариант из списка подсказок.');
+  const c=g.geometry.getCoordinates();
+  if(!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))throw Error('Яндекс Карты не вернули координаты адреса.');
+  if(id==='pickup-address')pickup={latitude:c[0],longitude:c[1]};else destination={latitude:c[0],longitude:c[1]};
+  input.value=g.getAddressLine()||val;drawMap();return true;
+ }catch(e){if(!quiet)throw Error('Не удалось найти адрес через Яндекс Карты: '+e.message);return false}
 }
 function drawMap(){if(!map)return;map.geoObjects.removeAll();if(pickup)map.geoObjects.add(new ymaps.Placemark([pickup.latitude,pickup.longitude],{iconCaption:'Подача'},{preset:'islands#greenCircleDotIcon'}));if(destination)map.geoObjects.add(new ymaps.Placemark([destination.latitude,destination.longitude],{iconCaption:'Назначение'},{preset:'islands#darkGreenCircleDotIcon'}));if(pickup&&destination){routeLine=new ymaps.multiRouter.MultiRoute({referencePoints:[[pickup.latitude,pickup.longitude],[destination.latitude,destination.longitude]],params:{routingMode:'auto',results:1}},{boundsAutoApply:true,routeActiveStrokeColor:'#176344',routeActiveStrokeWidth:5});map.geoObjects.add(routeLine)}}
 async function calculateQuote(){const a=$('pickup-address').value.trim(),b=$('destination-address').value.trim();if(!a||!b)throw Error('Укажите адреса подачи и назначения');const activeRows=await loadPassengerOrders();if(activeRows.some(o=>['new','accepted','arrived','in_progress'].includes(o.status)))throw Error('У вас уже есть активный заказ. Сначала завершите или отмените его.');if(!pickup)await resolveAddress('pickup-address');if(!destination)await resolveAddress('destination-address');if(!pickup||!destination)throw Error('Выберите адрес подачи и назначения из подсказок Яндекс Карт.');$('quote-result').innerHTML='<p>Рассчитываем маршрут и стоимость…</p>';const {data,error}=await db.functions.invoke('pricing-service',{body:{action:'quote',city_id:'kislovodsk',tariff_id:document.querySelector('input[name="tariff"]:checked')?.value||'economy',points:[pickup,destination],route_stops:[]}});if(error)throw error;if(data?.error)throw Error(data.error);quote=data;$('quote-result').innerHTML='<div class="fare"><span>Предварительная стоимость</span><strong>'+money(data.amount_rub)+'</strong><small>'+esc(data.breakdown?.route_km||'—')+' км · '+esc(data.breakdown?.route_min||'—')+' мин · расчёт действует 4 минуты</small></div>'+btn('Подтвердить заказ','create-order','primary');$('content').querySelector('[data-action="create-order"]').onclick=createOrder}
