@@ -9,6 +9,8 @@ on:
     branches:
       - main
       - fix-preorder-input-and-icon-1.17.38
+    paths-ignore:
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: write
@@ -296,8 +298,8 @@ jobs:
           set -euo pipefail
           gh release upload "v${VERSION}" "android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk" "android/app/build/outputs/apk/release/LadyGo.apk" --clobber
           gh release view "v${VERSION}" --json assets > /tmp/ladygo-release-assets.json
-          grep -q "\"name\": \"LadyGo.${VERSION}.apk\"" /tmp/ladygo-release-assets.json
-          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-release-assets.json
+          jq -e --arg apk "LadyGo.${VERSION}.apk" 'any(.assets[]; .name == $apk and .state == "uploaded")' /tmp/ladygo-release-assets.json >/dev/null
+          jq -e 'any(.assets[]; .name == "LadyGo.apk" and .state == "uploaded")' /tmp/ladygo-release-assets.json >/dev/null
 
       - name: Publish or update stable latest APK release
         if: github.ref == 'refs/heads/main'
@@ -313,4 +315,4 @@ jobs:
             gh release upload latest "$APK" --clobber
           fi
           gh release view latest --json tagName,assets > /tmp/ladygo-latest-assets.json
-          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-latest-assets.json
+          jq -e 'any(.assets[]; .name == "LadyGo.apk" and .state == "uploaded")' /tmp/ladygo-latest-assets.json >/dev/null
