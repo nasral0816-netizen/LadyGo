@@ -283,6 +283,9 @@ assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && a
 
 assert.ok(app.includes('scheduleEnabled') && app.includes('parseLadyGoSchedule') && app.includes('scheduled_at: scheduledAt'), 'Passengers can schedule city and intercity rides');
 assert.ok(app.includes('keyboardType="number-pad"') && app.includes('formatLadyGoDateInput(value)') && app.includes('formatLadyGoTimeInput(value)') && app.includes('placeholder="ДД.ММ.ГГГГ"') && app.includes('placeholder="ЧЧ:ММ"') && app.includes('Например, 25.12.2026') && app.includes('Например, 14:30'), 'Preorder date and time use numeric-only entry with automatic separators and visible gray examples');
+assert.ok(app.includes('ref={scheduleScrollRef}') && app.includes('automaticallyAdjustKeyboardInsets') && app.includes('scrollToEnd({animated:true})'), 'Preorder inputs stay visible while the keyboard is open');
+assert.ok(app.includes('resetPasswordForEmail') && app.includes("event === 'PASSWORD_RECOVERY'") && app.includes('updateUser({ password: newPassword })') && app.includes('Забыли пароль?'), 'Email users can securely recover and replace a forgotten password');
+assert.ok(theme.includes("subtle: '#F7F4EC'") && theme.includes("tinted: '#EEF4E9'"), 'App surfaces use a warm beige and green palette');
 assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
 assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledMillis=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');
 
