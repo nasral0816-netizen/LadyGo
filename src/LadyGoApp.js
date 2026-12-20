@@ -2783,7 +2783,7 @@ export default function LadyGoApp() {
       return;
     }
     const recoveryEmail = email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recoveryEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
       Alert.alert('Укажите email', 'Введите email, который использовали при регистрации LadyGo.');
       return;
     }
