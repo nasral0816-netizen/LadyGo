@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.expo/
+.expo-shared/
+android/
+ios/
+dist/
+web-build/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.log
+.DS_Store
