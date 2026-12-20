@@ -149,65 +149,43 @@ header{height:72px}
  if(year) year.textContent=new Date().getFullYear();
 
  const button=document.getElementById('apk');
- const releaseApi='https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest';
- const directLatest='https://github.com/nasral0816-netizen/LadyGo/releases/download/v1.17.36/LadyGo.1.17.36.apk';
+ const directLatest='https://ladygo-api.nasral08-16.workers.dev/supabase/functions/v1/ladygo-apk-download';
  const filename=document.getElementById('apk-filename');
  const version=document.getElementById('version');
  const date=document.getElementById('date');
  const size=document.getElementById('size');
  const status=document.getElementById('status');
  const progress=document.getElementById('download-progress');
- const progressFill=document.getElementById('download-progress-fill');
- const progressLabel=document.getElementById('download-progress-label');
- if(button) button.href=directLatest;
- if(filename) filename.textContent='LadyGo.1.17.36.apk';
- if(version) version.textContent='v1.17.36';
- if(date) date.textContent='Релиз от 18.12.2026';
- if(size) size.textContent='Официальный APK · 62,7 МБ · Android';
- if(status) status.textContent='Проверяем последний официальный релиз…';
+ if(button){button.href=directLatest;button.setAttribute('download','LadyGo.apk');}
+ if(status)status.textContent='Проверяем APK на сервере LadyGo…';
 
  async function checkFile(){
   try{
-   const response=await fetch(releaseApi,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-   if(!response.ok) throw new Error('GitHub API '+response.status);
-   const release=await response.json();
-   const assets=Array.isArray(release.assets)?release.assets:[];
-   const asset=assets.find(item=>item.name==='LadyGo.apk')
-    ||assets.find(item=>/^LadyGo(?:\.\d+\.\d+\.\d+(?:\.\d+)?)?\.apk$/i.test(item.name||''));
-   if(!asset||!/^https:\/\/github\.com\//.test(asset.browser_download_url||'')) throw new Error('APK asset not found');
-   if(button) button.href=asset.browser_download_url;
-   if(filename) filename.textContent=asset.name;
-   if(version) version.textContent=release.tag_name||'Последняя версия';
-   if(date) date.textContent='Последний официальный релиз · '+new Date(release.published_at||release.created_at).toLocaleDateString('ru-RU');
-   if(size) size.textContent=asset.size?'Официальный APK · '+(asset.size/1048576).toFixed(1)+' МБ':'Официальный APK · Android';
-   if(status) status.textContent='Файл готов. Скачивание идёт напрямую из официального релиза GitHub.';
+   const response=await fetch(directLatest,{method:'HEAD',cache:'no-store'});
+   if(!response.ok)throw new Error('Сервер загрузки ответил HTTP '+response.status);
+   const disposition=response.headers.get('content-disposition')||'';
+   const match=disposition.match(/filename="?([^";]+)"?/i);
+   const name=match?match[1]:'LadyGo.apk';
+   const tag=response.headers.get('x-ladygo-version')||'Последняя версия';
+   const bytes=Number(response.headers.get('content-length')||0);
+   if(filename)filename.textContent=name;
+   if(version)version.textContent=tag;
+   if(date)date.textContent='Последний официальный APK · файл доступен';
+   if(size)size.textContent=bytes?'Официальный APK · '+(bytes/1048576).toFixed(1)+' МБ · Android':'Официальный APK · Android';
+   if(status)status.textContent='Файл готов. Кнопка сразу загружает APK LadyGo.';
   }catch(error){
-   if(button) button.href=directLatest;
-   if(filename) filename.textContent='LadyGo.1.17.36.apk';
-   if(version) version.textContent='v1.17.36';
-   if(date) date.textContent='Релиз от 18.12.2026';
-   if(size) size.textContent='Официальный APK · 62,7 МБ · Android';
-   if(status) status.textContent='Файл будет загружен из последнего официального релиза GitHub.';
-   console.warn('LadyGo release metadata lookup failed:',error);
+   if(filename)filename.textContent='LadyGo.apk';
+   if(version)version.textContent='Проверка недоступна';
+   if(date)date.textContent='Прямая загрузка через сервер LadyGo';
+   if(size)size.textContent='Официальный APK · Android';
+   if(status)status.textContent='Сервер проверки временно недоступен. Попробуйте скачать APK кнопкой ещё раз.';
+   console.warn('LadyGo APK HEAD check:',error);
   }
  }
-
- if(button){
-  button.addEventListener('click',()=>{
-   // Keep the native browser download flow. APKs are large; never fetch into a Blob.
-   if(status) status.textContent='Загрузка APK передана браузеру. Проверьте уведомления и папку «Загрузки».';
-   if(progress) progress.hidden=false;
-   if(progressFill) progressFill.style.width='100%';
-   if(progressLabel) progressLabel.textContent='Загрузка передана браузеру';
-   const label=button.querySelector('span');
-   if(label&&label.firstChild) label.firstChild.nodeValue='Загрузка началась';
-   window.setTimeout(()=>{
-    if(label&&label.firstChild) label.firstChild.nodeValue='Скачать APK';
-    if(progress) progress.hidden=true;
-    if(progressFill) progressFill.style.width='0%';
-   },5000);
-  });
- }
+ if(button)button.addEventListener('click',()=>{
+  if(status)status.textContent='Браузер загружает APK LadyGo. Проверьте уведомления и папку «Загрузки».';
+  if(progress)progress.hidden=true;
+ });
  checkFile();
 })();
 </script>
