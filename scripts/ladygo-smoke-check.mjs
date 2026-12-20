@@ -22,7 +22,7 @@ const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/2
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare-workers/ladygo-api/worker.js', import.meta.url), 'utf8');
-const envFile = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+const envFile = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
 assert.ok(dynamicConfig.plugins.some(plugin => Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit' && plugin[1]?.flavor === 'full'), 'Native Yandex MapKit full flavor is configured through the Expo plugin');
