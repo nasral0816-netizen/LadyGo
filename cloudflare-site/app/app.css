@@ -167,3 +167,12 @@ button.outline,.outline{border:1.5px solid #176344;color:#176344;background:#FFF
  .actions-row{display:grid;grid-template-columns:1fr 1fr}
  .actions-row button{width:100%}
 }
+
+.address-suggestions{position:relative;z-index:25;margin-top:-8px;border:1px solid #d9e3da;border-radius:13px;background:#fff;box-shadow:0 12px 30px rgba(20,50,32,.14);overflow:hidden}
+.address-suggestions[hidden]{display:none}
+.address-suggestion{display:block;width:100%;min-height:48px;text-align:left;padding:11px 14px;border:0;border-bottom:1px solid #edf0ec;background:#fff;color:#1F2923;font-size:14px;font-weight:600}
+.address-suggestion:last-child{border-bottom:0}
+.address-suggestion:active,.address-suggestion:focus{background:#edf5ee;color:#176344}
+.profile-avatar-img{width:54px;height:54px;border-radius:18px;object-fit:cover}
+.profile-car-img{display:block;width:100%;max-height:210px;object-fit:cover;border-radius:16px;margin:8px 0}
+#pickup-address:disabled{opacity:.75;background:#f0f5f0;color:#176344}
