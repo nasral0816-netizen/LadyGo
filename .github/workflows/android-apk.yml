@@ -289,7 +289,7 @@ jobs:
             }
 
       - name: Publish public GitHub Release
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || steps.release_check.outputs.exists == 'false')
+        if: github.ref == 'refs/heads/main' && steps.release_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
@@ -312,7 +312,7 @@ jobs:
             "android/app/build/outputs/apk/release/LadyGo.apk" --clobber
           gh release view "v${VERSION}" --json assets > /tmp/ladygo-release-assets.json
           grep -q "\"name\": \"LadyGo.${VERSION}.apk\"" /tmp/ladygo-release-assets.json
-          grep -q '\"name\": \"LadyGo.apk\"' /tmp/ladygo-release-assets.json
+          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-release-assets.json
 
       - name: Publish or update stable latest APK release
         if: github.ref == 'refs/heads/main'
