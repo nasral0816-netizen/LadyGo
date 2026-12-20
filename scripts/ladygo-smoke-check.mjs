@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 
 const app = readFileSync(new URL('../src/LadyGoApp.js', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../src/LadyGoUI.js', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../src/design-system.js', import.meta.url), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const pricingService = readFileSync(new URL('../supabase/functions/pricing-service/index.ts', import.meta.url), 'utf8');
@@ -13,6 +14,7 @@ const waitingAndLegalMigration = readFileSync(new URL('../supabase/migrations/20
 const multiStopMigration = readFileSync(new URL('../supabase/migrations/20261217190000_ladygo_multi_stop_routes.sql', import.meta.url), 'utf8');
 const waitingRate7Migration = readFileSync(new URL('../supabase/migrations/20261217160000_ladygo_waiting_rate_7_rub.sql', import.meta.url), 'utf8');
 const signupConsentMigration = readFileSync(new URL('../supabase/migrations/20261217123000_ladygo_signup_consent_trigger.sql', import.meta.url), 'utf8');
+const triggerFunctionSecurityMigration = readFileSync(new URL('../supabase/migrations/20261220182029_restrict_trigger_function_execution.sql', import.meta.url), 'utf8');
 const adminDriverMigration = readFileSync(new URL('../supabase/migrations/20261217140000_ladygo_admin_driver_management.sql', import.meta.url), 'utf8');
 const farePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214154700_ladygo_driver_fare_privacy.sql', import.meta.url), 'utf8');
 const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrations/20261214190000_ladygo_driver_earnings_and_accepted_fare.sql', import.meta.url), 'utf8');
@@ -20,7 +22,7 @@ const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/2
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare-workers/ladygo-api/worker.js', import.meta.url), 'utf8');
-const envFile = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+const envFile = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
 const dynamicConfig = require('../app.config.js')({ config: config.expo });
 assert.ok(dynamicConfig.plugins.some(plugin => Array.isArray(plugin) && plugin[0] === 'expo-yandex-mapkit' && plugin[1]?.flavor === 'full'), 'Native Yandex MapKit full flavor is configured through the Expo plugin');
@@ -133,6 +135,8 @@ assert.ok(!app.includes('LadyGo работает без VPN.'), 'Passenger UI do
 assert.equal(config.expo.version, packageJson.version, 'Target version matches the current LadyGo package release');
 assert.equal(packageJson.version, config.expo.version, 'Package and Expo versions stay aligned');
 assert.ok(workerSource.includes('const PREFIX = "/supabase"') && workerSource.includes('const ALLOWED =') && workerSource.includes('Upgrade') && workerSource.includes('realtime'), 'Cloudflare Worker proxies Supabase Auth, REST, Storage, Functions and WebSocket Realtime');
+assert.ok(workerSource.includes('const ALLOWED_ORIGINS = new Set(["https://ladygo.pages.dev"])') && workerSource.includes('if (origin && !ALLOWED_ORIGINS.has(origin))') && !workerSource.includes('origin || "*"'), 'API gateway only grants browser CORS access to the official LadyGo website');
+assert.ok(triggerFunctionSecurityMigration.includes('revoke all on function public.ladygo_prevent_driver_second_active_trip()') && triggerFunctionSecurityMigration.includes('revoke all on function public.ladygo_record_signup_legal_acceptance()'), 'Trigger-only SECURITY DEFINER functions cannot be called directly through the public API');
 assert.ok(app.includes('class StatusScreenBoundary extends React.Component') && app.includes('LadyGo screen render failed ('), 'Passenger and driver screen render failures are isolated and logged instead of crashing the app');
 assert.ok(app.includes('const cityAtStart = parts.length > 1') && app.includes('const variants = explicitCity ? [clean, explicitCity +'), 'Address search handles city before or after street and tries multiple Yandex query orders');
 assert.ok(app.includes('if (!found.size)') && app.includes('yandexSearchText(clean'), 'Address search falls back to direct Yandex geocoding when suggestions are empty');
@@ -282,6 +286,11 @@ assert.ok(app.includes("supabase.rpc('ladygo_admin_list_support_tickets')") && a
 assert.ok(app.includes("supabase.rpc('ladygo_admin_update_support_ticket'") && app.includes("p_status: 'resolved'") && app.includes("ticket.status==='resolved'?'Открыть снова':'Закрыть без ответа'"), 'Admin support ticket close/reopen uses valid resolved/open database statuses through the guarded RPC');
 
 assert.ok(app.includes('scheduleEnabled') && app.includes('parseLadyGoSchedule') && app.includes('scheduled_at: scheduledAt'), 'Passengers can schedule city and intercity rides');
+assert.ok(app.includes('keyboardType="number-pad"') && app.includes('formatLadyGoDateInput(value)') && app.includes('formatLadyGoTimeInput(value)') && app.includes('placeholder="ДД.ММ.ГГГГ"') && app.includes('placeholder="ЧЧ:ММ"') && app.includes('Например, 25.12.2026') && app.includes('Например, 14:30'), 'Preorder date and time use numeric-only entry with automatic separators and visible gray examples');
+assert.ok(app.includes('ref={scheduleScrollRef}') && app.includes('automaticallyAdjustKeyboardInsets') && app.includes('scrollToEnd({animated:true})'), 'Preorder inputs stay visible while the keyboard is open');
+assert.ok(app.includes('resetPasswordForEmail') && app.includes("event === 'PASSWORD_RECOVERY'") && app.includes('updateUser({ password: newPassword })') && app.includes('Забыли пароль?'), 'Email users can securely recover and replace a forgotten password');
+assert.ok(app.includes('Linking.addEventListener') && app.includes('Linking.getInitialURL()') && app.includes('exchangeCodeForSession(code)') && app.includes('recoveryLinkSubscription.remove()'), 'Password recovery handles cold-start and warm deep links with a one-time PKCE exchange');
+assert.ok(theme.includes("subtle: '#F7F4EC'") && theme.includes("tinted: '#EEF4E9'"), 'App surfaces use a warm beige and green palette');
 assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
 assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledMillis=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');
 

@@ -8,14 +8,14 @@
     "scheme": "ladygo",
     "description": "LadyGo — заказ поездок, поиск ближайших водителей, GPS-сопровождение и поддержка.",
     "primaryColor": "#13834B",
-    "backgroundColor": "#F3F7F4",
+    "backgroundColor": "#F7F4EC",
     "icon": "./icon.png",
     "android": {
       "package": "com.ladygo.app",
       "versionCode": 2000000001,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
-        "backgroundColor": "#F3F7F4"
+        "backgroundColor": "#F7F4EC"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -77,7 +77,7 @@
       "image": "./icon.png",
       "imageWidth": 200,
       "resizeMode": "contain",
-      "backgroundColor": "#F3F7F4"
+      "backgroundColor": "#F7F4EC"
     }
   }
 }

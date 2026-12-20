@@ -23,6 +23,34 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+
+      - name: Convert supplied LadyGo artwork to Expo-compatible PNG icons
+        run: |
+          python3 -m venv /tmp/ladygo-image-tools
+          /tmp/ladygo-image-tools/bin/pip install --disable-pip-version-check --quiet Pillow
+          /tmp/ladygo-image-tools/bin/python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          for source, target in (('icon.jpg', 'icon.png'), ('adaptive-icon.jpg', 'adaptive-icon.png')):
+              source_path = Path(source)
+              if not source_path.is_file():
+                  raise SystemExit(f'Missing supplied LadyGo artwork: {source}')
+              with Image.open(source_path) as image:
+                  image.load()
+                  width, height = image.size
+                  # Source JPEGs may be the compact 192px artwork. Upscale
+                  # with Lanczos so Expo always receives a valid 512px PNG.
+                  if width < 96 or height < 96:
+                      raise SystemExit(f'LadyGo artwork resolution is unusably small: {image.size}')
+                  if image.size != (512, 512):
+                      image = image.resize((512, 512), Image.Resampling.LANCZOS)
+                  image.convert('RGBA').save(target, format='PNG', optimize=True)
+              with Image.open(target) as converted:
+                  if converted.format != 'PNG' or converted.width < 512 or converted.height < 512:
+                      raise SystemExit(f'Expo PNG conversion failed: {target}')
+              print(f'{source} -> {target}: {width}x{height} PNG')
+          PY
       - name: Set up Deno for Edge Function checks
         uses: denoland/setup-deno@v2
         with:

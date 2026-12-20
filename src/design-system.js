@@ -2,7 +2,7 @@ export const LadyGoTheme = Object.freeze({
   colors: {
     brand: { primary: '#13834B', pressed: '#0E6D3D', deep: '#0A5632', soft: '#E8F5EC' },
     text: { primary: '#15231B', secondary: '#68766D', muted: '#8A958E', inverse: '#FFFFFF' },
-    surface: { base: '#FFFFFF', subtle: '#F5F8F6', elevated: '#FFFFFF', tinted: '#EDF6F0' },
+    surface: { base: '#FFFFFF', subtle: '#F7F4EC', elevated: '#FFFFFF', tinted: '#EEF4E9' },
     border: { subtle: '#E3EAE5', strong: '#CDD8D0' },
     state: { success: '#16834B', warning: '#B7791F', danger: '#B42318', info: '#2563EB' },
     map: { route: '#13834B', routeOutline: '#FFFFFF', pickup: '#13834B', destination: '#15231B' }
