@@ -126,7 +126,8 @@ jobs:
           groovy_mirror = 'maven { url "' + mirror_url + '" }'
           kotlin_mirror = 'maven { url = uri("' + mirror_url + '") }'
           changed = []
-          for root in [Path("android"), Path("node_modules")]:
+          roots = [Path("android"), Path("node_modules")]
+          for root in roots:
               if not root.exists():
                   continue
               for path in root.rglob("*"):
