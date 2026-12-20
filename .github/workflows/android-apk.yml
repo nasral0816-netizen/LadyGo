@@ -73,13 +73,14 @@ jobs:
                   raise SystemExit(f'Missing supplied LadyGo artwork: {source}')
               with Image.open(source_path) as image:
                   image.load()
-                  if image.width < 512 or image.height < 512:
+                  width, height = image.size
+                  if width < 512 or height < 512:
                       raise SystemExit(f'LadyGo artwork resolution is too small: {image.size}')
                   image.convert('RGBA').save(target, format='PNG', optimize=True)
               with Image.open(target) as converted:
                   if converted.format != 'PNG' or converted.width < 512 or converted.height < 512:
                       raise SystemExit(f'Expo PNG conversion failed: {target}')
-              print(f'{source} -> {target}: {image.width}x{image.height} PNG')
+              print(f'{source} -> {target}: {width}x{height} PNG')
           PY
 
       - name: Run LadyGo source smoke tests
