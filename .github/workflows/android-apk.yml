@@ -213,7 +213,12 @@ jobs:
             echo "::error::APK has an invalid or missing Android versionCode."
             exit 1
           fi
-          echo "Verified Android versionCode: ${ACTUAL_VERSION_CODE}"
+          LAST_INSTALLED_VERSION_CODE=2000000001
+          if [ "$ACTUAL_VERSION_CODE" -le "$LAST_INSTALLED_VERSION_CODE" ]; then
+            echo "::error::APK versionCode $ACTUAL_VERSION_CODE is not newer than the installed LadyGo version $LAST_INSTALLED_VERSION_CODE."
+            exit 1
+          fi
+          echo "Verified Android versionCode: ${ACTUAL_VERSION_CODE} (newer than installed $LAST_INSTALLED_VERSION_CODE)"
           MIN_SDK="$(sed -nE "s/^sdkVersion:'([0-9]+)'/\1/p" /tmp/ladygo-badging.txt | head -n 1)"
           test -n "$MIN_SDK" && test "$MIN_SDK" -ge 28
           grep -q "native-code:.*arm64-v8a" /tmp/ladygo-badging.txt
