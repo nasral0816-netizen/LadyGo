@@ -11,6 +11,30 @@ const money=n=>Number(n||0).toLocaleString('ru-RU')+' ₽';
 const roles={admin:'Администратор',driver:'Водитель',passenger:'Пассажир'};
 const stateNames={new:'Ищем водителя',accepted:'Водитель назначен',arrived:'Водитель на месте',in_progress:'Поездка началась',completed:'Завершена',cancelled:'Отменена',declined:'Отклонена'};
 function phoneEmail(value){const v=value.trim();if(v.includes('@'))return v.toLowerCase();const d=v.replace(/\D/g,'');const n=d.startsWith('8')?'7'+d.slice(1):d.startsWith('7')?d:'7'+d;return 'phone-'+n+'@auth.ladygo.app'}
+
+async function verifyAuthGateway(){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(SUPABASE_URL+'/auth/v1/health',{
+   method:'GET',mode:'cors',cache:'no-store',signal:controller.signal,
+   headers:{apikey:SUPABASE_KEY,'x-client-info':'ladygo-web-auth-check/1.0'}
+  });
+  if(response.status>=500)throw new Error('Сервер авторизации временно недоступен (HTTP '+response.status+').');
+  if(response.status===401||response.status===403)throw new Error('Сервер отклонил ключ доступа веб-приложения (HTTP '+response.status+').');
+  return true;
+ }catch(error){
+  if(error.name==='AbortError')throw new Error('Сервер LadyGo не ответил за 12 секунд. Проверьте соединение и повторите попытку.');
+  if(error instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(error.message||'')){
+   throw new Error('Браузер не может связаться с сервером LadyGo. Проверьте интернет и доступность API-шлюза.');
+  }
+  throw error;
+ }finally{clearTimeout(timeout)}
+}
+function authErrorMessage(error){
+ const message=String(error?.message||'');
+ if(error instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(message))return 'Нет соединения с сервером авторизации LadyGo. Проверьте интернет и повторите попытку.';
+ return message||'Не удалось выполнить операцию.';
+}
 function messageBox(msg){return '<div class="notice">'+esc(msg)+'</div>'}
 async function ensureYandex(){
  if(window.ymaps&&typeof window.ymaps.ready==='function'){
@@ -274,7 +298,24 @@ function drawMap(){if(!map)return;map.geoObjects.removeAll();if(pickup)map.geoOb
 async function calculateQuote(){const a=$('pickup-address').value.trim(),b=$('destination-address').value.trim();if(!a||!b)throw Error('Укажите адреса подачи и назначения');const activeRows=await loadPassengerOrders();if(activeRows.some(o=>['new','accepted','arrived','in_progress'].includes(o.status)))throw Error('У вас уже есть активный заказ. Сначала завершите или отмените его.');if(!pickup)await resolveAddress('pickup-address');if(!destination)await resolveAddress('destination-address');if(!pickup||!destination)throw Error('Выберите адрес подачи и назначения из подсказок Яндекс Карт.');$('quote-result').innerHTML='<p>Рассчитываем маршрут и стоимость…</p>';const {data,error}=await db.functions.invoke('pricing-service',{body:{action:'quote',city_id:'kislovodsk',tariff_id:document.querySelector('input[name="tariff"]:checked')?.value||'economy',points:[pickup,destination],route_stops:[]}});if(error)throw error;if(data?.error)throw Error(data.error);quote=data;$('quote-result').innerHTML='<div class="fare"><span>Предварительная стоимость</span><strong>'+money(data.amount_rub)+'</strong><small>'+esc(data.breakdown?.route_km||'—')+' км · '+esc(data.breakdown?.route_min||'—')+' мин · расчёт действует 4 минуты</small></div>'+btn('Подтвердить заказ','create-order','primary');$('content').querySelector('[data-action="create-order"]').onclick=createOrder}
 async function createOrder(){if(!quote?.price_token)throw Error('Сначала рассчитайте стоимость');const scheduled=$('scheduled')?.value?new Date($('scheduled').value).toISOString():null;if(scheduled){const dt=new Date(scheduled),now=new Date();if(dt<new Date(now.getTime()+30*60000)||dt>new Date(now.getTime()+3*86400000))throw Error('Предзаказ доступен минимум за 30 минут и максимум за 3 дня.')}const {data,error}=await db.functions.invoke('pricing-service',{body:{action:'create_order',price_token:quote.price_token,pickup_address:$('pickup-address').value,destination_address:$('destination-address').value,pickup_lat:pickup.latitude,pickup_lng:pickup.longitude,destination_lat:destination.latitude,destination_lng:destination.longitude,payment_method:$('payment').value,passenger_phone:$('passenger-phone').value,scheduled_at:scheduled}});if(error)throw error;if(data?.error)throw Error(data.error);if(!data?.order?.id)throw Error('Сервер не подтвердил создание заказа');alert('Заказ создан. Ищем водителя.');tab='orders';await render()}
 $('toggle-register').onclick=()=>{registerMode=!registerMode;$('name-wrap').hidden=!registerMode;$('full-name').required=registerMode;$('login').textContent=registerMode?'Зарегистрироваться':'Войти';$('toggle-register').textContent=registerMode?'У меня уже есть аккаунт':'Создать аккаунт';$('forgot').hidden=registerMode;status(registerMode?'Создайте аккаунт пассажира LadyGo.':'')};
-$('auth-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('login');b.disabled=true;status(registerMode?'Создаём аккаунт…':'Выполняется вход…');try{const email=phoneEmail($('identity').value),password=$('password').value;const result=registerMode?await db.auth.signUp({email,password,options:{data:{phone:$('identity').value.replace(/\\D/g,''),full_name:$('full-name').value.trim()}}}):await db.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(registerMode&&!result.data.session){status('Аккаунт создан. Подтвердите email, если Supabase запросил подтверждение. Для телефонного логина нужна настройка подтверждения в Supabase.');return}if(result.data.session)await enter(result.data.session)}catch(err){status(err.message||'Не удалось выполнить операцию')}finally{b.disabled=false}});
+$('auth-form').addEventListener('submit',async e=>{
+ e.preventDefault();const button=$('login');button.disabled=true;
+ status('Проверяем соединение с сервером LadyGo…');
+ try{
+  await verifyAuthGateway();
+  status(registerMode?'Соединение установлено. Создаём аккаунт…':'Соединение установлено. Выполняется вход…');
+  const email=phoneEmail($('identity').value),password=$('password').value;
+  const result=registerMode
+   ?await db.auth.signUp({email,password,options:{data:{phone:$('identity').value.replace(/\D/g,''),full_name:$('full-name').value.trim()}}})
+   :await db.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(registerMode&&!result.data.session){status('Аккаунт создан. Для завершения регистрации проверьте способ подтверждения аккаунта.');return}
+  if(result.data.session)await enter(result.data.session);
+ }catch(error){
+  console.error('LadyGo auth request failed:',error);
+  status(authErrorMessage(error));
+ }finally{button.disabled=false}
+});
 $('forgot').onclick=async()=>{const v=$('identity').value.trim();if(!v.includes('@'))return status('Для восстановления введите email, привязанный к аккаунту.');const {error}=await db.auth.resetPasswordForEmail(v,{redirectTo:location.origin+'/app/'});status(error?error.message:'Если аккаунт существует, ссылка отправлена на почту.')};
 $('logout').onclick=async()=>{if(channel)db.removeChannel(channel);if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);await db.auth.signOut();location.reload()};
 db.auth.onAuthStateChange((_event,s)=>{if(s&&!session)enter(s)});
