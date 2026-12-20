@@ -241,6 +241,11 @@ jobs:
           mv "$APK" "$OUTPUT"
           echo "apk_name=LadyGo.${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare stable APK alias
+        run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
+          cp "android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk" "android/app/build/outputs/apk/release/LadyGo.apk"
+
       - name: Report APK size and measured reduction
         shell: bash
         run: |
@@ -289,6 +294,40 @@ jobs:
         with:
           tag_name: v${{ steps.app_version.outputs.version }}
           name: LadyGo ${{ steps.app_version.outputs.version }}
-          files: android/app/build/outputs/apk/release/LadyGo.*.apk
+          files: |
+            android/app/build/outputs/apk/release/LadyGo.${{ steps.app_version.outputs.version }}.apk
+            android/app/build/outputs/apk/release/LadyGo.apk
           generate_release_notes: true
           make_latest: true
+
+      - name: Update existing public GitHub Release assets
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.release_check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release upload "v${VERSION}" \
+            "android/app/build/outputs/apk/release/LadyGo.${VERSION}.apk" \
+            "android/app/build/outputs/apk/release/LadyGo.apk" --clobber
+          gh release view "v${VERSION}" --json assets > /tmp/ladygo-release-assets.json
+          grep -q '"name": "LadyGo.${VERSION}.apk"' /tmp/ladygo-release-assets.json
+          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-release-assets.json
+
+      - name: Publish or update stable latest APK release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/LadyGo.apk"
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest "$APK" --target "$GITHUB_SHA" \
+              --title "LadyGo — последняя версия" \
+              --notes "Постоянная ссылка для скачивания актуального APK LadyGo. Релиз обновляется автоматически после успешной Android-сборки."
+          else
+            gh release upload latest "$APK" --clobber
+          fi
+          gh release view latest --json tagName,assets > /tmp/ladygo-latest-assets.json
+          grep -q '"name": "LadyGo.apk"' /tmp/ladygo-latest-assets.json
