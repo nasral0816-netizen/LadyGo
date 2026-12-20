@@ -186,7 +186,7 @@ jobs:
             exit 1
           fi
           mkdir -p android/app/build/outputs/apk/release
-          npx --yes eas-cli@latest build:download "$BUILD_ID" --output android/app/build/outputs/apk/release/app-release.apk
+          npx --yes eas-cli@latest build:download "$BUILD_ID" --path android/app/build/outputs/apk/release/app-release.apk
           test -s android/app/build/outputs/apk/release/app-release.apk
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
