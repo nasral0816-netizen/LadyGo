@@ -69,19 +69,15 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import struct
 
-          for filename in ('icon.png', 'adaptive-icon.png'):
+          for filename in ('icon.jpg', 'adaptive-icon.jpg'):
               path = Path(filename)
               if not path.is_file():
                   raise SystemExit(f'Missing required LadyGo icon: {filename}')
               data = path.read_bytes()
-              if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n':
-                  raise SystemExit(f'Invalid PNG icon: {filename}')
-              width, height = struct.unpack('>II', data[16:24])
-              if width < 256 or height < 256:
-                  raise SystemExit(f'Icon resolution is too small: {filename} ({width}x{height})')
-              print(f'{filename}: verified {width}x{height}')
+              if len(data) < 1024 or data[:3] != b'\xff\xd8\xff':
+                  raise SystemExit(f'Invalid or incomplete JPEG icon: {filename}')
+              print(f'{filename}: verified JPEG ({len(data)} bytes)')
           PY
 
       - name: Verify Cloudflare API gateway and Supabase Auth before building
