@@ -6,6 +6,7 @@
   "build": {
     "apk": {
       "distribution": "internal",
+      "autoIncrement": true,
       "node": "22.23.3",
       "android": {
         "buildType": "apk"
