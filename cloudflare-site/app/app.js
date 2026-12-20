@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 const SUPABASE_URL='https://ladygo-api.nasral08-16.workers.dev/supabase';
 const SUPABASE_KEY='sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
-const YANDEX_MAPS_KEY='8db386a3-aa8a-4527-a507-3ad5ab6fd77b';
+const YANDEX_MAPS_KEY='3e6367e5-a4dc-41f6-b3a3-15ca49670cc4';
 const db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);$('year').textContent=new Date().getFullYear();
 let session=null,profile=null,tab='home',channel=null,map=null,routeLine=null,pickup=null,destination=null,quote=null,driverOnline=false,gpsWatch=null,refreshBusy=false;
