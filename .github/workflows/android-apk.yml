@@ -187,15 +187,16 @@ jobs:
           fi
           mkdir -p android/app/build/outputs/apk/release
           npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          DOWNLOADED_APK="$(find . -type f -name '*.apk' \
+          mapfile -t DOWNLOADED_APKS < <(find . -type f -name '*.apk' \
             -not -path './android/app/build/outputs/apk/release/*' \
             -not -path './node_modules/*' \
-            -not -path './.git/*' \
-            -printf '%T@ %p\\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
-          if [ -z "$DOWNLOADED_APK" ] || [ ! -s "$DOWNLOADED_APK" ]; then
-            echo "::error::EAS completed but no downloaded APK was found."
+            -not -path './.git/*' -print)
+          if [ "${#DOWNLOADED_APKS[@]}" -ne 1 ] || [ ! -s "${DOWNLOADED_APKS[0]:-}" ]; then
+            echo "::error::Expected exactly one downloaded APK; found ${#DOWNLOADED_APKS[@]}."
+            printf '%s\\n' "${DOWNLOADED_APKS[@]}"
             exit 1
           fi
+          DOWNLOADED_APK="${DOWNLOADED_APKS[0]}"
           mv "$DOWNLOADED_APK" android/app/build/outputs/apk/release/app-release.apk
           test -s android/app/build/outputs/apk/release/app-release.apk
 
