@@ -74,8 +74,12 @@ jobs:
               with Image.open(source_path) as image:
                   image.load()
                   width, height = image.size
-                  if width < 512 or height < 512:
-                      raise SystemExit(f'LadyGo artwork resolution is too small: {image.size}')
+                  # Source JPEGs may be the compact 192px artwork. Upscale
+                  # with Lanczos so Expo always receives a valid 512px PNG.
+                  if width < 96 or height < 96:
+                      raise SystemExit(f'LadyGo artwork resolution is unusably small: {image.size}')
+                  if image.size != (512, 512):
+                      image = image.resize((512, 512), Image.Resampling.LANCZOS)
                   image.convert('RGBA').save(target, format='PNG', optimize=True)
               with Image.open(target) as converted:
                   if converted.format != 'PNG' or converted.width < 512 or converted.height < 512:
