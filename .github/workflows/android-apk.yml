@@ -186,18 +186,15 @@ jobs:
             exit 1
           fi
           mkdir -p android/app/build/outputs/apk/release
-          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          mapfile -t DOWNLOADED_APKS < <(find . -type f -name '*.apk' \
-            -not -path './android/app/build/outputs/apk/release/*' \
-            -not -path './node_modules/*' \
-            -not -path './.git/*' -print)
-          if [ "${#DOWNLOADED_APKS[@]}" -ne 1 ] || [ ! -s "${DOWNLOADED_APKS[0]:-}" ]; then
-            echo "::error::Expected exactly one downloaded APK; found ${#DOWNLOADED_APKS[@]}."
-            printf '%s\\n' "${DOWNLOADED_APKS[@]}"
+          DOWNLOAD_RESULT="$(mktemp)"
+          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive --json > "$DOWNLOAD_RESULT"
+          DOWNLOADED_APK="$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(r.path || "");' "$DOWNLOAD_RESULT")"
+          if [ -z "$DOWNLOADED_APK" ] || [ ! -s "$DOWNLOADED_APK" ]; then
+            echo "::error::EAS did not return a valid downloaded APK path."
+            cat "$DOWNLOAD_RESULT"
             exit 1
           fi
-          DOWNLOADED_APK="${DOWNLOADED_APKS[0]}"
-          mv "$DOWNLOADED_APK" android/app/build/outputs/apk/release/app-release.apk
+          cp "$DOWNLOADED_APK" android/app/build/outputs/apk/release/app-release.apk
           test -s android/app/build/outputs/apk/release/app-release.apk
 
       - name: Verify package, Android 9 minimum, 64-bit ABI and previous signing identity
