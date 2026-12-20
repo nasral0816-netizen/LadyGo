@@ -299,6 +299,9 @@ function bindAddressInput(id){
 }
 async function initYandexMap(){
  const node=$('map');if(!node)return;
+ // Address search and GPS geocoding use the server-side Yandex proxy; bind them
+ // before loading the visual JS map so a map script error cannot disable booking.
+ bindAddressInput('pickup-address');bindAddressInput('destination-address');
  try{
   const api=await ensureYandex();
   map=new api.Map(node,{center:[43.9,42.7],zoom:11,controls:['zoomControl']},{suppressMapOpenBlock:true});
@@ -312,7 +315,6 @@ async function initYandexMap(){
     quote=null;$('quote-result').innerHTML='';drawMap();
    }catch(error){$('booking-message').textContent='Не удалось определить адрес точки: '+error.message}
   });
-  bindAddressInput('pickup-address');bindAddressInput('destination-address');
  }catch(e){
   const msg=$('booking-message');if(msg)msg.textContent='Не удалось открыть карту Яндекс: '+(e.message||'ошибка загрузки API');
  }
