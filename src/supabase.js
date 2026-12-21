@@ -3,48 +3,91 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// Use the independently deployed Worker first. Keep Pages and the Supabase
+// project hostname as bounded fallbacks for networks that filter one hostname.
+const DEFAULT_SUPABASE_URL = 'https://ladygo-api.nasral08-16.workers.dev/supabase';
 export const SUPABASE_URL = (
-  process.env.EXPO_PUBLIC_SUPABASE_URL ||
-  'https://ladygo.pages.dev/supabase'
+  process.env.EXPO_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL
 ).replace(/\/+$/, '');
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_4JdUP9EAqd9GPrywdL6F1w_J1Ha8p5Z';
-const SUPABASE_REQUEST_TIMEOUT_MS = 15000;
-const SUPABASE_STORAGE_TIMEOUT_MS = 60000;
-const SUPABASE_READ_RETRIES = 1;
+const SUPABASE_BACKUP_BASE_URLS = [
+  'https://ladygo-api.nasral08-16.workers.dev/supabase',
+  'https://ladygo.pages.dev/supabase',
+  'https://itlzvcklnxznrtaqjttc.supabase.co'
+];
+const SUPABASE_API_BASE_URLS = [...new Set([SUPABASE_URL, ...SUPABASE_BACKUP_BASE_URLS])];
+const SUPABASE_REQUEST_TIMEOUT_MS = 12000;
+const SUPABASE_STORAGE_TIMEOUT_MS = 45000;
+const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 500, 502, 503, 504, 520, 522, 523, 524]);
+// These POST RPCs are read-only operations. Mutating RPCs and all other writes
+// are deliberately excluded to prevent accidental duplicate orders/actions.
+const SAFE_READ_RPC_NAMES = new Set([
+  'ladygo_list_admins',
+  'ladygo_admin_list_live_drivers',
+  'ladygo_admin_list_support_tickets'
+]);
+
+function getSupabaseRequestTargets(requestUrl, retryable) {
+  if (!retryable) return [requestUrl];
+  const configuredBase = SUPABASE_URL.replace(/\/+$/, '');
+  if (!requestUrl.startsWith(configuredBase)) return [requestUrl];
+  const suffix = requestUrl.slice(configuredBase.length);
+  if (!/^\/(?:auth|rest|storage|functions|realtime)\/v1(?:\/|$)/.test(suffix)) {
+    return [requestUrl];
+  }
+  return SUPABASE_API_BASE_URLS.map(base => base + suffix);
+}
 
 const fetchWithTimeout = async (input, init = {}) => {
-  const method = String(init?.method || input?.method || 'GET').toUpperCase();
-  const requestUrl = String(input?.url || input || '');
-  const safePasswordLogin = method === 'POST' && /\/auth\/v1\/token\?grant_type=password(?:&|$)/.test(requestUrl);
-  // Never replay order creation, payments, profile mutations, or other writes.
-  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin;
-  const externalSignal = init?.signal || input?.signal;
+  const isRequest = typeof Request !== 'undefined' && input instanceof Request;
+  const method = String(init?.method || (isRequest ? input.method : input?.method) || 'GET').toUpperCase();
+  const requestUrl = String(isRequest ? input.url : input?.url || input || '');
+  const safePasswordLogin = method === 'POST'
+    && /\/auth\/v1\/token\?grant_type=password(?:&|$)/i.test(requestUrl);
+  const rpcMatch = method === 'POST'
+    ? requestUrl.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)(?:\?|$)/i)
+    : null;
+  const safeReadRpc = Boolean(rpcMatch && SAFE_READ_RPC_NAMES.has(rpcMatch[1].toLowerCase()));
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safeReadRpc;
+  const targets = getSupabaseRequestTargets(requestUrl, retryable);
+  const externalSignal = init?.signal || (isRequest ? input.signal : null);
+  const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl)
+    ? SUPABASE_STORAGE_TIMEOUT_MS
+    : SUPABASE_REQUEST_TIMEOUT_MS;
+  let lastError = null;
 
-  for (let attempt = 0; attempt <= (retryable ? SUPABASE_READ_RETRIES : 0); attempt += 1) {
+  for (let attempt = 0; attempt < targets.length; attempt += 1) {
+    const targetUrl = targets[attempt];
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort();
     if (externalSignal?.aborted) controller.abort();
     else externalSignal?.addEventListener?.('abort', abortFromCaller, { once: true });
-    const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl) ? SUPABASE_STORAGE_TIMEOUT_MS : SUPABASE_REQUEST_TIMEOUT_MS;
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const requestInput = input instanceof Request ? input.clone() : input;
+      const requestInput = isRequest ? new Request(targetUrl, input.clone()) : targetUrl;
       const response = await fetch(requestInput, { ...init, signal: controller.signal });
-      if (retryable && (response.status === 408 || response.status >= 500) && attempt < SUPABASE_READ_RETRIES) {
-        await new Promise(resolve => setTimeout(resolve, 300));
+      if (retryable && RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < targets.length - 1) {
+        try { await response.body?.cancel?.(); } catch (_) {}
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
         continue;
       }
       return response;
     } catch (error) {
-      if (externalSignal?.aborted || !retryable || attempt >= SUPABASE_READ_RETRIES) throw error;
-      await new Promise(resolve => setTimeout(resolve, 300));
+      lastError = error;
+      if (externalSignal?.aborted || !retryable || attempt >= targets.length - 1) throw error;
+      try {
+        const host = new URL(targetUrl).host;
+        console.warn('LadyGo API endpoint failed; trying the next route:', host, error?.message || error);
+      } catch (_) {}
+      await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
     } finally {
       clearTimeout(timeoutId);
       externalSignal?.removeEventListener?.('abort', abortFromCaller);
     }
   }
-  throw new Error('LadyGo Cloudflare API gateway request failed after bounded retry');
+
+  throw lastError || new Error('All LadyGo API routes are unavailable');
 };
 
 export const isConfigured =
