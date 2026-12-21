@@ -24,7 +24,11 @@ const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 500, 502, 503, 504, 520, 522,
 const SAFE_READ_RPC_NAMES = new Set([
   'ladygo_list_admins',
   'ladygo_admin_list_live_drivers',
-  'ladygo_admin_list_support_tickets'
+  'ladygo_admin_list_support_tickets',
+  'ladygo_get_assigned_passenger_contact',
+  'ladygo_get_driver_earnings',
+  'ladygo_get_driver_orders',
+  'ladygo_get_passenger_trip_driver_contacts'
 ]);
 
 function getSupabaseRequestTargets(requestUrl, retryable) {
