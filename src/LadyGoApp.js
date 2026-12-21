@@ -2813,10 +2813,16 @@ export default function LadyGoApp() {
     } finally { setRatingSaving(false); }
   };
   const openPhonePasswordRecovery = () => {
+    setPhoneRecoveryMode(false);
     setPhoneRecoveryStep('phone');
     setRecoveryOtp('');
-    setPhoneRecoveryMode(true);
+    setAuthMode('email');
+    setEmail('');
     Keyboard.dismiss();
+    Alert.alert(
+      'Восстановление пароля',
+      'SMS в LadyGo пока не подключены. Введи email, привязанный к аккаунту, и нажми «Забыли пароль?». Ссылка для смены пароля придёт на почту.'
+    );
   };
 
   const closePhonePasswordRecovery = () => {
