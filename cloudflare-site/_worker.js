@@ -40,7 +40,11 @@ export default {
     const origin = request.headers.get("Origin");
     const headers = corsHeaders(origin);
 
-    if (incoming.pathname === PREFIX + "/healthz") {\n      return new Response(JSON.stringify({ ok: true, service: "ladygo-pages-gateway" }), { headers: { ...Object.fromEntries(headers), "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });\n    }\n\n    if (incoming.pathname === PREFIX || incoming.pathname === PREFIX + "/") {
+    if (incoming.pathname === PREFIX + "/healthz") {
+      return new Response(JSON.stringify({ ok: true, service: "ladygo-pages-gateway" }), { headers: { ...Object.fromEntries(headers), "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    }
+
+    if (incoming.pathname === PREFIX || incoming.pathname === PREFIX + "/") {
       return new Response("LadyGo API gateway", { headers: { "cache-control": "no-store" } });
     }
 
