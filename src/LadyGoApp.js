@@ -761,6 +761,8 @@ export default function LadyGoApp() {
   const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
+  const profileLoadSequenceRef = useRef(0);
+  const authEventSequenceRef = useRef(0);
   const [boot, setBoot] = useState(true);
   const [mandatoryUpdate, setMandatoryUpdate] = useState(null);
   const appVersion = Constants.expoConfig?.version || '0.0.0';
@@ -1054,8 +1056,10 @@ export default function LadyGoApp() {
 
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
+    const requestSequence = ++profileLoadSequenceRef.current;
     const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
     if (error) throw error;
+    if (profileLoadSequenceRef.current !== requestSequence) return;
     if (!data) {
       // Do not silently downgrade an existing admin/driver profile when a
       // transient read fails or when the profile row is temporarily missing.
@@ -1078,15 +1082,16 @@ export default function LadyGoApp() {
     let requestInFlight = false;
     const applyProfile = row => {
       if (!alive || !row) return;
-      if (profile?.role === 'driver' && row.role !== 'driver') {
+      if (profile?.id === userId && profile?.role === 'driver' && row.role !== 'driver') {
         setDriverOnline(false);
         setIncomingOffer(null);
         setDriverOrders([]);
         setTab(current => current === 'driver' ? 'ride' : current);
       }
       setProfile(current => {
-        if (current && current.role === row.role && current.phone === row.phone && current.is_super_admin === row.is_super_admin && current.admin_previous_role === row.admin_previous_role) return current;
-        return { ...(current || {}), ...row };
+        const currentMatchesUser = current?.id === userId;
+        if (currentMatchesUser && current.role === row.role && current.phone === row.phone && current.is_super_admin === row.is_super_admin && current.admin_previous_role === row.admin_previous_role) return current;
+        return { ...(currentMatchesUser ? current : {}), ...row };
       });
     };
     const refreshRole = async () => {
@@ -1252,6 +1257,7 @@ export default function LadyGoApp() {
     let alive = true;
     let bootTimeout;
     if (supabase) {
+      const bootstrapAuthSequence = authEventSequenceRef.current;
       const sessionRequest = supabase.auth.getSession();
       const sessionDeadline = new Promise((_, reject) => {
         bootTimeout = setTimeout(() => reject(new Error('Auth bootstrap exceeded 20 seconds')), 20000);
@@ -1259,7 +1265,7 @@ export default function LadyGoApp() {
       Promise.race([sessionRequest, sessionDeadline])
         .then(({ data, error }) => {
           if (error) throw error;
-          if (!alive) return;
+          if (!alive || authEventSequenceRef.current !== bootstrapAuthSequence) return;
           const initialSession = data?.session || null;
           setSession(initialSession);
           if (initialSession?.user) {
@@ -1283,15 +1289,20 @@ export default function LadyGoApp() {
     // notifying listeners. Profile/database work is scheduled outside that lock.
     const { data: listener } = supabase?.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') setPasswordRecoveryMode(true);
+      const eventSequence = ++authEventSequenceRef.current;
+      profileLoadSequenceRef.current += 1;
+      const nextUserId = next?.user?.id || null;
+      setProfile(current => current?.id === nextUserId ? current : null);
       setSession(next);
       if (next?.user) {
         setTimeout(() => {
-          if (alive) void loadProfile(next.user).catch(error => {
-            console.warn('LadyGo auth profile refresh failed:', error?.message || error);
-          });
+          if (alive && authEventSequenceRef.current === eventSequence) {
+            void loadProfile(next.user).catch(error => {
+              console.warn('LadyGo auth profile refresh failed:', error?.message || error);
+            });
+          }
         }, 0);
       } else {
-        setProfile(null);
         setOrders([]);
         setActiveOrder(null);
       }
@@ -2189,7 +2200,7 @@ export default function LadyGoApp() {
     if (!supabase) return;
     // The database RPC is intentionally restricted to the super-admin.
     // Ordinary admins must not call it or receive a misleading server error.
-    if (profile?.is_super_admin !== true) {
+    if (profile?.id !== session?.user?.id || profile?.is_super_admin !== true) {
       setAdminAccounts([]);
       setAdminAccountsLoading(false);
       return;
@@ -2204,10 +2215,10 @@ export default function LadyGoApp() {
     } finally {
       setAdminAccountsLoading(false);
     }
-  }, [profile?.is_super_admin]);
+  }, [profile?.id, profile?.is_super_admin, session?.user?.id]);
 
   const changeAdminAccess = async (email, grantAccess) => {
-    if (profile?.is_super_admin !== true || !supabase) return;
+    if (profile?.id !== session?.user?.id || profile?.is_super_admin !== true || !supabase) return;
     try {
       const { error } = await supabase.rpc('ladygo_set_admin_by_email', {
         target_email: email,

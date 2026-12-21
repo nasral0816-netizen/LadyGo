@@ -64,10 +64,10 @@ assert.ok(supabaseConfig.includes('[functions.pricing-service]\nverify_jwt = tru
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 12000') && supabaseClient.includes('SUPABASE_API_BASE_URLS') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase requests use bounded timeouts and multiple API routes');
 assert.ok(supabaseClient.includes('safePasswordLogin') && supabaseClient.includes('SAFE_READ_RPC_NAMES') && supabaseClient.includes('SAFE_READ_FUNCTION_ACTIONS') && supabaseClient.includes("['GET', 'HEAD', 'OPTIONS'].includes(method)") && supabaseClient.includes('targets.length - 1'), 'Supabase failover covers safe reads, approved read-only RPCs/functions and password login only');
 assert.ok(supabaseClient.includes('https://ladygo-api.nasral08-16.workers.dev/supabase') && supabaseClient.includes('https://ladygo.pages.dev/supabase') && supabaseClient.includes('https://itlzvcklnxznrtaqjttc.supabase.co') && supabaseClient.includes('SAFE_READ_RPC_NAMES') && !supabaseClient.includes('onrender' + '.com'), 'Supabase client has Worker, Pages and direct Supabase routes with bounded safe-request failover');
-assert.ok(envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo.pages.dev/supabase'), 'Local environment uses the official LadyGo Pages gateway as primary route');
+assert.ok(envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo-api.nasral08-16.workers.dev/supabase'), 'Local environment uses the independent LadyGo API Worker gateway as primary route');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 12000') && supabaseClient.includes('SUPABASE_BACKUP_BASE_URLS') && supabaseClient.includes('global: { fetch: fetchWithTimeout }'), 'Supabase API routes use bounded timeout and independent fallback hosts');
 assert.ok(workflow.includes('Verify redundant LadyGo API routes and Supabase Auth before building') && workflow.includes('/auth/v1/settings') && workflow.includes('/healthz'), 'APK release verifies the Worker, Pages and direct Supabase routes before building');
-assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://ladygo.pages.dev/supabase') && workflow.includes('Cloudflare Pages gateway') && workflow.includes('Direct Supabase endpoint'), 'APK uses the official Pages gateway as primary with Worker and direct Supabase fallbacks');
+assert.ok(workflow.includes('EXPO_PUBLIC_SUPABASE_URL: https://ladygo-api.nasral08-16.workers.dev/supabase') && workflow.includes('Cloudflare Pages gateway') && workflow.includes('Direct Supabase endpoint'), 'APK uses the independent API Worker as primary with Pages and direct Supabase fallbacks');
 assert.ok(!app.includes('toSupabaseProxyUrl'), 'Supabase SDK generates media URLs from the configured gateway base URL');
 assert.ok(app.includes('createSignedDriverMediaUrls') && app.includes('signedMedia.get(driverMediaObjectPath') && !app.includes('toSupabaseProxyUrl'), 'Signed driver media URLs use batched Supabase Storage signing through the API gateway');
 assert.ok(pricingService.includes('await getRoadRoute(points)') && !pricingService.includes('body.route_distance_m') && !pricingService.includes('body.route_duration_s') && pricingService.includes('routeApiError("Бесплатный сервис построения маршрута временно недоступен. Повторите попытку.",502)'), 'Server ignores client-supplied route metrics and fails closed when free road routing is unavailable');
@@ -98,9 +98,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.42', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 2000000006, 'Android versionCode supports in-place updates from legacy installs');
-assert.equal(packageJson.version, '1.17.42', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.43', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 2000000007, 'Android versionCode supports in-place updates from legacy installs');
+assert.equal(packageJson.version, '1.17.43', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -277,8 +277,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.42', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 2000000006, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
+assert.equal(config.expo.version, '1.17.43', 'Android app version includes the server schema and photo fixes');
+assert.equal(config.expo.android.versionCode, 2000000007, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -299,10 +299,13 @@ assert.ok(theme.includes("subtle: '#F7F4EC'") && theme.includes("tinted: '#EEF4E
 assert.ok(app.includes('ladygo_get_available_preorders') && app.includes('ladygo_reserve_preorder') && app.includes('ladygo_start_preorder') && app.includes("['preorders','Предзаказы']"), 'Drivers can browse, reserve and start preorders');
 assert.ok(pricingService.includes('p_scheduled_at:body.scheduled_at??null') && pricingService.includes('const scheduledMillis=body.scheduled_at'), 'Pricing validates and persists scheduled ride times');
 
-assert.ok(supabaseClient.includes("const DEFAULT_SUPABASE_URL = 'https://ladygo.pages.dev/supabase'") && envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo.pages.dev/supabase'), 'App and build use the official Pages gateway as the primary route');
+assert.ok(supabaseClient.includes("const DEFAULT_SUPABASE_URL = 'https://ladygo.pages.dev/supabase'") && envFile.includes('EXPO_PUBLIC_SUPABASE_URL=https://ladygo-api.nasral08-16.workers.dev/supabase'), 'App and build use the independent API Worker as the primary route');
 assert.ok(supabaseClient.includes('SUPABASE_REQUEST_TIMEOUT_MS = 12000') && app.includes('Auth bootstrap exceeded 20 seconds'), 'Unavailable network cannot block app startup indefinitely');
 
 assert.ok(app.includes('LADYGO_UPDATE_POLICY_URL') && app.includes('https://ladygo.pages.dev/app-update.json'), 'App checks the remote mandatory-update policy');
 assert.ok(app.includes('compareLadyGoVersions') && app.includes('BackHandler.addEventListener') && app.includes('Обновите приложение'), 'Mandatory update gate compares versions and cannot be dismissed with Android back');
 assert.ok(app.includes('Linking.openURL(mandatoryUpdate.downloadUrl)') && app.includes('Обновить'), 'Mandatory update button opens the official download page');
 assert.ok(app.includes('AppState.addEventListener') && app.includes('setInterval(checkForRequiredUpdate'), 'Mandatory update policy is refreshed when the app returns and periodically');
+
+assert.ok(app.includes('const profileLoadSequenceRef = useRef(0)') && app.includes('profileLoadSequenceRef.current !== requestSequence') && app.includes('authEventSequenceRef.current !== bootstrapAuthSequence'), 'Stale profile responses cannot overwrite the current signed-in user');
+assert.ok(app.includes("profile?.id !== session?.user?.id || profile?.is_super_admin !== true") && app.includes('const eventSequence = ++authEventSequenceRef.current'), 'Super-admin RPC requires a profile that belongs to the current authenticated session');
