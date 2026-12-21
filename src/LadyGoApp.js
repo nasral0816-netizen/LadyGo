@@ -1054,9 +1054,19 @@ export default function LadyGoApp() {
 
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
-    const { data } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
-    setProfile(data || { id: u.id, email: u.email, role: 'passenger' });
-    setPhone(data?.phone || u.user_metadata?.phone || '');
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      // Do not silently downgrade an existing admin/driver profile when a
+      // transient read fails or when the profile row is temporarily missing.
+      setProfile(current => current?.id === u.id
+        ? current
+        : { id: u.id, email: u.email, role: 'passenger' });
+      setPhone(u.user_metadata?.phone || '');
+      return;
+    }
+    setProfile(data);
+    setPhone(data.phone || u.user_metadata?.phone || '');
   }, []);
 
   // Keep the signed-in workspace in sync with admin role changes. Realtime is
@@ -2176,21 +2186,28 @@ export default function LadyGoApp() {
   }, [profile?.role, tab, loadAdminDrivers]);
 
   const loadAdminAccounts = useCallback(async () => {
-    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
+    if (!supabase) return;
+    // The database RPC is intentionally restricted to the super-admin.
+    // Ordinary admins must not call it or receive a misleading server error.
+    if (profile?.is_super_admin !== true) {
+      setAdminAccounts([]);
+      setAdminAccountsLoading(false);
+      return;
+    }
     setAdminAccountsLoading(true);
     try {
       const { data, error } = await supabase.rpc('ladygo_list_admins');
       if (error) throw error;
-      setAdminAccounts(data || []);
+      setAdminAccounts(Array.isArray(data) ? data : []);
     } catch (e) {
       Alert.alert('Не удалось загрузить администраторов', translateError(e));
     } finally {
       setAdminAccountsLoading(false);
     }
-  }, [profile?.role]);
+  }, [profile?.is_super_admin]);
 
   const changeAdminAccess = async (email, grantAccess) => {
-    if ((profile?.role !== 'admin' && !profile?.is_super_admin) || !supabase) return;
+    if (profile?.is_super_admin !== true || !supabase) return;
     try {
       const { error } = await supabase.rpc('ladygo_set_admin_by_email', {
         target_email: email,
@@ -2935,17 +2952,22 @@ export default function LadyGoApp() {
         : await supabase.auth.signInWithPassword({ email: authEmail, password });
       if (result.error) throw result.error;
       if (!register && result.data?.session?.user?.id) {
-        const { error: consentError } = await supabase.from('user_legal_acceptances').insert({
-          user_id: result.data.session.user.id,
-          terms_version: LEGAL_TERMS_VERSION,
-          privacy_version: LEGAL_PRIVACY_VERSION,
-          platform: Platform.OS,
-          app_version: Constants.expoConfig?.version || null
-        });
-        if (consentError) {
-          await supabase.auth.signOut();
-          throw new Error('Не удалось сохранить согласие с условиями. Повтори вход.');
-        }
+        // Login is already successful. Record the current consent in the
+        // background; a secondary audit write must never sign the user out.
+        void Promise.resolve()
+          .then(() => supabase.from('user_legal_acceptances').insert({
+            user_id: result.data.session.user.id,
+            terms_version: LEGAL_TERMS_VERSION,
+            privacy_version: LEGAL_PRIVACY_VERSION,
+            platform: Platform.OS,
+            app_version: Constants.expoConfig?.version || null
+          }))
+          .then(({ error: consentError }) => {
+            if (consentError) console.warn('LadyGo legal acceptance record was not synchronized:', consentError.message);
+          })
+          .catch(consentError => {
+            console.warn('LadyGo legal acceptance record was not synchronized:', consentError?.message || consentError);
+          });
       }
       if (register && !result.data.session) {
         Alert.alert('Регистрация создана', 'Проверь настройки подтверждения email на сервере LadyGo. Если подтверждение включено, аккаунт потребуется подтвердить по письму перед первым входом.');
