@@ -56,7 +56,7 @@ const fetchWithTimeout = async (input, init = {}) => {
     : null;
   const safeReadRpc = Boolean(rpcMatch && SAFE_READ_RPC_NAMES.has(rpcMatch[1].toLowerCase()));
   const functionMatch = method === 'POST'
-    ? requestUrl.match(/\\/functions\\/v1\\/([a-z0-9_-]+)(?:\\?|$)/i)
+    ? requestUrl.match(/\/functions\/v1\/([a-z0-9_-]+)(?:\?|$)/i)
     : null;
   let functionAction = null;
   if (typeof init?.body === 'string') {
