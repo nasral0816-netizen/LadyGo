@@ -30,6 +30,9 @@ const SAFE_READ_RPC_NAMES = new Set([
   'ladygo_get_driver_orders',
   'ladygo_get_passenger_trip_driver_contacts'
 ]);
+const SAFE_READ_FUNCTION_ACTIONS = new Map([
+  ['pricing-service', new Set(['quote', 'route'])]
+]);
 
 function getSupabaseRequestTargets(requestUrl, retryable) {
   if (!retryable) return [requestUrl];
@@ -52,7 +55,20 @@ const fetchWithTimeout = async (input, init = {}) => {
     ? requestUrl.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)(?:\?|$)/i)
     : null;
   const safeReadRpc = Boolean(rpcMatch && SAFE_READ_RPC_NAMES.has(rpcMatch[1].toLowerCase()));
-  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safeReadRpc;
+  const functionMatch = method === 'POST'
+    ? requestUrl.match(/\\/functions\\/v1\\/([a-z0-9_-]+)(?:\\?|$)/i)
+    : null;
+  let functionAction = null;
+  if (typeof init?.body === 'string') {
+    try { functionAction = JSON.parse(init.body)?.action || null; } catch (_) {}
+  } else if (init?.body && typeof init.body === 'object' && !Array.isArray(init.body)) {
+    functionAction = init.body.action || null;
+  }
+  const allowedFunctionActions = functionMatch
+    ? SAFE_READ_FUNCTION_ACTIONS.get(functionMatch[1].toLowerCase())
+    : null;
+  const safeReadFunction = Boolean(allowedFunctionActions && allowedFunctionActions.has(functionAction));
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safeReadRpc || safeReadFunction;
   const targets = getSupabaseRequestTargets(requestUrl, retryable);
   const externalSignal = init?.signal || (isRequest ? input.signal : null);
   const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl)
