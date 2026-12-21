@@ -335,6 +335,7 @@ const translateError = error => {
   if (error?.code === '23505' || /duplicate key|unique constraint/.test(message)) return 'Такая заявка или запись уже существует. Обнови экран и проверь её статус.';
   if (/only verified drivers can change availability/.test(message)) return 'Профиль водителя ещё не подтверждён администратором. После одобрения можно будет выйти на линию.';
   if (/valid gps coordinates are required/.test(message)) return 'Не удалось получить точные координаты. Проверь разрешение на геолокацию и попробуй снова.';
+  if (/otp_disabled|signups not allowed for otp|phone provider.*disabled|sms provider.*disabled/.test(message)) return 'Восстановление по SMS пока не включено на сервере LadyGo. Это не ошибка прав администратора. Используй восстановление по email или дождись включения SMS-провайдера.';
   if (/permission denied|not allowed|unauthorized|forbidden|jwt|недостаточно прав|admin access required|только главный администратор/.test(message)) return 'Сервер отклонил действие: у этого аккаунта недостаточно прав. Проверь, что выполнен вход в главный аккаунт 79911116922.';
   if (/function .* not found|could not find the function|schema cache/.test(message)) return 'Функция временно недоступна. Обнови приложение или попробуй позже.';
   if (/row-level security|violates row-level security/.test(message)) return 'Действие не разрешено для этого аккаунта.';
