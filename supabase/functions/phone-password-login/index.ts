@@ -104,17 +104,23 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Не удалось однозначно определить аккаунт. Обратитесь в поддержку." }, 409);
     }
 
-    const validSessions: any[] = [];
-    let phoneOnlyIdentity = false;
-
+    const matchedUsers: any[] = [];
     for (const userId of matchingIds) {
       const { data: userResult, error: userError } = await service.auth.admin.getUserById(userId);
-      if (userError || !userResult?.user) continue;
-      const user = userResult.user;
+      if (!userError && userResult?.user) matchedUsers.push(userResult.user);
+    }
 
-      if (normalizeRussianPhone(user.phone) === phoneDigits) phoneOnlyIdentity = true;
+    // If Supabase already has a verified phone identity for this number, it is
+    // authoritative. Never fall through to a different legacy account sharing
+    // the same profile phone number.
+    const phoneIdentityUsers = matchedUsers.filter(
+      (user: any) => normalizeRussianPhone(user.phone) === phoneDigits
+    );
+    const targetUsers = phoneIdentityUsers.length ? phoneIdentityUsers : matchedUsers;
+    const validSessions: any[] = [];
+
+    for (const user of targetUsers) {
       if (!user.email) continue;
-
       const candidate = createClient(supabaseUrl, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       });
@@ -135,8 +141,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Этот номер связан с несколькими аккаунтами. Для защиты данных обратитесь в поддержку." }, 409);
     }
 
-    // Some newer accounts may use a phone identity without an email address.
-    if (phoneOnlyIdentity) {
+    // Phone-only Supabase identities may not have an email address.
+    if (phoneIdentityUsers.length === 1 && !phoneIdentityUsers[0].email) {
       const phoneClient = createClient(supabaseUrl, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       });
