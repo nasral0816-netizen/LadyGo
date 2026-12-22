@@ -86,14 +86,22 @@ async function openLadyGoNavigator(order, currentLocation) {
 
 
 // Register before any screen can start or stop background location updates.
+// A slow mobile connection must never create overlapping background GPS requests.
+let ladyGoLocationTaskInFlight = false;
+let ladyGoLocationTaskLastStartedAt = 0;
 TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
   if (error) {
     console.warn('LadyGo background location task failed:', error.message || error);
     return;
   }
+  const now = Date.now();
+  if (!supabase || ladyGoLocationTaskInFlight || now - ladyGoLocationTaskLastStartedAt < 12000) return;
   const locations = Array.isArray(data?.locations) ? data.locations : [];
   const coords = locations[locations.length - 1]?.coords;
   if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) return;
+
+  ladyGoLocationTaskInFlight = true;
+  ladyGoLocationTaskLastStartedAt = now;
   try {
     const { error: heartbeatError } = await supabase.rpc('ladygo_driver_heartbeat', {
       p_is_online: true, p_latitude: coords.latitude, p_longitude: coords.longitude,
@@ -102,6 +110,8 @@ TaskManager.defineTask(LADYGO_DRIVER_LOCATION_TASK, async ({ data, error }) => {
     if (heartbeatError) throw heartbeatError;
   } catch (taskError) {
     console.warn('LadyGo background GPS heartbeat failed:', taskError?.message || taskError);
+  } finally {
+    ladyGoLocationTaskInFlight = false;
   }
 });
 
@@ -821,7 +831,7 @@ export default function LadyGoApp() {
     return () => subscription.remove();
   }, [mandatoryUpdate]);
   const [email, setEmail] = useState('');
-  const [authMode, setAuthMode] = useState('email');
+  const [showRecoveryEmail, setShowRecoveryEmail] = useState(false);
   const [phoneDigitsInput, setPhoneDigitsInput] = useState('');
   const [password, setPassword] = useState('');
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
@@ -1613,8 +1623,8 @@ export default function LadyGoApp() {
         if (!alreadyStarted) {
           await Location.startLocationUpdatesAsync(LADYGO_DRIVER_LOCATION_TASK, {
             accuracy: Location.Accuracy.High,
-            timeInterval: 6000,
-            distanceInterval: 20,
+            timeInterval: 20000,
+            distanceInterval: 40,
             pausesUpdatesAutomatically: false,
             foregroundService: {
               notificationTitle: 'LadyGo — вы на линии',
@@ -1626,7 +1636,7 @@ export default function LadyGoApp() {
       } else {
         // Foreground fallback: the driver can receive orders while the app remains open.
         watch = await Location.watchPositionAsync({
-          accuracy: Location.Accuracy.High, timeInterval: 6000, distanceInterval: 20
+          accuracy: Location.Accuracy.High, timeInterval: 12000, distanceInterval: 40
         }, async position => {
           if (!alive) return;
           setDriverLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, heading: position.coords.heading });
@@ -1663,7 +1673,9 @@ export default function LadyGoApp() {
       .subscribe();
     // Driver order rows are served by a fare-redacting RPC, not direct table SELECT.
     // Poll active trip state while order-table Realtime visibility is intentionally restricted.
-    const refresh = setInterval(loadDriverOrders, 2500);
+    const refresh = setInterval(() => {
+      if (AppState.currentState === 'active') void loadDriverOrders();
+    }, 15000);
     return () => { clearInterval(refresh); supabase.removeChannel(channel); };
   }, [profile?.role, session?.user?.id, loadDriverOrders]);
 
@@ -2841,16 +2853,9 @@ export default function LadyGoApp() {
     } finally { setRatingSaving(false); }
   };
   const openPhonePasswordRecovery = () => {
-    setPhoneRecoveryMode(false);
-    setPhoneRecoveryStep('phone');
-    setRecoveryOtp('');
-    setAuthMode('email');
+    setShowRecoveryEmail(true);
     setEmail('');
     Keyboard.dismiss();
-    Alert.alert(
-      'Сброс пароля по email',
-      'Введи email, указанный при регистрации, и нажми «Забыли пароль?». На почту придёт ссылка для создания нового пароля.'
-    );
   };
 
   const closePhonePasswordRecovery = () => {
@@ -2899,10 +2904,6 @@ export default function LadyGoApp() {
   };
 
   const sendPasswordRecovery = async () => {
-    if (authMode !== 'email' || register) {
-      Alert.alert('Восстановление пароля', 'Для сброса пароля по номеру телефона нужна проверка владельца номера по SMS. Переключитесь на вход по email, если email привязан к вашему аккаунту.');
-      return;
-    }
     const recoveryEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
       Alert.alert('Укажите email', 'Введите email, который использовали при регистрации LadyGo.');
@@ -2912,6 +2913,7 @@ export default function LadyGoApp() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, { redirectTo: 'ladygo://reset-password' });
       if (error) throw error;
+      setShowRecoveryEmail(false);
       Alert.alert('Письмо отправлено', 'Если аккаунт с таким email существует, на него придёт ссылка для создания нового пароля. Проверьте также папку «Спам».');
     } catch (error) {
       Alert.alert('Не удалось отправить ссылку', translateError(error));
@@ -2934,40 +2936,65 @@ export default function LadyGoApp() {
 
   const signIn = async () => {
     if (!legalAccepted) return Alert.alert('Нужно принять условия', 'Для входа и регистрации отметь согласие с условиями поездки и политикой конфиденциальности.');
-    const isPhoneMode = !register && authMode === 'phone';
     const normalizedEmail = email.trim().toLowerCase();
     const phoneDigits = normalizeRussianNationalPhone(phoneDigitsInput);
+    if (phoneDigits.length !== 10) return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
     if (password.length < 6) return Alert.alert('Проверь пароль', 'Пароль должен содержать не менее 6 символов.');
-    if (register || isPhoneMode) {
-      if (phoneDigits.length !== 10) return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
+    if (register && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return Alert.alert('Проверь email', 'Укажи действующий адрес электронной почты. Он понадобится для восстановления пароля.');
     }
-    if (register || !isPhoneMode) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-        return Alert.alert('Проверь email', 'Укажи действующий адрес электронной почты. Он понадобится для сброса пароля.');
-      }
-    }
-    // Старые телефонные аккаунты сохраняют вход по прежнему техническому email.
-    // Новые аккаунты создаются на реальный email и входят по email + пароль.
-    const legacyPhoneLogins = {
-      '79911124353': 'nasral08.16@gmail.com',
-      '79911116922': 'ladygoadmin@gmail.com',
-    };
-    const authEmail = register || !isPhoneMode
-      ? normalizedEmail
-      : (legacyPhoneLogins[phoneDigits] || 'phone-' + phoneDigits + '@auth.ladygo.app');
+
     setBusy(true);
     setAuthFinalizing(true);
     try {
-      const result = register
-        ? await supabase.auth.signUp({ email: authEmail, password, options: { data: { phone: phoneDigits, legal_terms_version: LEGAL_TERMS_VERSION, legal_privacy_version: LEGAL_PRIVACY_VERSION, legal_accepted_at: new Date().toISOString(), legal_platform: Platform.OS, legal_app_version: Constants.expoConfig?.version || null } } })
-        : await supabase.auth.signInWithPassword({ email: authEmail, password });
-      if (result.error) throw result.error;
-      if (!register && result.data?.session?.user?.id) {
-        // Login is already successful. Record the current consent in the
-        // background; a secondary audit write must never sign the user out.
+      let authData;
+      if (register) {
+        const result = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: {
+            data: {
+              phone: phoneDigits,
+              legal_terms_version: LEGAL_TERMS_VERSION,
+              legal_privacy_version: LEGAL_PRIVACY_VERSION,
+              legal_accepted_at: new Date().toISOString(),
+              legal_platform: Platform.OS,
+              legal_app_version: Constants.expoConfig?.version || null
+            }
+          }
+        });
+        if (result.error) throw result.error;
+        authData = result.data;
+      } else {
+        const loginResult = await supabase.functions.invoke('phone-password-login', {
+          body: { phone: '+7' + phoneDigits, password }
+        });
+        if (loginResult.error) {
+          let serverMessage = '';
+          try {
+            const response = loginResult.error.context;
+            const payload = response?.clone ? await response.clone().json() : null;
+            serverMessage = typeof payload?.error === 'string' ? payload.error : '';
+          } catch (_) {}
+          throw new Error(serverMessage || 'Не удалось войти по номеру и паролю. Проверь данные и подключение к интернету.');
+        }
+        if (!loginResult.data?.access_token || !loginResult.data?.refresh_token) {
+          throw new Error('Сервис входа вернул неполный ответ. Повтори попытку.');
+        }
+        const restored = await supabase.auth.setSession({
+          access_token: loginResult.data.access_token,
+          refresh_token: loginResult.data.refresh_token
+        });
+        if (restored.error) throw restored.error;
+        authData = restored.data;
+      }
+
+      if (!register && authData?.session?.user?.id) {
+        // Login is already successful. Record current consent in the background;
+        // a secondary audit write must never sign the user out.
         void Promise.resolve()
           .then(() => supabase.from('user_legal_acceptances').insert({
-            user_id: result.data.session.user.id,
+            user_id: authData.session.user.id,
             terms_version: LEGAL_TERMS_VERSION,
             privacy_version: LEGAL_PRIVACY_VERSION,
             platform: Platform.OS,
@@ -2980,13 +3007,18 @@ export default function LadyGoApp() {
             console.warn('LadyGo legal acceptance record was not synchronized:', consentError?.message || consentError);
           });
       }
-      if (register && !result.data.session) {
-        Alert.alert('Регистрация создана', 'Проверь настройки подтверждения email на сервере LadyGo. Если подтверждение включено, аккаунт потребуется подтвердить по письму перед первым входом.');
+      if (register && !authData?.session) {
+        Alert.alert('Регистрация создана', 'Проверь почту и подтверди адрес, если сервер запросил подтверждение email.');
       }
       setLegalAccepted(false);
       setLegalExpanded(false);
-    } catch (e) { Alert.alert(register ? 'Не удалось создать аккаунт' : 'Не удалось войти', translateError(e)); }
-    finally { setBusy(false); setAuthFinalizing(false); }
+      setShowRecoveryEmail(false);
+    } catch (e) {
+      Alert.alert(register ? 'Не удалось создать аккаунт' : 'Не удалось войти', translateError(e));
+    } finally {
+      setBusy(false);
+      setAuthFinalizing(false);
+    }
   };
 
   const locate = async ({ silent = false } = {}) => {
@@ -3548,27 +3580,26 @@ export default function LadyGoApp() {
     <View style={st.authCard}><Text style={st.heading}>{register ? 'Создать аккаунт' : 'С возвращением'}</Text>
       {register ? <>
         <View style={{ gap: 7 }}>
-        <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
-        <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
-          <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
-          <View style={{ width: 1, height: 26, backgroundColor: P.line }}/>
-          <TextInput
-            value={phoneDigitsInput}
-            onChangeText={value => setPhoneDigitsInput(normalizeRussianNationalPhone(value))}
-            placeholder="(900) 000-00-00"
-            placeholderTextColor="#9AA19B"
-            keyboardType="phone-pad"
-            textContentType="telephoneNumber"
-            autoComplete="tel-national"
-            maxLength={24}
-            style={{ flex: 1, minHeight: 48, color: P.ink, fontSize: 15, paddingVertical: 8 }}
-          />
+          <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
+          <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
+            <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
+            <View style={{ width: 1, height: 26, backgroundColor: P.line }}/>
+            <TextInput
+              value={phoneDigitsInput}
+              onChangeText={value => setPhoneDigitsInput(normalizeRussianNationalPhone(value))}
+              placeholder="(900) 000-00-00"
+              placeholderTextColor="#9AA19B"
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel-national"
+              maxLength={24}
+              style={{ flex: 1, minHeight: 48, color: P.ink, fontSize: 15, paddingVertical: 8 }}
+            />
+          </View>
         </View>
-      </View>
-        <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Email для восстановления пароля</Text>
         <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>
-        <Text style={{ color: P.muted, fontSize: 11, lineHeight: 16 }}>Укажи действующий email. При обычной регистрации и входе код не запрашивается; письмо понадобится только для сброса пароля.</Text>
-      </> : authMode === 'phone' ? <View style={{ gap: 7 }}>
+        <Text style={{ color: P.muted, fontSize: 11, lineHeight: 16 }}>Email нужен для восстановления пароля. При входе его вводить не потребуется.</Text>
+      </> : <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
         <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
           <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
@@ -3585,10 +3616,22 @@ export default function LadyGoApp() {
             style={{ flex: 1, minHeight: 48, color: P.ink, fontSize: 15, paddingVertical: 8 }}
           />
         </View>
-      </View> : <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>}
+      </View>}
       <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry textContentType="password"/>
-      {!register && authMode === 'phone' && <TouchableOpacity onPress={openPhonePasswordRecovery} disabled={busy} style={{alignSelf:'flex-end',paddingVertical:5}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Сброс пароля по email</Text></TouchableOpacity>}
-      {!register && authMode === 'email' && <TouchableOpacity onPress={sendPasswordRecovery} disabled={busy} style={{alignSelf:'flex-end',paddingVertical:5}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Забыли пароль?</Text></TouchableOpacity>}
+      {!register && <View style={{ gap: 8 }}>
+        <TouchableOpacity onPress={openPhonePasswordRecovery} disabled={busy} style={{ alignSelf: 'flex-end', paddingVertical: 5 }}>
+          <Text style={{ color: P.green, fontSize: 12, fontWeight: '800' }}>Забыли пароль?</Text>
+        </TouchableOpacity>
+        {showRecoveryEmail && <>
+          <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Email для сброса пароля" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>
+          <TouchableOpacity style={[st.primaryBtn, busy && st.disabled]} onPress={sendPasswordRecovery} disabled={busy}>
+            <Text style={st.primaryText}>{busy ? 'Отправляем…' : 'Отправить ссылку для сброса'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setShowRecoveryEmail(false); setEmail(''); Keyboard.dismiss(); }} disabled={busy} style={{ alignSelf: 'center', paddingVertical: 4 }}>
+            <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Отмена</Text>
+          </TouchableOpacity>
+        </>}
+      </View>}
       <TouchableOpacity onPress={() => setLegalAccepted(value => !value)} activeOpacity={0.8} accessibilityRole="checkbox" accessibilityState={{ checked: legalAccepted }} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:10}}>
         <View style={{width:22,height:22,borderRadius:6,borderWidth:1.5,borderColor:legalAccepted?P.green:'#AAB5AC',backgroundColor:legalAccepted?P.green:'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>{legalAccepted?'✓':''}</Text></View>
         <Text style={{flex:1,color:P.ink,fontSize:12,lineHeight:18}}>Я принимаю условия поездки и политику конфиденциальности LadyGo.</Text>
@@ -3607,8 +3650,7 @@ export default function LadyGoApp() {
         </ScrollView>
       </View>}
       <TouchableOpacity style={[st.primaryBtn,!legalAccepted&&st.disabled]} onPress={signIn} disabled={busy||!legalAccepted}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      {!register && <TouchableOpacity onPress={() => { setAuthMode(mode => mode === 'phone' ? 'email' : 'phone'); Keyboard.dismiss(); }}><Text style={st.switchText}>{authMode === 'phone' ? 'Войти по email' : 'Войти по номеру телефона (старые аккаунты)'}</Text></TouchableOpacity>}
-      <TouchableOpacity onPress={() => { setRegister(value => !value); setAuthMode('email'); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => { setRegister(value => !value); setShowRecoveryEmail(false); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
     </ScrollView>
