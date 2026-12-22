@@ -21,6 +21,7 @@ const driverFareAndEarningsMigration = readFileSync(new URL('../supabase/migrati
 const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/20261214210000_ladygo_hide_driver_fare_until_completion.sql', import.meta.url), 'utf8');
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
+const phonePasswordLogin = readFileSync(new URL('../supabase/functions/phone-password-login/index.ts', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare-workers/ladygo-api/worker.js', import.meta.url), 'utf8');
 const envFile = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
@@ -98,9 +99,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.43', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 2000000007, 'Android versionCode supports in-place updates from legacy installs');
-assert.equal(packageJson.version, '1.17.43', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.44', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 2000000008, 'Android versionCode supports in-place updates from legacy installs');
+assert.equal(packageJson.version, '1.17.44', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -215,7 +216,10 @@ assert.ok(!app.includes('Точка на карте ('), 'Address fields never s
 assert.ok(app.includes('yandexSuggest') && app.includes('.slice(0, 10)'), 'Yandex address suggestions are bounded to ten native results');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
-assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("authMode === 'phone'"), 'Phone screen uses a fixed +7 prefix and the requested Russian national mask placeholder');
+assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("supabase.functions.invoke('phone-password-login'") && !app.includes("authMode === 'phone'"), 'Login uses phone and password only; email is reserved for registration and recovery');
+assert.ok(app.includes('setShowRecoveryEmail(true)') && app.includes('Email для сброса пароля') && app.includes('resetPasswordForEmail'), 'Password recovery requests email only after the user taps Forgot password');
+assert.ok(phonePasswordLogin.includes('SUPABASE_SERVICE_ROLE_KEY') && phonePasswordLogin.includes('auth.admin.getUserById') && phonePasswordLogin.includes('signInWithPassword') && !phonePasswordLogin.includes('service_role') === false, 'Phone login resolves legacy email identities server-side and returns only the authenticated session');
+assert.ok(app.includes('ladyGoLocationTaskInFlight') && app.includes('timeInterval: 20000') && app.includes("AppState.currentState === 'active'") && app.includes('}, 15000);'), 'Background GPS and driver polling are throttled to reduce runaway network work and ANRs');
 assert.ok(app.includes("replace(/\\D/g, '')"), 'Phone input strips formatting characters before normalization');
 assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
 assert.ok(app.includes('latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180'), 'Saved place coordinates are validated before saving and use');
@@ -277,8 +281,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.43', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 2000000007, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
+assert.equal(config.expo.version, '1.17.44', 'Android app version includes the server schema and photo fixes');
+assert.equal(config.expo.android.versionCode, 2000000008, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
