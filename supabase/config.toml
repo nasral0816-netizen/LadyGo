@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.send-driver-offer-push]
 verify_jwt = false
+
+[functions.phone-password-login]
+verify_jwt = false
