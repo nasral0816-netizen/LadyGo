@@ -55,6 +55,11 @@ const fetchWithTimeout = async (input, init = {}) => {
   // remaining official gateways when one route times out or returns 5xx.
   const safePhonePasswordLogin = method === 'POST'
     && /\/functions\/v1\/phone-password-login(?:\?|$)/i.test(requestUrl);
+  // Auth signup is idempotent for a normalized email: Auth will return the
+  // existing-account response rather than create a second user. Allow only
+  // this Auth endpoint to fail over; all business mutations stay single-route.
+  const safeSignUp = method === 'POST'
+    && /\/auth\/v1\/signup(?:\?|$)/i.test(requestUrl);
   const rpcMatch = method === 'POST'
     ? requestUrl.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)(?:\?|$)/i)
     : null;
@@ -72,7 +77,7 @@ const fetchWithTimeout = async (input, init = {}) => {
     ? SAFE_READ_FUNCTION_ACTIONS.get(functionMatch[1].toLowerCase())
     : null;
   const safeReadFunction = Boolean(allowedFunctionActions && allowedFunctionActions.has(functionAction));
-  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safePhonePasswordLogin || safeReadRpc || safeReadFunction;
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safePhonePasswordLogin || safeSignUp || safeReadRpc || safeReadFunction;
   const targets = getSupabaseRequestTargets(requestUrl, retryable);
   const externalSignal = init?.signal || (isRequest ? input.signal : null);
   const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl)
