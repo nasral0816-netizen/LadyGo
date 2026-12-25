@@ -108,8 +108,8 @@ Deno.serve(async (req: Request) => {
     const matchingProfiles = (profiles || [])
       .filter((profile: any) => normalizeRussianPhone(profile.phone) === phoneDigits)
       .sort((a: any, b: any) =>
-        String(a.created_at || "").localeCompare(String(b.created_at || ""))
-        || profilePriority(b) - profilePriority(a)
+        profilePriority(b) - profilePriority(a)
+        || String(a.created_at || "").localeCompare(String(b.created_at || ""))
         || String(a.id).localeCompare(String(b.id))
       );
 
