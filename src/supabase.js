@@ -16,7 +16,7 @@ const SUPABASE_BACKUP_BASE_URLS = [
   'https://itlzvcklnxznrtaqjttc.supabase.co'
 ];
 const SUPABASE_API_BASE_URLS = [...new Set([SUPABASE_URL, ...SUPABASE_BACKUP_BASE_URLS])];
-const SUPABASE_REQUEST_TIMEOUT_MS = 12000;
+const SUPABASE_REQUEST_TIMEOUT_MS = 25000;
 const SUPABASE_STORAGE_TIMEOUT_MS = 45000;
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 500, 502, 503, 504, 520, 522, 523, 524]);
 // These POST RPCs are read-only operations. Mutating RPCs and all other writes
@@ -51,6 +51,10 @@ const fetchWithTimeout = async (input, init = {}) => {
   const requestUrl = String(isRequest ? input.url : input?.url || input || '');
   const safePasswordLogin = method === 'POST'
     && /\/auth\/v1\/token\?grant_type=password(?:&|$)/i.test(requestUrl);
+  // Phone login is a read-only authentication exchange. Retry it through the
+  // remaining official gateways when one route times out or returns 5xx.
+  const safePhonePasswordLogin = method === 'POST'
+    && /\/functions\/v1\/phone-password-login(?:\?|$)/i.test(requestUrl);
   const rpcMatch = method === 'POST'
     ? requestUrl.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)(?:\?|$)/i)
     : null;
@@ -68,7 +72,7 @@ const fetchWithTimeout = async (input, init = {}) => {
     ? SAFE_READ_FUNCTION_ACTIONS.get(functionMatch[1].toLowerCase())
     : null;
   const safeReadFunction = Boolean(allowedFunctionActions && allowedFunctionActions.has(functionAction));
-  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safeReadRpc || safeReadFunction;
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method) || safePasswordLogin || safePhonePasswordLogin || safeReadRpc || safeReadFunction;
   const targets = getSupabaseRequestTargets(requestUrl, retryable);
   const externalSignal = init?.signal || (isRequest ? input.signal : null);
   const timeoutMs = /\/storage\/v1\/object(?:\/|$)/.test(requestUrl)
