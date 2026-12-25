@@ -99,13 +99,13 @@ jobs:
           fi
 
       - name: Open a single alert issue when DNS or HTTPS fails
-        if: steps.check.outputs.failed == '1'
+        if: always() && steps.check.outputs.failed == '1'
         uses: actions/github-script@v7
         with:
           script: |
             const title = "LadyGo website DNS/HTTPS health alert";
             const { owner, repo } = context.repo;
-            const report = `${{ steps.check.outputs.report }}`;
+            const report = ${{ toJSON(steps.check.outputs.report) }};
             const { data: issues } = await github.rest.issues.listForRepo({
               owner, repo, state: "open", per_page: 100
             });
