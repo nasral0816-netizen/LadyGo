@@ -336,6 +336,7 @@ const translateError = error => {
   if (/invalid otp|otp.*expired|token has expired|invalid token/.test(message)) return 'Код неверный или устарел. Запросите новый SMS-код.';
   if (/email not confirmed/.test(message)) return 'Подтверди адрес электронной почты по ссылке в письме.';
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
+  if (/этот номер уже привязан к существующему аккаунту|для этого номера найдено несколько старых аккаунтов/.test(message)) return 'Этот номер уже связан с аккаунтом LadyGo. Войди в существующий аккаунт по номеру и паролю.';
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
   if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
