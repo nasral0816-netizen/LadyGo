@@ -56,7 +56,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check --node-modules-dir=auto supabase/functions/pricing-service/index.ts supabase/functions/send-driver-offer-push/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/pricing-service/index.ts supabase/functions/send-driver-offer-push/index.ts supabase/functions/phone-password-login/index.ts
       - name: Run LadyGo static smoke tests
         run: npm run test:smoke
       - name: Validate Expo config
