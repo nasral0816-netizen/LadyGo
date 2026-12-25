@@ -4,7 +4,7 @@ const ALLOWED = /^\/(?:auth|rest|storage|functions|realtime)\/v1(?:\/|$)/;
 const ALLOW_HEADERS = "authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range, x-upsert, if-none-match, if-modified-since, cache-control, x-requested-with";
 // Browser access is limited to the official LadyGo Pages origin. Native app
 // requests without an Origin header continue to use Supabase JWT/RLS controls.
-const ALLOWED_ORIGINS = new Set(["https://ladygo.pages.dev"]);
+const ALLOWED_ORIGINS = new Set(["https://ladygo.pages.dev", "https://ladygo-kav.ru", "https://www.ladygo-kav.ru"]);
 function cors(origin) {
   const headers = {
     "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
