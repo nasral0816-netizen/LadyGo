@@ -5,8 +5,13 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "style.css"
+      - "privacy.html"
       - "CNAME"
-      - "googlea4d06ea49a.html"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "favicon.svg"
+      - "og-cover.svg"
       - ".github/workflows/ladygo-site-health.yml"
   schedule:
     - cron: "17 */6 * * *"
@@ -20,7 +25,7 @@ jobs:
   health:
     runs-on: ubuntu-latest
     steps:
-      - name: Diagnose authoritative DNS, TLS certificate and served page
+      - name: Diagnose DNS, certificates, redirects, page assets and APK download
         id: check
         shell: bash
         run: |
@@ -31,73 +36,102 @@ jobs:
           fail() { FAILED=1; add_report "FAIL: $1"; }
           pass() { add_report "OK: $1"; }
 
+          EXPECTED_A=$'185.199.108.153\n185.199.109.153\n185.199.110.153\n185.199.111.153'
+          EXPECTED_AAAA=$'2606:50c0:8000::153\n2606:50c0:8001::153\n2606:50c0:8002::153\n2606:50c0:8003::153'
           NS="$(dig +short NS ladygo-kav.ru | sed 's/\.$//' | sort -u)"
           add_report "AUTHORITATIVE NAMESERVERS: ${NS:-<none>}"
+
           for resolver in 1.1.1.1 8.8.8.8; do
-            add_report "DNS via $resolver — A: $(dig +short @"$resolver" A ladygo-kav.ru | sort -u | tr '\n' ' ')"
-            add_report "DNS via $resolver — AAAA: $(dig +short @"$resolver" AAAA ladygo-kav.ru | sort -u | tr '\n' ' ')"
+            ACTUAL_A="$(dig +short @"$resolver" A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
+            ACTUAL_AAAA="$(dig +short @"$resolver" AAAA ladygo-kav.ru | sort -u)"
+            add_report "DNS via $resolver — A: ${ACTUAL_A:-<none>}"
+            add_report "DNS via $resolver — AAAA: ${ACTUAL_AAAA:-<none>}"
+            if [ "$ACTUAL_A" != "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then fail "$resolver has unexpected apex A records."; fi
+            if [ "$ACTUAL_AAAA" != "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then fail "$resolver has unexpected apex AAAA records."; fi
           done
-          if [ -n "$NS" ]; then
-            for ns in $NS; do
-              add_report "AUTHORITATIVE $ns — A: $(dig +short @"$ns" A ladygo-kav.ru | sort -u | tr '\n' ' ')"
-              add_report "AUTHORITATIVE $ns — AAAA: $(dig +short @"$ns" AAAA ladygo-kav.ru | sort -u | tr '\n' ' ')"
-            done
-          fi
 
-          EXPECTED_A=$'185.199.108.153\n185.199.109.153\n185.199.110.153\n185.199.111.153'
-          ACTUAL_A="$(dig +short A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
-          if [ "$ACTUAL_A" = "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then
-            pass "A records match all four GitHub Pages IPv4 addresses."
-          else
-            fail "A records do not match GitHub Pages: ${ACTUAL_A:-<none>}."
-          fi
-
-          EXPECTED_AAAA=$'2606:50c0:8000::153\n2606:50c0:8001::153\n2606:50c0:8002::153\n2606:50c0:8003::153'
-          ACTUAL_AAAA="$(dig +short AAAA ladygo-kav.ru | sort -u)"
-          if [ -z "$ACTUAL_AAAA" ]; then
-            pass "No AAAA records are published."
-          elif [ "$ACTUAL_AAAA" = "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then
-            pass "AAAA records match GitHub Pages IPv6 addresses."
-          else
-            fail "Unexpected AAAA records: ${ACTUAL_AAAA//$'\n'/ }."
-          fi
-
-          CAA="$(dig +short CAA ladygo-kav.ru)"
-          if [ -z "$CAA" ]; then
-            pass "No restrictive CAA record found."
-          elif printf '%s\n' "$CAA" | grep -qi 'letsencrypt\.org'; then
-            pass "CAA records permit Let's Encrypt."
-          else
-            fail "CAA records do not permit letsencrypt.org: ${CAA//$'\n'/ }."
-          fi
+          if [ -z "$NS" ]; then fail "No authoritative DNS nameservers were found."; fi
+          for ns in $NS; do
+            AUTH_A="$(dig +short @"$ns" A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
+            AUTH_AAAA="$(dig +short @"$ns" AAAA ladygo-kav.ru | sort -u)"
+            add_report "AUTHORITATIVE $ns — A: ${AUTH_A:-<none>}"
+            add_report "AUTHORITATIVE $ns — AAAA: ${AUTH_AAAA:-<none>}"
+            if [ "$AUTH_A" != "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then fail "$ns returns unexpected A records."; fi
+            if [ "$AUTH_AAAA" != "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then fail "$ns returns unexpected AAAA records."; fi
+          done
 
           WWW_CNAME="$(dig +short CNAME www.ladygo-kav.ru | sed 's/\.$//')"
           add_report "WWW CNAME: ${WWW_CNAME:-<none>}"
+          if [ "$WWW_CNAME" != "nasral0816-netizen.github.io" ]; then fail "www CNAME does not point to nasral0816-netizen.github.io."; fi
 
-          HTTPS_OUTPUT="$(curl -sS --max-time 25 -D /tmp/ladygo-headers.txt -o /tmp/ladygo-home.html -w '%{http_code} %{remote_ip}' https://ladygo-kav.ru/ 2>&1)"
-          CURL_CODE=$?
-          add_report "HTTPS RESPONSE: exit=$CURL_CODE result=$HTTPS_OUTPUT"
-          if [ -f /tmp/ladygo-headers.txt ]; then
-            add_report "HTTPS HEADERS: $(tr '\n' ' ' < /tmp/ladygo-headers.txt | cut -c1-1200)"
-          fi
-          if [ "$CURL_CODE" -eq 0 ]; then
-            if grep -qi 'parked\|domain.*park' /tmp/ladygo-home.html; then
-              fail "HTTPS serves a Timeweb/domain parking page, not the LadyGo website."
-            elif grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then
-              pass "Expected LadyGo download page is served over HTTPS."
-            else
-              fail "HTTPS responds, but the page is not the expected LadyGo download page."
-            fi
+          CAA="$(dig +short CAA ladygo-kav.ru)"
+          add_report "CAA: ${CAA:-<none>}"
+          if [ -n "$CAA" ] && ! printf '%s\n' "$CAA" | grep -qi 'letsencrypt\.org'; then
+            fail "CAA records do not permit Let's Encrypt."
           else
-            fail "HTTPS TLS validation or request failed: $HTTPS_OUTPUT."
+            pass "CAA does not block the GitHub Pages certificate issuer."
           fi
 
-          HTTP_OUTPUT="$(curl -sS --max-time 15 -D /tmp/ladygo-http-headers.txt -o /tmp/ladygo-http.html -w '%{http_code} %{remote_ip} %{redirect_url}' http://ladygo-kav.ru/ 2>&1)"
-          add_report "HTTP RESPONSE: $HTTP_OUTPUT"
-          add_report "HTTP HEADERS: $(tr '\n' ' ' < /tmp/ladygo-http-headers.txt 2>/dev/null | cut -c1-1200)"
-          if grep -qi 'parked\|domain.*park' /tmp/ladygo-http.html 2>/dev/null; then
-            add_report "HTTP BODY: Timeweb/domain parking page detected."
+          HTTPS_OUTPUT="$(curl -sS --max-time 30 -D /tmp/ladygo-https-headers.txt -o /tmp/ladygo-home.html -w '%{http_code}|%{remote_ip}|%{url_effective}' https://ladygo-kav.ru/ 2>&1)"
+          HTTPS_CODE=$?
+          add_report "APEX HTTPS: exit=$HTTPS_CODE result=$HTTPS_OUTPUT"
+          if [ "$HTTPS_CODE" -eq 0 ] && printf '%s' "$HTTPS_OUTPUT" | grep -q '^200|'; then
+            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then pass "Apex serves the expected LadyGo page with a valid TLS certificate."; else fail "Apex HTTPS page title/content is not the expected LadyGo page."; fi
+          else
+            fail "Apex HTTPS request or certificate validation failed: $HTTPS_OUTPUT."
           fi
+
+          CERT_INFO="$(echo | openssl s_client -servername ladygo-kav.ru -connect ladygo-kav.ru:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName 2>&1)"
+          add_report "APEX CERTIFICATE: ${CERT_INFO:-<certificate details unavailable>}"
+          if printf '%s' "$CERT_INFO" | grep -q 'DNS:ladygo-kav.ru'; then pass "TLS certificate SAN includes ladygo-kav.ru."; else fail "TLS certificate SAN does not confirm ladygo-kav.ru."; fi
+
+          WWW_OUTPUT="$(curl -sS -L --max-redirs 5 --max-time 40 -o /tmp/ladygo-www.html -w '%{http_code}|%{url_effective}' https://www.ladygo-kav.ru/ 2>&1)"
+          WWW_CODE=$?
+          add_report "WWW HTTPS: exit=$WWW_CODE result=$WWW_OUTPUT"
+          if [ "$WWW_CODE" -eq 0 ] && printf '%s' "$WWW_OUTPUT" | grep -q '^200|https://'; then
+            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-www.html; then pass "www HTTPS serves the LadyGo site with a valid certificate."; else fail "www resolves but does not serve the LadyGo page."; fi
+          else
+            fail "www HTTPS request, redirect, or certificate failed: $WWW_OUTPUT."
+          fi
+
+          HTTP_OUTPUT="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}|%{redirect_url}' http://ladygo-kav.ru/ 2>&1)"
+          add_report "APEX HTTP REDIRECT: $HTTP_OUTPUT"
+          if printf '%s' "$HTTP_OUTPUT" | grep -Eq '^(301|302|307|308)\|https://ladygo-kav\.ru/'; then
+            pass "HTTP redirects to HTTPS."
+          else
+            fail "HTTP does not redirect directly to the HTTPS apex domain."
+          fi
+
+          for path in /style.css /favicon.svg /og-cover.svg /privacy.html /robots.txt /sitemap.xml; do
+            CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://ladygo-kav.ru$path" 2>&1)"
+            add_report "ASSET $path: $CODE"
+            if [ "$CODE" = "200" ]; then pass "$path loads over HTTPS."; else fail "$path returned $CODE."; fi
+          done
+
+          if grep -Eqi 'itlzvcklnxznrtaqjttc\.supabase\.co/functions/v1/ladygo-apk-download' /tmp/ladygo-home.html; then
+            fail "Published page still references the removed Supabase APK download function."
+          else
+            pass "Published page has no obsolete Supabase APK download dependency."
+          fi
+          if grep -q 'https://github.com/nasral0816-netizen/LadyGo/releases/download/v1.17.44/LadyGo.apk' /tmp/ladygo-home.html; then
+            pass "Published page points to the official v1.17.44 APK asset."
+          else
+            fail "Published page does not contain the expected official APK link."
+          fi
+
+          APK_URL="https://github.com/nasral0816-netizen/LadyGo/releases/download/v1.17.44/LadyGo.apk"
+          APK_OUTPUT="$(curl -sS -I -L --max-redirs 8 --max-time 60 -o /dev/null -w '%{http_code}|%{content_type}|%{url_effective}' "$APK_URL" 2>&1)"
+          APK_CODE=$?
+          add_report "APK HEAD: exit=$APK_CODE result=$APK_OUTPUT"
+          if [ "$APK_CODE" -eq 0 ] && printf '%s' "$APK_OUTPUT" | grep -q '^200|'; then
+            pass "Official APK asset responds successfully through the GitHub redirect."
+          else
+            fail "Official APK asset is not reachable: $APK_OUTPUT."
+          fi
+
+          MOBILE_CODE="$(curl -sS --max-time 25 -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' -o /tmp/ladygo-mobile.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
+          add_report "ANDROID USER-AGENT: $MOBILE_CODE"
+          if [ "$MOBILE_CODE" = "200" ] && grep -q '<title>Скачать LadyGo' /tmp/ladygo-mobile.html; then pass "Android mobile user-agent receives the expected page."; else fail "Android mobile user-agent check failed."; fi
 
           printf '%s' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           {
@@ -108,7 +142,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           if [ "$FAILED" -ne 0 ]; then exit 1; fi
 
-      - name: Open a single alert issue when DNS or HTTPS fails
+      - name: Open or update one alert issue when a check fails
         if: always() && steps.check.outputs.failed == '1'
         uses: actions/github-script@v7
         with:
@@ -123,16 +157,16 @@ jobs:
             if (issue) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number: issue.number,
-                body: "Updated DNS/TLS diagnostic:\n\n" + report
+                body: "Updated site diagnostic:\n\n" + report
               });
             } else {
               await github.rest.issues.create({
                 owner, repo, title,
-                body: "Automated site diagnostics:\n\n" + report
+                body: "Automated site diagnostic:\n\n" + report
               });
             }
 
-      - name: Close the alert after recovery
+      - name: Close the alert after all checks recover
         if: success() && steps.check.outputs.failed == '0'
         uses: actions/github-script@v7
         with:
@@ -146,7 +180,7 @@ jobs:
             if (issue) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number: issue.number,
-                body: "Automated check passed: DNS and HTTPS have recovered."
+                body: "All automated DNS, TLS, redirects, page assets, Android user-agent and APK checks passed."
               });
               await github.rest.issues.update({
                 owner, repo, issue_number: issue.number, state: "closed"
