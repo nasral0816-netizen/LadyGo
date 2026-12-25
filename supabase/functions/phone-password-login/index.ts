@@ -22,6 +22,16 @@ const normalizeRussianPhone = (value: unknown) => {
   return digits.length === 10 ? digits : "";
 };
 
+// Prefer the established profile when old data contains duplicate phone rows.
+// Password validation is still performed by Supabase Auth for the selected
+// account; no password is read from the database or stored by this function.
+const profilePriority = (profile: any) => {
+  if (profile?.is_super_admin === true) return 300;
+  if (profile?.role === "admin") return 200;
+  if (profile?.role === "driver") return 100;
+  return 0;
+};
+
 const attempts = new Map<string, { count: number; resetAt: number }>();
 const MAX_ATTEMPTS = 8;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -85,74 +95,65 @@ Deno.serve(async (req: Request) => {
   });
 
   try {
-    // Older LadyGo accounts saved the phone in profiles.phone and user metadata,
-    // while Supabase Auth still used email/password. Resolve those accounts only
-    // on the server and never send the email address back to the app.
+    // All candidate lookup stays on the server. Phone numbers are normalized
+    // before comparing, so +7, 7, 8 and national 10-digit formats are equal.
     const { data: profiles, error: profileError } = await service
       .from("profiles")
-      .select("id, phone")
+      .select("id, phone, role, is_super_admin, created_at")
       .not("phone", "is", null)
       .range(0, 1999);
 
     if (profileError) throw profileError;
 
-    const matchingIds = [...new Set((profiles || [])
+    const matchingProfiles = (profiles || [])
       .filter((profile: any) => normalizeRussianPhone(profile.phone) === phoneDigits)
-      .map((profile: any) => String(profile.id)))];
+      .sort((a: any, b: any) =>
+        profilePriority(b) - profilePriority(a)
+        || String(a.created_at || "").localeCompare(String(b.created_at || ""))
+        || String(a.id).localeCompare(String(b.id))
+      );
 
-    if (matchingIds.length > 12) {
-      return json({ error: "Не удалось однозначно определить аккаунт. Обратитесь в поддержку." }, 409);
+    if (matchingProfiles.length > 12) {
+      return json({ error: "Слишком много старых профилей с этим номером. Обратитесь в поддержку." }, 409);
     }
 
-    const matchedUsers: any[] = [];
-    for (const userId of matchingIds) {
-      const { data: userResult, error: userError } = await service.auth.admin.getUserById(userId);
-      if (!userError && userResult?.user) matchedUsers.push(userResult.user);
-    }
+    // Test candidates in a deterministic order and stop at the first correct
+    // password. This removes the old false ambiguity error when duplicate
+    // profiles share a phone, without merging or deleting any user's data.
+    for (const profile of matchingProfiles) {
+      const { data: userResult, error: userError } = await service.auth.admin.getUserById(String(profile.id));
+      if (userError || !userResult?.user) continue;
 
-    // If Supabase already has a verified phone identity for this number, it is
-    // authoritative. Never fall through to a different legacy account sharing
-    // the same profile phone number.
-    const phoneIdentityUsers = matchedUsers.filter(
-      (user: any) => normalizeRussianPhone(user.phone) === phoneDigits
-    );
-    const targetUsers = phoneIdentityUsers.length ? phoneIdentityUsers : matchedUsers;
-    const validSessions: any[] = [];
+      const user = userResult.user;
+      let session = null;
 
-    for (const user of targetUsers) {
-      if (!user.email) continue;
-      const candidate = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      });
-      const { data, error } = await candidate.auth.signInWithPassword({
-        email: user.email,
-        password,
-      });
-      if (!error && data?.session) validSessions.push(data.session);
-      if (validSessions.length > 1) break;
-    }
+      if (user.email) {
+        const candidate = createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        const { data, error } = await candidate.auth.signInWithPassword({
+          email: user.email,
+          password,
+        });
+        if (!error && data?.session) session = data.session;
+      }
 
-    if (validSessions.length === 1) {
-      attempts.delete(rateKey);
-      return json(sessionPayload(validSessions[0]));
-    }
+      // Support genuine phone-only Auth users too. Do not retry the same
+      // phone identity for old email-backed profiles with no valid password.
+      if (!session && !user.email && normalizeRussianPhone(user.phone) === phoneDigits) {
+        const phoneClient = createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        const { data, error } = await phoneClient.auth.signInWithPassword({
+          phone: "+7" + phoneDigits,
+          password,
+        });
+        if (!error && data?.session) session = data.session;
+      }
 
-    if (validSessions.length > 1) {
-      return json({ error: "Этот номер связан с несколькими аккаунтами. Для защиты данных обратитесь в поддержку." }, 409);
-    }
-
-    // Phone-only Supabase identities may not have an email address.
-    if (phoneIdentityUsers.length === 1 && !phoneIdentityUsers[0].email) {
-      const phoneClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      });
-      const { data, error } = await phoneClient.auth.signInWithPassword({
-        phone: "+7" + phoneDigits,
-        password,
-      });
-      if (!error && data?.session) {
+      if (session) {
         attempts.delete(rateKey);
-        return json(sessionPayload(data.session));
+        return json(sessionPayload(session));
       }
     }
 
