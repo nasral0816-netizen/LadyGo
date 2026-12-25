@@ -22,6 +22,7 @@ const finalFarePrivacyMigration = readFileSync(new URL('../supabase/migrations/2
 const supabaseConfig = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const supabaseClient = readFileSync(new URL('../src/supabase.js', import.meta.url), 'utf8');
 const phonePasswordLogin = readFileSync(new URL('../supabase/functions/phone-password-login/index.ts', import.meta.url), 'utf8');
+const phoneAccountGuardMigration = readFileSync(new URL('../supabase/migrations/20261225130000_ladygo_unique_phone_account_guard.sql', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare-workers/ladygo-api/worker.js', import.meta.url), 'utf8');
 const envFile = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
@@ -219,6 +220,8 @@ assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes
 assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("supabase.functions.invoke('phone-password-login'") && !app.includes("authMode === 'phone'"), 'Login uses phone and password only; email is reserved for registration and recovery');
 assert.ok(app.includes('setShowRecoveryEmail(true)') && app.includes('Email для сброса пароля') && app.includes('resetPasswordForEmail'), 'Password recovery requests email only after the user taps Forgot password');
 assert.ok(phonePasswordLogin.includes('SUPABASE_SERVICE_ROLE_KEY') && phonePasswordLogin.includes('auth.admin.getUserById') && phonePasswordLogin.includes('signInWithPassword') && !app.includes('SUPABASE_SERVICE_ROLE_KEY'), 'Phone login resolves legacy email identities server-side; the service role key is never shipped in the app');
+assert.ok(phonePasswordLogin.includes('profilePriority') && phonePasswordLogin.includes('is_super_admin') && phonePasswordLogin.includes('stop at the first correct') && !phonePasswordLogin.includes('Этот номер связан с несколькими аккаунтами'), 'Phone login resolves duplicate legacy phone profiles deterministically and authenticates only the first matching account');
+assert.ok(phoneAccountGuardMigration.includes('ladygo_guard_unique_profile_phone') && phoneAccountGuardMigration.includes('ladygo_unique_profile_phone_guard') && phoneAccountGuardMigration.includes('phone_match_count > 1'), 'Database prevents new duplicate phone profiles and refuses ambiguous administrator assignment by phone');
 assert.ok(app.includes('ladyGoLocationTaskInFlight') && app.includes('timeInterval: 20000') && app.includes("AppState.currentState === 'active'") && app.includes('}, 15000);'), 'Background GPS and driver polling are throttled to reduce runaway network work and ANRs');
 assert.ok(app.includes("replace(/\\D/g, '')"), 'Phone input strips formatting characters before normalization');
 assert.ok(app.includes('chooseSavedPlace(place)') && app.includes('saveCurrentPlace'), 'Saved places can be selected as pickup/destination and current locations can be saved');
