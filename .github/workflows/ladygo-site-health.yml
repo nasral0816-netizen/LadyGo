@@ -20,7 +20,7 @@ jobs:
   health:
     runs-on: ubuntu-latest
     steps:
-      - name: Check DNS, TLS certificate and page response
+      - name: Diagnose authoritative DNS, TLS certificate and served page
         id: check
         shell: bash
         run: |
@@ -30,25 +30,38 @@ jobs:
           add_report() { REPORT="${REPORT}$1"$'\n'; }
           fail() { FAILED=1; add_report "FAIL: $1"; }
           pass() { add_report "OK: $1"; }
-          
+
+          NS="$(dig +short NS ladygo-kav.ru | sed 's/\.$//' | sort -u)"
+          add_report "AUTHORITATIVE NAMESERVERS: ${NS:-<none>}"
+          for resolver in 1.1.1.1 8.8.8.8; do
+            add_report "DNS via $resolver — A: $(dig +short @"$resolver" A ladygo-kav.ru | sort -u | tr '\n' ' ')"
+            add_report "DNS via $resolver — AAAA: $(dig +short @"$resolver" AAAA ladygo-kav.ru | sort -u | tr '\n' ' ')"
+          done
+          if [ -n "$NS" ]; then
+            for ns in $NS; do
+              add_report "AUTHORITATIVE $ns — A: $(dig +short @"$ns" A ladygo-kav.ru | sort -u | tr '\n' ' ')"
+              add_report "AUTHORITATIVE $ns — AAAA: $(dig +short @"$ns" AAAA ladygo-kav.ru | sort -u | tr '\n' ' ')"
+            done
+          fi
+
           EXPECTED_A=$'185.199.108.153\n185.199.109.153\n185.199.110.153\n185.199.111.153'
           ACTUAL_A="$(dig +short A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
           if [ "$ACTUAL_A" = "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then
-            pass "A records for ladygo-kav.ru match all four GitHub Pages IPv4 addresses."
+            pass "A records match all four GitHub Pages IPv4 addresses."
           else
-            fail "A records do not match GitHub Pages. Expected: $(printf '%s' "$EXPECTED_A" | tr '\n' ' '); received: ${ACTUAL_A:-<none>}."
+            fail "A records do not match GitHub Pages: ${ACTUAL_A:-<none>}."
           fi
-          
+
           EXPECTED_AAAA=$'2606:50c0:8000::153\n2606:50c0:8001::153\n2606:50c0:8002::153\n2606:50c0:8003::153'
           ACTUAL_AAAA="$(dig +short AAAA ladygo-kav.ru | sort -u)"
           if [ -z "$ACTUAL_AAAA" ]; then
-            pass "No AAAA records are published; IPv4 GitHub Pages routing is configured."
+            pass "No AAAA records are published."
           elif [ "$ACTUAL_AAAA" = "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then
             pass "AAAA records match GitHub Pages IPv6 addresses."
           else
-            fail "Unexpected AAAA records can interfere with GitHub Pages certificate issuance: ${ACTUAL_AAAA//$'\n'/ }."
+            fail "Unexpected AAAA records: ${ACTUAL_AAAA//$'\n'/ }."
           fi
-          
+
           CAA="$(dig +short CAA ladygo-kav.ru)"
           if [ -z "$CAA" ]; then
             pass "No restrictive CAA record found."
@@ -57,36 +70,35 @@ jobs:
           else
             fail "CAA records do not permit letsencrypt.org: ${CAA//$'\n'/ }."
           fi
-          
+
           WWW_CNAME="$(dig +short CNAME www.ladygo-kav.ru | sed 's/\.$//')"
-          if [ "$WWW_CNAME" = "nasral0816-netizen.github.io" ]; then
-            pass "www.ladygo-kav.ru points to nasral0816-netizen.github.io."
-          elif [ -z "$WWW_CNAME" ]; then
-            add_report "WARN: www.ladygo-kav.ru has no CNAME; the apex domain can still work."
-          else
-            add_report "WARN: www.ladygo-kav.ru points to $WWW_CNAME."
-          fi
-          
-          HTTPS_OUTPUT="$(curl -sS --max-time 25 -o /tmp/ladygo-home.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
+          add_report "WWW CNAME: ${WWW_CNAME:-<none>}"
+
+          HTTPS_OUTPUT="$(curl -sS --max-time 25 -D /tmp/ladygo-headers.txt -o /tmp/ladygo-home.html -w '%{http_code} %{remote_ip}' https://ladygo-kav.ru/ 2>&1)"
           CURL_CODE=$?
-          if [ "$CURL_CODE" -eq 0 ] && [ "$HTTPS_OUTPUT" = "200" ]; then
-            pass "HTTPS certificate validates and homepage returns HTTP 200."
-            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then
-              pass "Expected LadyGo download page content is served."
+          add_report "HTTPS RESPONSE: exit=$CURL_CODE result=$HTTPS_OUTPUT"
+          if [ -f /tmp/ladygo-headers.txt ]; then
+            add_report "HTTPS HEADERS: $(tr '\n' ' ' < /tmp/ladygo-headers.txt | cut -c1-1200)"
+          fi
+          if [ "$CURL_CODE" -eq 0 ]; then
+            if grep -qi 'parked\|domain.*park' /tmp/ladygo-home.html; then
+              fail "HTTPS serves a Timeweb/domain parking page, not the LadyGo website."
+            elif grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then
+              pass "Expected LadyGo download page is served over HTTPS."
             else
-              fail "HTTPS returned a page, but the expected LadyGo title was not found."
+              fail "HTTPS responds, but the page is not the expected LadyGo download page."
             fi
           else
-            fail "HTTPS request failed or returned an unexpected status (curl exit $CURL_CODE, result: $HTTPS_OUTPUT)."
+            fail "HTTPS TLS validation or request failed: $HTTPS_OUTPUT."
           fi
-          
-          HTTP_REDIRECT="$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' http://ladygo-kav.ru/ 2>&1)"
-          if printf '%s' "$HTTP_REDIRECT" | grep -q 'https://ladygo-kav.ru'; then
-            pass "HTTP redirects to HTTPS."
-          else
-            add_report "WARN: HTTP-to-HTTPS redirect not confirmed: $HTTP_REDIRECT."
+
+          HTTP_OUTPUT="$(curl -sS --max-time 15 -D /tmp/ladygo-http-headers.txt -o /tmp/ladygo-http.html -w '%{http_code} %{remote_ip} %{redirect_url}' http://ladygo-kav.ru/ 2>&1)"
+          add_report "HTTP RESPONSE: $HTTP_OUTPUT"
+          add_report "HTTP HEADERS: $(tr '\n' ' ' < /tmp/ladygo-http-headers.txt 2>/dev/null | cut -c1-1200)"
+          if grep -qi 'parked\|domain.*park' /tmp/ladygo-http.html 2>/dev/null; then
+            add_report "HTTP BODY: Timeweb/domain parking page detected."
           fi
-          
+
           printf '%s' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           {
             echo "failed=$FAILED"
@@ -94,9 +106,7 @@ jobs:
             printf '%s\n' "$REPORT"
             echo "LADYGO_REPORT"
           } >> "$GITHUB_OUTPUT"
-          if [ "$FAILED" -ne 0 ]; then
-            exit 1
-          fi
+          if [ "$FAILED" -ne 0 ]; then exit 1; fi
 
       - name: Open a single alert issue when DNS or HTTPS fails
         if: always() && steps.check.outputs.failed == '1'
@@ -109,12 +119,16 @@ jobs:
             const { data: issues } = await github.rest.issues.listForRepo({
               owner, repo, state: "open", per_page: 100
             });
-            if (!issues.some(issue => issue.title === title)) {
+            const issue = issues.find(item => item.title === title);
+            if (issue) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: "Updated DNS/TLS diagnostic:\n\n" + report
+              });
+            } else {
               await github.rest.issues.create({
                 owner, repo, title,
-                body: "The automated site check found a DNS or HTTPS problem.\n\n" +
-                  report +
-                  "\n\nCheck DNS records at the domain registrar and GitHub Pages → Settings → Pages."
+                body: "Automated site diagnostics:\n\n" + report
               });
             }
 
