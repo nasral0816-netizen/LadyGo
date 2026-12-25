@@ -1364,8 +1364,20 @@ export default function LadyGoApp() {
         return true;
       }
 
-      // Back returns to the active trip when one exists; it must never reopen the booking form.
-      if (tab !== 'ride') {
+      // Role-safe navigation: Android Back must never send admins or drivers
+      // into the passenger booking screen.
+      if (profile?.role === 'admin' || profile?.is_super_admin) {
+        if (tab !== 'admin') {
+          setTab('admin');
+          return true;
+        }
+      } else if (profile?.role === 'driver') {
+        if (tab !== 'driver') {
+          setTab('driver');
+          void loadDriverOrders();
+          return true;
+        }
+      } else if (tab !== 'ride') {
         const hasActiveTrip = Boolean(activeOrder && ['new','accepted','arrived','in_progress'].includes(activeOrder.status));
         setTab(hasActiveTrip ? 'orders' : 'ride');
         return true;
@@ -1379,7 +1391,7 @@ export default function LadyGoApp() {
       return true;
     });
     return () => subscription?.remove?.();
-  }, [searchField, tab, activeOrder?.id, activeOrder?.status]);
+  }, [searchField, tab, activeOrder?.id, activeOrder?.status, profile?.role, profile?.is_super_admin, loadDriverOrders]);
 
   useEffect(() => {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
@@ -3256,6 +3268,10 @@ export default function LadyGoApp() {
   }, [pickup, destination, destinationStops, tariff, quoteRefresh]);
 
   const createOrder = async () => {
+    if (profile?.role !== 'passenger' || profile?.is_super_admin) {
+      Alert.alert('Заказ недоступен', 'Создавать пассажирские заказы можно только из аккаунта пассажира.');
+      return;
+    }
     if (!session?.user?.id || !supabase) return;
     if (!pickup || !destination || destinationStops.some(stop => !stop.point || !stop.address)) {
       return Alert.alert('Укажи маршрут', 'Заполни все адреса по порядку и дождись расчёта маршрута.');
@@ -3719,7 +3735,7 @@ export default function LadyGoApp() {
       </TouchableOpacity>}
       <View style={st.headerActions}><TouchableOpacity style={st.headerAction} onPress={() => { setTab('notifications'); loadNotifications(); }} accessibilityRole="button" accessibilityLabel="Уведомления"><LineIcon name="bell" size={23}/></TouchableOpacity><TouchableOpacity style={st.headerAction} onPress={() => setTab('profile')} accessibilityRole="button" accessibilityLabel="Профиль"><LineIcon name="user" size={23}/></TouchableOpacity></View>
     </View>
-    {tab === 'ride' && !passengerHasActiveTrip && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
+    {tab === 'ride' && profile?.role === 'passenger' && !profile?.is_super_admin && !passengerHasActiveTrip && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
       <MapPanel pickup={pickup} destination={destination} destinationStops={destinationStops} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
       <ScrollView ref={scheduleScrollRef} style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:scheduleEnabled?260:20,gap:15}]} keyboardShouldPersistTaps="always" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{alignItems:'center',paddingTop:1,gap:7}}>
