@@ -162,13 +162,23 @@ header{height:72px}
   button.setAttribute('download','LadyGo.apk');
  }
  if(filename)filename.textContent='LadyGo.apk';
- if(version)version.textContent='1.17.44';
- if(date)date.textContent='Последний стабильный релиз LadyGo';
+ if(version)version.textContent='1.17.45';
+ if(date)date.textContent='Последняя стабильная версия LadyGo';
  if(size)size.textContent='Официальный APK · Android';
  if(status)status.textContent='Загрузка APK начинается прямо с сайта LadyGo.';
  if(button)button.addEventListener('click',()=>{
   if(status)status.textContent='Загрузка APK LadyGo начинается прямо с сайта.';
   if(progress)progress.hidden=true;
+ });
+ fetch(directLatest,{method:'HEAD',cache:'no-store'}).then(response=>{
+  if(!response.ok)throw new Error('download unavailable');
+  const release=response.headers.get('x-ladygo-version');
+  const bytes=Number(response.headers.get('content-length')||0);
+  if(release&&version)version.textContent=release.replace(/^v/i,'');
+  if(bytes&&size)size.textContent='Официальный APK · '+(bytes/1048576).toFixed(1).replace('.',',')+' МБ · Android';
+  if(status)status.textContent='Файл готов к прямой загрузке с сайта LadyGo.';
+ }).catch(()=>{
+  if(status)status.textContent='Нажмите «Скачать APK», чтобы начать загрузку. Если сеть временно недоступна, попробуйте ещё раз.';
  });
 })();
 </script>
