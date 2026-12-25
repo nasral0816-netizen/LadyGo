@@ -1374,7 +1374,6 @@ export default function LadyGoApp() {
       } else if (profile?.role === 'driver') {
         if (tab !== 'driver') {
           setTab('driver');
-          void loadDriverOrders();
           return true;
         }
       } else if (tab !== 'ride') {
@@ -1391,7 +1390,7 @@ export default function LadyGoApp() {
       return true;
     });
     return () => subscription?.remove?.();
-  }, [searchField, tab, activeOrder?.id, activeOrder?.status, profile?.role, profile?.is_super_admin, loadDriverOrders]);
+  }, [searchField, tab, activeOrder?.id, activeOrder?.status, profile?.role, profile?.is_super_admin]);
 
   useEffect(() => {
     if (!session?.user?.id || profile?.role !== 'passenger' || !supabase) return;
