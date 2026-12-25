@@ -284,8 +284,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.44', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 2000000008, 'Android version code increments for passenger trip contacts, support calling and scheduled preorders');
+assert.equal(config.expo.version, '1.17.45', 'Android app version includes the server schema and photo fixes');
+assert.equal(config.expo.android.versionCode, 2000000009, 'Android version code increments for resilient phone authentication');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
