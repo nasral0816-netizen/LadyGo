@@ -113,20 +113,29 @@ jobs:
           else
             pass "Published page has no obsolete Supabase APK download dependency."
           fi
-          if grep -q 'https://github.com/nasral0816-netizen/LadyGo/releases/download/v1.17.44/LadyGo.apk' /tmp/ladygo-home.html; then
-            pass "Published page points to the official v1.17.44 APK asset."
+          DOWNLOAD_URL="https://ladygo-download.nasral08-16.workers.dev/download"
+          if grep -Fq "$DOWNLOAD_URL" /tmp/ladygo-home.html && ! grep -Eq 'https://github.com/nasral0816-netizen/LadyGo/releases/(download|tag)' /tmp/ladygo-home.html; then
+            pass "Published page uses only the direct LadyGo download endpoint, with no GitHub release links."
           else
-            fail "Published page does not contain the expected official APK link."
+            fail "Published page does not exclusively use the direct LadyGo download endpoint."
           fi
 
-          APK_URL="https://github.com/nasral0816-netizen/LadyGo/releases/download/v1.17.44/LadyGo.apk"
-          APK_OUTPUT="$(curl -sS -I -L --max-redirs 8 --max-time 60 -o /dev/null -w '%{http_code}|%{content_type}|%{url_effective}' "$APK_URL" 2>&1)"
-          APK_CODE=$?
-          add_report "APK HEAD: exit=$APK_CODE result=$APK_OUTPUT"
-          if [ "$APK_CODE" -eq 0 ] && printf '%s' "$APK_OUTPUT" | grep -q '^200|'; then
-            pass "Official APK asset responds successfully through the GitHub redirect."
+          DOWNLOAD_OUTPUT="$(curl -sS -I --max-redirs 0 --max-time 60 -D /tmp/ladygo-download-headers.txt -o /dev/null -w '%{http_code}|%{content_type}|%{url_effective}' "$DOWNLOAD_URL" 2>&1)"
+          DOWNLOAD_CODE=$?
+          add_report "DIRECT APK HEAD: exit=$DOWNLOAD_CODE result=$DOWNLOAD_OUTPUT"
+          if [ "$DOWNLOAD_CODE" -eq 0 ] && printf '%s' "$DOWNLOAD_OUTPUT" | grep -q '^200|application/vnd.android.package-archive|https://ladygo-download.nasral08-16.workers.dev/download$'; then
+            pass "Direct endpoint returns HTTP 200 without redirect and serves Android APK content."
           else
-            fail "Official APK asset is not reachable: $APK_OUTPUT."
+            fail "Direct APK endpoint did not return HTTP 200 without redirect: $DOWNLOAD_OUTPUT."
+          fi
+          if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint sets Content-Disposition attachment with LadyGo.apk filename."; else fail "Direct endpoint is missing the expected attachment header."; fi
+          if grep -Eqi '^x-ladygo-version: v?1\.17\.45' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint reports APK version 1.17.45."; else fail "Direct endpoint did not report APK version 1.17.45."; fi
+
+          RELEASE_JSON="$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
+          if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
+            pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
+          else
+            fail "Public latest stable release is not v1.17.45 with the expected LadyGo.apk asset."
           fi
 
           MOBILE_CODE="$(curl -sS --max-time 25 -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' -o /tmp/ladygo-mobile.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
