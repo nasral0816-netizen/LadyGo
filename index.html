@@ -119,6 +119,19 @@ header{height:72px}
 @media(max-width:380px){.visual{transform:scale(.75);margin-bottom:-70px}}
 @media(prefers-reduced-motion:reduce){.hero .hero-download-button{transition:none}}
 </style><!-- Static GitHub Pages site; the public latest stable APK is served by GitHub Releases. -->
+<style id="ladygo-download-loading">
+.download-button.is-loading{pointer-events:none;opacity:.92}
+.download-button.is-loading .arrow{font-size:0}
+.download-button.is-loading .arrow::after{content:"";display:block;width:19px;height:19px;border:2px solid #ffffff65;border-top-color:#fff;border-radius:50%;animation:ladygo-spin .75s linear infinite}
+.download-progress{margin:13px 0 2px}
+.download-progress[hidden]{display:none}
+.download-progress-track{height:5px;overflow:hidden;border-radius:99px;background:#e6eee8}
+.download-progress-track span{display:block;width:35%;height:100%;border-radius:99px;background:#31945d;animation:ladygo-progress 1.15s ease-in-out infinite}
+.download-progress small{display:block;margin-top:7px;color:#527060;font-size:11px}
+@keyframes ladygo-spin{to{transform:rotate(360deg)}}
+@keyframes ladygo-progress{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+@media(prefers-reduced-motion:reduce){.download-button.is-loading .arrow::after,.download-progress-track span{animation:none}}
+</style>
 </head><body>
 <a class="skip" href="#main">Перейти к содержимому</a>
 <header><div class="wrap nav"><a class="brand" href="#"><span class="logo">L</span><span>LadyGo<small>ПОЕЗДКИ С ЗАБОТОЙ</small></span></a><nav><a href="#how">Как установить</a><a href="#faq">Вопросы</a></nav><a class="nav-cta" href="#download">Скачать приложение <b>↗</b></a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><i></i><i></i></button></div><div class="mobile-nav" hidden><a href="#how">Как установить</a><a href="#faq">Вопросы</a><a href="#download">Скачать приложение</a></div></header>
@@ -160,11 +173,29 @@ header{height:72px}
  if(version) version.textContent='1.17.45';
  if(date) date.textContent='Последняя стабильная версия LadyGo';
  if(size) size.textContent='Официальный APK · Android';
+ const progress=document.getElementById('download-progress');
+ const progressLabel=document.getElementById('download-progress-label');
  if(button){
   button.href=directLatest;
   button.removeAttribute('download');
   button.removeAttribute('target');
   button.setAttribute('aria-label','Скачать LadyGo APK напрямую');
+  button.addEventListener('click',()=>{
+   button.classList.add('is-loading');
+   button.setAttribute('aria-busy','true');
+   const buttonText=button.querySelector('span');
+   if(buttonText) buttonText.firstChild.textContent='Подготовка загрузки…';
+   if(progress) progress.hidden=false;
+   if(progressLabel) progressLabel.textContent='Подготавливаем скачивание APK…';
+   if(status) status.textContent='Загрузка запущена. Проверьте уведомления браузера.';
+   window.setTimeout(()=>{
+    button.classList.remove('is-loading');
+    button.removeAttribute('aria-busy');
+    if(buttonText) buttonText.firstChild.textContent='Скачать APK';
+    if(progressLabel) progressLabel.textContent='Если загрузка не началась, нажмите кнопку ещё раз.';
+    if(status) status.textContent='Проверьте загрузки браузера. Если файл не появился, нажмите «Скачать APK» ещё раз.';
+   },4500);
+  });
  }
  if(status) status.textContent='Нажмите кнопку — загрузка APK начнётся автоматически.';
 
