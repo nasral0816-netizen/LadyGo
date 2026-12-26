@@ -257,7 +257,9 @@ assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n   
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
 
-assert.ok(app.includes('function DriverOfferAudio()') && app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))") && app.includes('<DriverOfferAudio key={incomingOffer.offer_id} />') && !app.includes('const offerAudioPlayer = useAudioPlayer'), 'Driver offer audio is allocated only after a driver receives an offer, not on every app launch');
+const rootComponentStart = app.indexOf('export default function LadyGoApp() {');
+const rootSessionState = app.indexOf("  const [session, setSession] = useState(null);", rootComponentStart);
+assert.ok(app.includes('function DriverOfferAudio()') && app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))") && app.includes('<DriverOfferAudio key={incomingOffer.offer_id} />') && rootComponentStart >= 0 && rootSessionState > rootComponentStart && !app.slice(rootComponentStart, rootSessionState).includes('useAudioPlayer('), 'Driver offer audio is allocated only after a driver receives an offer, not on every app launch');
 assert.ok(supabaseClient.includes("import { AppState } from 'react-native'") && supabaseClient.includes('supabase.auth.startAutoRefresh()') && supabaseClient.includes('supabase.auth.stopAutoRefresh()'), 'Supabase token refresh follows foreground/background app lifecycle');
 assert.ok(app.includes('Для номера найдено несколько старых аккаунтов') && app.includes('Войти по email'), 'Legacy duplicate phone accounts receive a clear email-login path without merging account data');
 
