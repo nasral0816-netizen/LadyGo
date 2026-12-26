@@ -206,7 +206,7 @@ assert.ok(app.includes("['orders','car','Поездка'") && app.includes("['hi
 assert.ok(app.includes("setTab(profile?.role === 'passenger' ? 'history' : 'orders')"), 'Passenger profile history shortcut opens the separate history screen even when a trip is active');
 assert.ok(app.includes("['history','clock','История',() => { setHistoryFilter('all'); setTab('history'); void loadOrders(); }]") && !app.includes("['orders','clock','История',() => { setHistoryFilter('all'); setTab('orders'); loadOrders(); }]") , 'Passenger History menu always opens the isolated history screen, with or without an active trip');
 assert.ok(app.includes('contentContainerStyle={st.adminTabs}') && app.includes('flexWrap:\'wrap\', gap:9'), 'Admin and driver controls do not compress into overlapping horizontal tabs or action buttons');
-assert.ok(app.includes('showsHorizontalScrollIndicator={false}') && app.includes('width:148') && app.includes('minHeight:128'), 'Passenger tariffs use a horizontally scrollable selection row with readable cards on narrow phones');
+assert.ok(app.includes('showsHorizontalScrollIndicator={false}') && app.includes('width:136') && app.includes('minHeight:112'), 'Passenger tariffs use a horizontally scrollable selection row with compact cards on narrow phones');
 assert.ok(!app.includes("from('demo_orders')") && !app.includes('ТЕСТОВАЯ КАРТОЧКА ВОДИТЕЛЯ'), 'Production passenger/admin history does not show demo orders or simulated drivers');
 assert.ok(app.includes('tg: @acyma'), 'About/footer includes the requested author credit');
 assert.ok(app.includes('yandexSuggest') && app.includes('suggestWords: false'), 'Address suggestions use Yandex native search with local user-position bias');
