@@ -291,8 +291,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.46', 'Android app version includes auth and launch reliability fixes');
-assert.equal(config.expo.android.versionCode, 2000000010, 'Android version code increments for the 1.17.46 release');
+assert.equal(config.expo.version, '1.17.47', 'Android app version includes preorder scrolling and startup workspace fixes');
+assert.equal(config.expo.android.versionCode, 2000000011, 'Android version code increments for the 1.17.47 release');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -323,3 +323,8 @@ assert.ok(app.includes('AppState.addEventListener') && app.includes('setInterval
 
 assert.ok(app.includes('const profileLoadSequenceRef = useRef(0)') && app.includes('profileLoadSequenceRef.current !== requestSequence') && app.includes('authEventSequenceRef.current !== bootstrapAuthSequence'), 'Stale profile responses cannot overwrite the current signed-in user');
 assert.ok(app.includes("profile?.id !== session?.user?.id || profile?.is_super_admin !== true") && app.includes('const eventSequence = ++authEventSequenceRef.current'), 'Super-admin RPC requires a profile that belongs to the current authenticated session');
+
+assert.ok(app.includes('profile?.id !== session.user.id') && app.includes('Подготавливаем ваш профиль…') && app.includes('Повторить'), 'Signed-in users never see an empty navigation shell while their role/profile is loading; a failed fetch provides retry');
+assert.ok(app.includes('nestedScrollEnabled scrollEnabled removeClippedSubviews={false}') && app.includes('scheduleScrollPendingRef.current') && app.includes('paddingBottom:24'), 'Expanded scheduled-ride fields remain in a nested-enabled, scrollable sheet and auto-scroll into view');
+assert.ok(app.includes('navIcon: { width: 46, height: 36') && app.includes('minHeight: 64') && app.includes('minHeight: 60'), 'Main navigation and menu rows are visually more compact without losing accessible hit-area height');
+assert.ok(ui.includes('actionButton: { minHeight: 50') && theme.includes('sizes: { touch: 48, button: 50'), 'Shared action buttons are compact while preserving the 48dp touch-target token');
