@@ -100,9 +100,9 @@ assert.ok(app.includes("tab === 'history' && (profile?.role === 'passenger' || p
 assert.ok(app.includes("[['all','Все'],['completed','Завершённые'],['cancelled','Отменённые']]") && app.includes('const historyRows = useMemo') && app.includes('safe history render fallback'), 'Shared history filters and normalizes rows with a guarded empty state');
 assert.ok(app.includes('data.map(normalizeHistoryOrder).filter(Boolean)'), 'Passenger and driver history discard malformed rows before state updates');
 assert.ok(app.includes('historyText(order.pickup_address') && app.includes('historyText(order.destination_address'), 'Driver history renders safe address strings');
-assert.equal(config.expo.version, '1.17.45', 'Requested release version is set');
-assert.equal(config.expo.android.versionCode, 2000000009, 'Android versionCode supports in-place updates from legacy installs');
-assert.equal(packageJson.version, '1.17.45', 'Package and Expo versions match');
+assert.equal(config.expo.version, '1.17.46', 'Requested release version is set');
+assert.equal(config.expo.android.versionCode, 2000000010, 'Android versionCode supports in-place updates from legacy installs');
+assert.equal(packageJson.version, '1.17.46', 'Package and Expo versions match');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,tariff_id,estimated_price_rub') && multiStopMigration.includes('p_route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
@@ -217,7 +217,7 @@ assert.ok(!app.includes('Точка на карте ('), 'Address fields never s
 assert.ok(app.includes('yandexSuggest') && app.includes('.slice(0, 10)'), 'Yandex address suggestions are bounded to ten native results');
 assert.ok(app.includes("from('saved_places')"), 'Saved places load, rename, and delete through the user-owned Supabase table');
 assert.ok(app.includes('function normalizeRussianNationalPhone') && app.includes("const [phoneDigitsInput, setPhoneDigitsInput] = useState('')"), 'Phone entry stores the national ten digits separately from the fixed +7 prefix');
-assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("supabase.functions.invoke('phone-password-login'") && !app.includes("authMode === 'phone'"), 'Login uses phone and password only; email is reserved for registration and recovery');
+assert.ok(app.includes('Введите номер телефона') && app.includes('placeholder="(900) 000-00-00"') && app.includes("supabase.functions.invoke('phone-password-login'") && app.includes("supabase.auth.signInWithPassword({") && app.includes('loginWithEmail') && app.includes('Войти по email'), 'Login supports both phone and email for legacy duplicate-phone accounts');
 assert.ok(app.includes('setShowRecoveryEmail(true)') && app.includes('Email для сброса пароля') && app.includes('resetPasswordForEmail'), 'Password recovery requests email only after the user taps Forgot password');
 assert.ok(phonePasswordLogin.includes('SUPABASE_SERVICE_ROLE_KEY') && phonePasswordLogin.includes('auth.admin.getUserById') && phonePasswordLogin.includes('signInWithPassword') && !app.includes('SUPABASE_SERVICE_ROLE_KEY'), 'Phone login resolves legacy email identities server-side; the service role key is never shipped in the app');
 assert.ok(phonePasswordLogin.includes('profilePriority') && phonePasswordLogin.includes('is_super_admin') && phonePasswordLogin.includes('stop at the first correct') && !phonePasswordLogin.includes('Этот номер связан с несколькими аккаунтами'), 'Phone login resolves duplicate legacy phone profiles deterministically and authenticates only the first matching account');
@@ -256,6 +256,11 @@ assert.ok(shiftCleanup.includes('Promise.resolve().then(() => supabase.rpc('), '
 assert.ok(!shiftCleanup.includes("supabase.rpc('ladygo_driver_heartbeat', {\n        p_is_online: false, p_latitude: null, p_longitude: null, p_heading: null\n      }).catch"), 'Driver shift cleanup does not call catch directly on the PostgREST builder');
 assert.ok(app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))"), 'Incoming driver offers use the bundled audio player');
 
+
+assert.ok(app.includes('function DriverOfferAudio()') && app.includes("useAudioPlayer(require('../assets/sounds/driver_order.wav'))") && app.includes('<DriverOfferAudio key={incomingOffer.offer_id} />') && !app.includes('const offerAudioPlayer = useAudioPlayer'), 'Driver offer audio is allocated only after a driver receives an offer, not on every app launch');
+assert.ok(supabaseClient.includes("import { AppState } from 'react-native'") && supabaseClient.includes('supabase.auth.startAutoRefresh()') && supabaseClient.includes('supabase.auth.stopAutoRefresh()'), 'Supabase token refresh follows foreground/background app lifecycle');
+assert.ok(app.includes('Для номера найдено несколько старых аккаунтов') && app.includes('Войти по email'), 'Legacy duplicate phone accounts receive a clear email-login path without merging account data');
+
 console.log('LadyGo static smoke checks: PASS');
 console.log('Checked: tariff catalogue, package id, native Yandex MapKit, quote/order flow, notification inbox, Yandex address search, passenger status/GPS polling, 25-second offer timer/duplicate guard, driver fare privacy.');
 
@@ -284,8 +289,8 @@ assert.equal(packageJson.dependencies['expo-image-manipulator'], '~55.0.21', 'Ph
 const adminHistoryLoader = app.slice(app.indexOf('const adminOrdersLoadPromiseRef = useRef(null);'), app.indexOf('const loadAdminApplications ='));
 assert.ok(adminHistoryLoader.includes('adminOrdersLoadPromiseRef.current') && adminHistoryLoader.includes('setTimeout(resolve, 700)'), 'Admin trip history reads are deduplicated and retry transient network failures once');
 assert.ok(!adminHistoryLoader.includes('Alert.alert') && adminHistoryLoader.includes('previous data retained'), 'Admin trip history background failures never show disruptive modal alerts or clear the last good data');
-assert.equal(config.expo.version, '1.17.45', 'Android app version includes the server schema and photo fixes');
-assert.equal(config.expo.android.versionCode, 2000000009, 'Android version code increments for resilient phone authentication');
+assert.equal(config.expo.version, '1.17.46', 'Android app version includes auth and launch reliability fixes');
+assert.equal(config.expo.android.versionCode, 2000000010, 'Android version code increments for the 1.17.46 release');
 assert.ok(app.includes('destinationStops.map(stop => stop.point)') && app.includes("setSearchField('stop:'+destinationStops.length)") && app.includes('orderedDestinationAddress'), 'Passenger can add and edit ordered intermediate destinations and the complete route is sent with the quote/order');
 assert.ok(pricingService.includes('route_stops:routeStops') && pricingService.includes('p_route_stops:Array.isArray(quote.breakdown?.route_stops)') && pricingService.includes('Промежуточные остановки не совпадают'), 'Pricing validates stop coordinates and persists the exact quoted stop list');
 assert.ok(multiStopMigration.includes('add column if not exists route_stops jsonb') && multiStopMigration.includes('p_route_stops jsonb') && multiStopMigration.includes('route_stops,v_quote.tariff_id'), 'Orders persist the intermediate stops in their original order');
