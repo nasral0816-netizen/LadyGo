@@ -9,7 +9,7 @@ export const LadyGoTheme = Object.freeze({
   },
   spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, section: 28 },
   radius: { sm: 10, md: 14, lg: 18, xl: 24, pill: 999 },
-  sizes: { touch: 48, button: 54, input: 54, iconButton: 48, sheetHandle: 36 },
+  sizes: { touch: 48, button: 50, input: 52, iconButton: 48, sheetHandle: 36 },
   typography: { family: 'System', size: { caption: 11, footnote: 12, body: 14, bodyLarge: 16, title: 20, heading: 24, display: 32 }, weight: { regular: '400', medium: '600', semibold: '700', bold: '800', heavy: '900' } },
   elevation: { card: { elevation: 2, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, sheet: { elevation: 8, shadowOpacity: 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: -6 } } },
   motion: { fast: 140, standard: 220, sheet: 300, spring: { speed: 16, bounciness: 2 } }
