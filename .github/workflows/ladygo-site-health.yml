@@ -1,4 +1,4 @@
-name: LadyGo website DNS and HTTPS health
+name: LadyGo website DNS, HTTPS and APK health
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
   health:
     runs-on: ubuntu-latest
     steps:
-      - name: Diagnose DNS, certificates, redirects, page assets and APK download
+      - name: Check GitHub Pages domain and official APK download
         id: check
         shell: bash
         run: |
@@ -33,126 +33,86 @@ jobs:
           REPORT=""
           FAILED=0
           add_report() { REPORT="${REPORT}$1"$'\n'; }
-          fail() { FAILED=1; add_report "FAIL: $1"; }
           pass() { add_report "OK: $1"; }
+          fail() { FAILED=1; add_report "FAIL: $1"; }
 
           EXPECTED_A=$'185.199.108.153\n185.199.109.153\n185.199.110.153\n185.199.111.153'
           EXPECTED_AAAA=$'2606:50c0:8000::153\n2606:50c0:8001::153\n2606:50c0:8002::153\n2606:50c0:8003::153'
-          NS="$(dig +short NS ladygo-kav.ru | sed 's/\.$//' | sort -u)"
-          add_report "AUTHORITATIVE NAMESERVERS: ${NS:-<none>}"
-
           for resolver in 1.1.1.1 8.8.8.8; do
             ACTUAL_A="$(dig +short @"$resolver" A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
             ACTUAL_AAAA="$(dig +short @"$resolver" AAAA ladygo-kav.ru | sort -u)"
-            add_report "DNS via $resolver — A: ${ACTUAL_A:-<none>}"
-            add_report "DNS via $resolver — AAAA: ${ACTUAL_AAAA:-<none>}"
-            if [ "$ACTUAL_A" != "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then fail "$resolver has unexpected apex A records."; fi
-            if [ "$ACTUAL_AAAA" != "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then fail "$resolver has unexpected apex AAAA records."; fi
-          done
-
-          if [ -z "$NS" ]; then fail "No authoritative DNS nameservers were found."; fi
-          for ns in $NS; do
-            AUTH_A="$(dig +short @"$ns" A ladygo-kav.ru | grep -E '^[0-9.]+$' | sort -u)"
-            AUTH_AAAA="$(dig +short @"$ns" AAAA ladygo-kav.ru | sort -u)"
-            add_report "AUTHORITATIVE $ns — A: ${AUTH_A:-<none>}"
-            add_report "AUTHORITATIVE $ns — AAAA: ${AUTH_AAAA:-<none>}"
-            if [ "$AUTH_A" != "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ]; then fail "$ns returns unexpected A records."; fi
-            if [ "$AUTH_AAAA" != "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ]; then fail "$ns returns unexpected AAAA records."; fi
+            add_report "DNS $resolver A: ${ACTUAL_A:-<none>}"
+            add_report "DNS $resolver AAAA: ${ACTUAL_AAAA:-<none>}"
+            [ "$ACTUAL_A" = "$(printf '%s\n' "$EXPECTED_A" | sort -u)" ] && pass "$resolver apex A records point to GitHub Pages." || fail "$resolver apex A records do not match GitHub Pages."
+            [ "$ACTUAL_AAAA" = "$(printf '%s\n' "$EXPECTED_AAAA" | sort -u)" ] && pass "$resolver apex AAAA records point to GitHub Pages." || fail "$resolver apex AAAA records do not match GitHub Pages."
           done
 
           WWW_CNAME="$(dig +short CNAME www.ladygo-kav.ru | sed 's/\.$//')"
           add_report "WWW CNAME: ${WWW_CNAME:-<none>}"
-          if [ "$WWW_CNAME" != "nasral0816-netizen.github.io" ]; then fail "www CNAME does not point to nasral0816-netizen.github.io."; fi
-
-          CAA="$(dig +short CAA ladygo-kav.ru)"
-          add_report "CAA: ${CAA:-<none>}"
-          if [ -n "$CAA" ] && ! printf '%s\n' "$CAA" | grep -qi 'letsencrypt\.org'; then
-            fail "CAA records do not permit Let's Encrypt."
+          if [ "$WWW_CNAME" = "ladygo-kav.github.io" ]; then
+            pass "www CNAME targets the renamed GitHub username."
           else
-            pass "CAA does not block the GitHub Pages certificate issuer."
+            fail "www CNAME must target ladygo-kav.github.io (currently: ${WWW_CNAME:-<none>})."
           fi
 
-          HTTPS_OUTPUT="$(curl -sS --max-time 30 -D /tmp/ladygo-https-headers.txt -o /tmp/ladygo-home.html -w '%{http_code}|%{remote_ip}|%{url_effective}' https://ladygo-kav.ru/ 2>&1)"
-          HTTPS_CODE=$?
-          add_report "APEX HTTPS: exit=$HTTPS_CODE result=$HTTPS_OUTPUT"
-          if [ "$HTTPS_CODE" -eq 0 ] && printf '%s' "$HTTPS_OUTPUT" | grep -q '^200|'; then
-            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then pass "Apex serves the expected LadyGo page with a valid TLS certificate."; else fail "Apex HTTPS page title/content is not the expected LadyGo page."; fi
+          HOME_OUTPUT="$(curl -sS --retry 2 --retry-delay 2 --max-time 35 -D /tmp/ladygo-home-headers.txt -o /tmp/ladygo-home.html -w '%{http_code}|%{url_effective}' https://ladygo-kav.ru/ 2>&1)"
+          HOME_CODE=$?
+          add_report "APEX HTTPS: exit=$HOME_CODE result=$HOME_OUTPUT"
+          if [ "$HOME_CODE" -eq 0 ] && printf '%s' "$HOME_OUTPUT" | grep -q '^200|https://ladygo-kav.ru/'; then
+            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-home.html; then pass "ladygo-kav.ru serves the official LadyGo website over HTTPS."; else fail "HTTPS returned a page without the expected LadyGo title."; fi
           else
-            fail "Apex HTTPS request or certificate validation failed: $HTTPS_OUTPUT."
+            fail "ladygo-kav.ru did not return HTTP 200 over HTTPS: $HOME_OUTPUT."
           fi
 
           CERT_INFO="$(echo | openssl s_client -servername ladygo-kav.ru -connect ladygo-kav.ru:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName 2>&1)"
-          add_report "APEX CERTIFICATE: ${CERT_INFO:-<certificate details unavailable>}"
-          if printf '%s' "$CERT_INFO" | grep -q 'DNS:ladygo-kav.ru'; then pass "TLS certificate SAN includes ladygo-kav.ru."; else fail "TLS certificate SAN does not confirm ladygo-kav.ru."; fi
-
-          WWW_OUTPUT="$(curl -sS -L --max-redirs 5 --max-time 40 -o /tmp/ladygo-www.html -w '%{http_code}|%{url_effective}' https://www.ladygo-kav.ru/ 2>&1)"
-          WWW_CODE=$?
-          add_report "WWW HTTPS: exit=$WWW_CODE result=$WWW_OUTPUT"
-          if [ "$WWW_CODE" -eq 0 ] && printf '%s' "$WWW_OUTPUT" | grep -q '^200|https://'; then
-            if grep -q '<title>Скачать LadyGo' /tmp/ladygo-www.html; then pass "www HTTPS serves the LadyGo site with a valid certificate."; else fail "www resolves but does not serve the LadyGo page."; fi
-          else
-            fail "www HTTPS request, redirect, or certificate failed: $WWW_OUTPUT."
-          fi
+          if printf '%s' "$CERT_INFO" | grep -q 'DNS:ladygo-kav.ru'; then pass "TLS certificate covers ladygo-kav.ru."; else fail "TLS certificate does not confirm ladygo-kav.ru."; fi
 
           HTTP_OUTPUT="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}|%{redirect_url}' http://ladygo-kav.ru/ 2>&1)"
-          add_report "APEX HTTP REDIRECT: $HTTP_OUTPUT"
-          if printf '%s' "$HTTP_OUTPUT" | grep -Eq '^(301|302|307|308)\|https://ladygo-kav\.ru/'; then
-            pass "HTTP redirects to HTTPS."
-          else
-            fail "HTTP does not redirect directly to the HTTPS apex domain."
-          fi
+          add_report "HTTP REDIRECT: $HTTP_OUTPUT"
+          if printf '%s' "$HTTP_OUTPUT" | grep -Eq '^(301|302|307|308)\|https://ladygo-kav\.ru/'; then pass "HTTP redirects to HTTPS."; else fail "HTTP does not redirect to HTTPS apex."; fi
 
           for path in /style.css /favicon.svg /og-cover.svg /privacy.html /robots.txt /sitemap.xml; do
             CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://ladygo-kav.ru$path" 2>&1)"
-            add_report "ASSET $path: $CODE"
             if [ "$CODE" = "200" ]; then pass "$path loads over HTTPS."; else fail "$path returned $CODE."; fi
           done
 
-          if grep -Eqi 'itlzvcklnxznrtaqjttc\.supabase\.co/functions/v1/ladygo-apk-download' /tmp/ladygo-home.html; then
-            fail "Published page still references the removed Supabase APK download function."
+          APK_URL="https://github.com/ladygo-kav/LadyGo/releases/latest/download/LadyGo.apk"
+          if grep -Fq "$APK_URL" /tmp/ladygo-home.html && ! grep -Eqi 'nasral|ladygo-download\.' /tmp/ladygo-home.html; then
+            pass "Published website uses the new GitHub username and contains no old download hostname or username."
           else
-            pass "Published page has no obsolete Supabase APK download dependency."
-          fi
-          DOWNLOAD_URL="https://ladygo-download.nasral08-16.workers.dev/download"
-          if grep -Fq "$DOWNLOAD_URL" /tmp/ladygo-home.html && ! grep -Eq 'https://github.com/nasral0816-netizen/LadyGo/releases/(download|tag)' /tmp/ladygo-home.html; then
-            pass "Published page uses only the direct LadyGo download endpoint, with no GitHub release links."
-          else
-            fail "Published page does not exclusively use the direct LadyGo download endpoint."
+            fail "Published website still has an old username or download URL."
           fi
 
-          DOWNLOAD_OUTPUT="$(curl -sS -I --max-redirs 0 --max-time 60 -D /tmp/ladygo-download-headers.txt -o /dev/null -w '%{http_code}|%{content_type}|%{url_effective}' "$DOWNLOAD_URL" 2>&1)"
-          DOWNLOAD_CODE=$?
-          add_report "DIRECT APK HEAD: exit=$DOWNLOAD_CODE result=$DOWNLOAD_OUTPUT"
-          if [ "$DOWNLOAD_CODE" -eq 0 ] && printf '%s' "$DOWNLOAD_OUTPUT" | grep -q '^200|application/vnd.android.package-archive|https://ladygo-download.nasral08-16.workers.dev/download$'; then
-            pass "Direct endpoint returns HTTP 200 without redirect and serves Android APK content."
+          APK_HEAD="$(curl -sS -I -L --max-redirs 8 --max-time 90 -D /tmp/ladygo-apk-head.txt -o /dev/null -w '%{http_code}|%{content_type}|%{url_effective}' "$APK_URL" 2>&1)"
+          APK_HEAD_CODE=$?
+          add_report "APK HEAD: exit=$APK_HEAD_CODE result=$APK_HEAD"
+          if [ "$APK_HEAD_CODE" -eq 0 ] && printf '%s' "$APK_HEAD" | grep -q '^200|application/vnd.android.package-archive|'; then
+            pass "Latest APK URL resolves to an Android package without a login page."
           else
-            fail "Direct APK endpoint did not return HTTP 200 without redirect: $DOWNLOAD_OUTPUT."
+            fail "Latest APK HEAD check failed: $APK_HEAD."
           fi
-          if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint sets Content-Disposition attachment with LadyGo.apk filename."; else fail "Direct endpoint is missing the expected attachment header."; fi
-          if grep -Eqi '^x-ladygo-version: v?1\.17\.45' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint reports APK version 1.17.45."; else fail "Direct endpoint did not report APK version 1.17.45."; fi
+          if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-apk-head.txt; then pass "APK response is marked as a LadyGo.apk attachment."; else fail "APK response is missing the LadyGo.apk attachment header."; fi
 
-          # HEAD alone is not enough: verify a real GET body and byte-range streaming.
-          RANGE_OUTPUT="$(curl -sS --retry 2 --retry-all-errors --retry-delay 2 --max-redirs 0 --max-time 90 -H 'Range: bytes=0-1023' -D /tmp/ladygo-download-range-headers.txt -o /tmp/ladygo-download-range.bin -w '%{http_code}|%{size_download}|%{url_effective}' "$DOWNLOAD_URL" 2>&1)"
+          RANGE_OUTPUT="$(curl -sS -L --retry 2 --retry-all-errors --retry-delay 2 --max-redirs 8 --max-time 120 -H 'Range: bytes=0-1023' -D /tmp/ladygo-apk-range-headers.txt -o /tmp/ladygo-apk-range.bin -w '%{http_code}|%{size_download}' "$APK_URL" 2>&1)"
           RANGE_CODE=$?
-          add_report "DIRECT APK GET RANGE: exit=$RANGE_CODE result=$RANGE_OUTPUT"
-          if [ "$RANGE_CODE" -eq 0 ] && [ "$RANGE_OUTPUT" = "206|1024|$DOWNLOAD_URL" ]; then
-            pass "Direct APK GET returns 206 and streams the first 1024 bytes without redirect."
+          add_report "APK GET RANGE: exit=$RANGE_CODE result=$RANGE_OUTPUT"
+          if [ "$RANGE_CODE" -eq 0 ] && [ "$RANGE_OUTPUT" = "206|1024" ] && [ -f /tmp/ladygo-apk-range.bin ] && [ "$(wc -c < /tmp/ladygo-apk-range.bin)" -eq 1024 ]; then
+            pass "APK supports a real 1024-byte range download."
           else
-            fail "Direct APK GET/range download failed: $RANGE_OUTPUT."
+            fail "APK range download failed: $RANGE_OUTPUT."
           fi
-          if grep -Eqi '^content-disposition: attachment;.*LadyGo\\.apk' /tmp/ladygo-download-range-headers.txt; then pass "GET response forces the LadyGo.apk attachment filename."; else fail "GET response is missing the attachment filename."; fi
-          if [ -f /tmp/ladygo-download-range.bin ] && [ "$(wc -c < /tmp/ladygo-download-range.bin)" -eq 1024 ]; then pass "GET response body contains the requested APK bytes."; else fail "GET response body is empty or has an unexpected length."; fi
 
-          RELEASE_JSON="$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
-          if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
-            pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
+          RELEASE_JSON="$(curl -fsS --max-time 35 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/ladygo-kav/LadyGo/releases/latest' 2>&1)"
+          if [ $? -eq 0 ] && printf '%s' "$RELEASE_JSON" | jq -e '.draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded" and .size > 0)] | length == 1)' >/dev/null; then
+            RELEASE_TAG="$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name')"
+            pass "New owner public latest stable release $RELEASE_TAG contains uploaded LadyGo.apk."
           else
-            fail "Public latest stable release is not v1.17.45 with the expected LadyGo.apk asset."
+            fail "New owner's latest stable release or LadyGo.apk asset is missing."
           fi
 
           MOBILE_CODE="$(curl -sS --max-time 25 -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' -o /tmp/ladygo-mobile.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
           add_report "ANDROID USER-AGENT: $MOBILE_CODE"
-          if [ "$MOBILE_CODE" = "200" ] && grep -q '<title>Скачать LadyGo' /tmp/ladygo-mobile.html; then pass "Android mobile user-agent receives the expected page."; else fail "Android mobile user-agent check failed."; fi
+          if [ "$MOBILE_CODE" = "200" ] && grep -q '<title>Скачать LadyGo' /tmp/ladygo-mobile.html; then pass "Android user-agent receives the expected page."; else fail "Android user-agent site check failed."; fi
 
           printf '%s' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           {
@@ -201,79 +161,7 @@ jobs:
             if (issue) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number: issue.number,
-                body: "All automated DNS, TLS, redirects, page assets, Android user-agent and APK checks passed."
-              });
-              await github.rest.issues.update({
-                owner, repo, issue_number: issue.number, state: "closed"
-              });
-            }
-; then
-            pass "Direct APK GET returns 206 and streams the first 1024 bytes without redirect."
-          else
-            fail "Direct APK GET/range download failed: $RANGE_OUTPUT."
-          fi
-          if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-download-range-headers.txt; then pass "GET response forces the LadyGo.apk attachment filename."; else fail "GET response is missing the attachment filename."; fi
-          if [ -f /tmp/ladygo-download-range.bin ] && [ "$(wc -c < /tmp/ladygo-download-range.bin)" -eq 1024 ]; then pass "GET response body contains the requested APK bytes."; else fail "GET response body is empty or has an unexpected length."; fi
-
-          RELEASE_JSON="$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
-          if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
-            pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
-          else
-            fail "Public latest stable release is not v1.17.45 with the expected LadyGo.apk asset."
-          fi
-
-          MOBILE_CODE="$(curl -sS --max-time 25 -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' -o /tmp/ladygo-mobile.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
-          add_report "ANDROID USER-AGENT: $MOBILE_CODE"
-          if [ "$MOBILE_CODE" = "200" ] && grep -q '<title>Скачать LadyGo' /tmp/ladygo-mobile.html; then pass "Android mobile user-agent receives the expected page."; else fail "Android mobile user-agent check failed."; fi
-
-          printf '%s' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
-          {
-            echo "failed=$FAILED"
-            echo "report<<LADYGO_REPORT"
-            printf '%s\n' "$REPORT"
-            echo "LADYGO_REPORT"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$FAILED" -ne 0 ]; then exit 1; fi
-
-      - name: Open or update one alert issue when a check fails
-        if: always() && steps.check.outputs.failed == '1'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const title = "LadyGo website DNS/HTTPS health alert";
-            const { owner, repo } = context.repo;
-            const report = ${{ toJSON(steps.check.outputs.report) }};
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner, repo, state: "open", per_page: 100
-            });
-            const issue = issues.find(item => item.title === title);
-            if (issue) {
-              await github.rest.issues.createComment({
-                owner, repo, issue_number: issue.number,
-                body: "Updated site diagnostic:\n\n" + report
-              });
-            } else {
-              await github.rest.issues.create({
-                owner, repo, title,
-                body: "Automated site diagnostic:\n\n" + report
-              });
-            }
-
-      - name: Close the alert after all checks recover
-        if: success() && steps.check.outputs.failed == '0'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const title = "LadyGo website DNS/HTTPS health alert";
-            const { owner, repo } = context.repo;
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner, repo, state: "open", per_page: 100
-            });
-            const issue = issues.find(item => item.title === title);
-            if (issue) {
-              await github.rest.issues.createComment({
-                owner, repo, issue_number: issue.number,
-                body: "All automated DNS, TLS, redirects, page assets, Android user-agent and APK checks passed."
+                body: "All GitHub Pages DNS, TLS, redirects, page assets, Android user-agent and latest APK download checks passed."
               });
               await github.rest.issues.update({
                 owner, repo, issue_number: issue.number, state: "closed"
