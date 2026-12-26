@@ -1353,6 +1353,16 @@ export default function LadyGoApp() {
     };
   }, [loadProfile]);
 
+  // Open the correct workspace as soon as the account role is loaded.
+  // Admins and drivers must never land on the passenger booking screen.
+  useEffect(() => {
+    if (profile?.role === 'admin' || profile?.is_super_admin) {
+      setTab(current => current === 'ride' ? 'admin' : current);
+    } else if (profile?.role === 'driver') {
+      setTab(current => current === 'ride' ? 'driver' : current);
+    }
+  }, [profile?.role, profile?.is_super_admin]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       // Сначала закрываем экран поиска адреса.
