@@ -135,7 +135,15 @@ jobs:
           RANGE_OUTPUT="$(curl -sS --retry 2 --retry-all-errors --retry-delay 2 --max-redirs 0 --max-time 90 -H 'Range: bytes=0-1023' -D /tmp/ladygo-download-range-headers.txt -o /tmp/ladygo-download-range.bin -w '%{http_code}|%{size_download}|%{url_effective}' "$DOWNLOAD_URL" 2>&1)"
           RANGE_CODE=$?
           add_report "DIRECT APK GET RANGE: exit=$RANGE_CODE result=$RANGE_OUTPUT"
-          if [ "$RANGE_CODE" -eq 0 ] && printf '%s' "$RANGE_OUTPUT" | grep -q '^206|1024|https://ladygo-download.nasral08-16.workers.dev/download"$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
+          if [ "$RANGE_CODE" -eq 0 ] && [ "$RANGE_OUTPUT" = "206|1024|$DOWNLOAD_URL" ]; then
+            pass "Direct APK GET returns 206 and streams the first 1024 bytes without redirect."
+          else
+            fail "Direct APK GET/range download failed: $RANGE_OUTPUT."
+          fi
+          if grep -Eqi '^content-disposition: attachment;.*LadyGo\\.apk' /tmp/ladygo-download-range-headers.txt; then pass "GET response forces the LadyGo.apk attachment filename."; else fail "GET response is missing the attachment filename."; fi
+          if [ -f /tmp/ladygo-download-range.bin ] && [ "$(wc -c < /tmp/ladygo-download-range.bin)" -eq 1024 ]; then pass "GET response body contains the requested APK bytes."; else fail "GET response body is empty or has an unexpected length."; fi
+
+          RELEASE_JSON="$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
           if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
             pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
           else
