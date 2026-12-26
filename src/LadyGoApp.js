@@ -872,6 +872,7 @@ export default function LadyGoApp() {
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [legalExpanded, setLegalExpanded] = useState(false);
   const [authFinalizing, setAuthFinalizing] = useState(false);
+  const [profileLoadError, setProfileLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState('ride');
@@ -911,6 +912,7 @@ export default function LadyGoApp() {
   }), [animateMapHeight]);
   const [payment, setPayment] = useState('cash');
   const scheduleScrollRef = useRef(null);
+  const scheduleScrollPendingRef = useRef(false);
   const [scheduleEnabled,setScheduleEnabled]=useState(false);
   const [scheduleDate,setScheduleDate]=useState('');
   const [scheduleTime,setScheduleTime]=useState('');
@@ -1096,20 +1098,29 @@ export default function LadyGoApp() {
   const loadProfile = useCallback(async u => {
     if (!u || !supabase) return;
     const requestSequence = ++profileLoadSequenceRef.current;
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
-    if (error) throw error;
-    if (profileLoadSequenceRef.current !== requestSequence) return;
-    if (!data) {
-      // Do not silently downgrade an existing admin/driver profile when a
-      // transient read fails or when the profile row is temporarily missing.
-      setProfile(current => current?.id === u.id
-        ? current
-        : { id: u.id, email: u.email, role: 'passenger' });
-      setPhone(u.user_metadata?.phone || '');
-      return;
+    try {
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle();
+      if (error) throw error;
+      if (profileLoadSequenceRef.current !== requestSequence) return;
+      if (!data) {
+        // Do not silently downgrade an existing admin/driver profile when a
+        // transient read fails or when the profile row is temporarily missing.
+        setProfile(current => current?.id === u.id
+          ? current
+          : { id: u.id, email: u.email, role: 'passenger' });
+        setPhone(u.user_metadata?.phone || '');
+        setProfileLoadError('');
+        return;
+      }
+      setProfile(data);
+      setPhone(data.phone || u.user_metadata?.phone || '');
+      setProfileLoadError('');
+    } catch (error) {
+      if (profileLoadSequenceRef.current === requestSequence) {
+        setProfileLoadError('Не удалось загрузить профиль. Проверьте подключение и повторите попытку.');
+      }
+      throw error;
     }
-    setProfile(data);
-    setPhone(data.phone || u.user_metadata?.phone || '');
   }, []);
 
   // Keep the signed-in workspace in sync with admin role changes. Realtime is
@@ -1332,6 +1343,7 @@ export default function LadyGoApp() {
       profileLoadSequenceRef.current += 1;
       const nextUserId = next?.user?.id || null;
       setProfile(current => current?.id === nextUserId ? current : null);
+      setProfileLoadError('');
       setSession(next);
       if (next?.user) {
         setTimeout(() => {
@@ -3619,6 +3631,19 @@ export default function LadyGoApp() {
     {phoneRecoveryStep==='phone' ? <TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={requestPhonePasswordRecovery} disabled={busy}><Text style={st.primaryText}>{busy?'Отправляем…':'Отправить SMS-код'}</Text></TouchableOpacity> : <><Text style={{color:P.muted,fontSize:12,fontWeight:'700'}}>6-значный код из SMS</Text><TextInput style={st.authInput} value={recoveryOtp} onChangeText={value=>setRecoveryOtp(value.replace(/\D/g,'').slice(0,6))} placeholder="000000" placeholderTextColor="#9AA19B" keyboardType="number-pad" maxLength={6} textContentType="oneTimeCode"/><TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={verifyPhonePasswordRecovery} disabled={busy}><Text style={st.primaryText}>{busy?'Проверяем…':'Подтвердить номер'}</Text></TouchableOpacity><TouchableOpacity onPress={requestPhonePasswordRecovery} disabled={busy} style={{alignSelf:'center',paddingVertical:8}}><Text style={{color:P.green,fontSize:12,fontWeight:'800'}}>Отправить код повторно</Text></TouchableOpacity></>}
     <TouchableOpacity onPress={closePhonePasswordRecovery} style={{alignSelf:'center',paddingVertical:8}}><Text style={st.switchText}>Назад ко входу</Text></TouchableOpacity></View></KeyboardAvoidingView></SafeAreaView>;
   if (passwordRecoveryMode) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/><KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={[st.authCard,{margin:20,marginTop:40}]}><Text style={st.heading}>Новый пароль</Text><Text style={st.muted}>Придумайте пароль не короче 6 символов.</Text><TextInput style={st.authInput} value={newPassword} onChangeText={setNewPassword} placeholder="Новый пароль" secureTextEntry autoCapitalize="none" textContentType="newPassword"/><TouchableOpacity style={[st.primaryBtn,busy&&st.disabled]} onPress={saveRecoveredPassword} disabled={busy}><Text style={st.primaryText}>{busy?'Сохраняем…':'Сохранить пароль'}</Text></TouchableOpacity></View></KeyboardAvoidingView></SafeAreaView>;
+  if (session?.user?.id && profile?.id !== session.user.id) return <SafeAreaView style={st.loading}>
+    <StatusBar hidden={true} barStyle="dark-content" backgroundColor="#F5F7F6"/>
+    {profileLoadError ? <>
+      <Text style={{color:P.ink,fontSize:18,fontWeight:'900',textAlign:'center'}}>Не удалось открыть профиль</Text>
+      <Text style={[st.muted,{maxWidth:300}]}>{profileLoadError}</Text>
+      <TouchableOpacity onPress={() => loadProfile(session.user).catch(error => console.warn('LadyGo profile retry failed:', error?.message || error))} style={[st.primaryBtn,{width:'82%',maxWidth:300,minHeight:48,marginTop:8}]}>
+        <Text style={st.primaryText}>Повторить</Text>
+      </TouchableOpacity>
+    </> : <>
+      <ActivityIndicator size="large" color={P.green}/>
+      <Text style={st.muted}>Подготавливаем ваш профиль…</Text>
+    </>}
+  </SafeAreaView>;
   if (!session) return <SafeAreaView style={st.auth}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <KeyboardAvoidingView style={st.authKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={st.authScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -3794,7 +3819,7 @@ export default function LadyGoApp() {
     </View>
     {tab === 'ride' && profile?.role === 'passenger' && !profile?.is_super_admin && !passengerHasActiveTrip && <View style={{ flex: 1, backgroundColor: '#F4F7F4' }}>
       <MapPanel pickup={pickup} destination={destination} destinationStops={destinationStops} route={route} onLocate={locate} onPickDestination={pickDestinationOnMap} pickingDestination={pickingDestination} mapHeight={mapHeight}/>
-      <ScrollView ref={scheduleScrollRef} style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:scheduleEnabled?260:20,gap:15}]} keyboardShouldPersistTaps="always" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
+      <ScrollView ref={scheduleScrollRef} style={st.sheet} contentContainerStyle={[st.sheetContent,{paddingTop:10,paddingBottom:24,gap:14,flexGrow:1}]} nestedScrollEnabled scrollEnabled removeClippedSubviews={false} scrollEventThrottle={16} onContentSizeChange={() => { if (scheduleEnabled && scheduleScrollPendingRef.current) { scheduleScrollPendingRef.current = false; requestAnimationFrame(() => scheduleScrollRef.current?.scrollToEnd({ animated: true })); } }} keyboardShouldPersistTaps="always" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentScreen} colors={[P.green]} tintColor={P.green}/>}>
         <View style={{alignItems:'center',paddingTop:1,gap:7}}>
           <View style={{width:38,height:4,borderRadius:4,backgroundColor:'#D8E1DA'}}/>
           <View style={{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
@@ -3887,7 +3912,7 @@ export default function LadyGoApp() {
             <Text style={{color:P.muted,fontSize:10}}>3 варианта</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingRight:4}}>
-            {TARIFFS.map(t=><TouchableOpacity key={t.id} onPress={()=>setTariff(t.id)} accessibilityRole="button" accessibilityState={{selected:tariff===t.id}} style={{width:148,minHeight:128,borderRadius:19,padding:12,borderWidth:1.5,borderColor:tariff===t.id?P.green:'#E4EAE5',backgroundColor:tariff===t.id?'#F0F7F1':'#FFFFFF',justifyContent:'space-between'}}>
+            {TARIFFS.map(t=><TouchableOpacity key={t.id} onPress={()=>setTariff(t.id)} accessibilityRole="button" accessibilityState={{selected:tariff===t.id}} style={{width:136,minHeight:112,borderRadius:17,padding:10,borderWidth:1.5,borderColor:tariff===t.id?P.green:'#E4EAE5',backgroundColor:tariff===t.id?'#F0F7F1':'#FFFFFF',justifyContent:'space-between'}}>
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
                 <View style={{width:38,height:38,borderRadius:13,backgroundColor:tariff===t.id?'#DCEFE1':'#F0F3F0',alignItems:'center',justifyContent:'center'}}><LineIcon name={t.icon} size={21} color={P.green}/></View>
                 {tariff===t.id&&<View style={{width:21,height:21,borderRadius:11,backgroundColor:P.green,alignItems:'center',justifyContent:'center'}}><LineIcon name="check" size={13} color="#FFFFFF"/></View>}
@@ -3898,7 +3923,7 @@ export default function LadyGoApp() {
           </ScrollView>
         </View>
 
-        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>!v)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · за 30 минут — до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ДД.ММ.ГГГГ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={10} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 25.12.2026</Text></View><View style={{width:112,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ЧЧ:ММ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={5} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 14:30</Text></View></View>}</View>
+        <View style={{backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7EEE8',padding:13,gap:9}}><TouchableOpacity onPress={()=>setScheduleEnabled(v=>{const next=!v;scheduleScrollPendingRef.current=next;return next;})} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:38}}><View style={{flex:1}}><Text style={{color:P.ink,fontSize:14,fontWeight:'900'}}>Запланировать поездку</Text><Text style={{color:P.muted,fontSize:11,marginTop:2}}>По городу и между городами · за 30 минут — до 3 дней</Text></View><View style={{width:48,height:28,borderRadius:15,backgroundColor:scheduleEnabled?P.green:'#DDE4DE',padding:3,justifyContent:'center',alignItems:scheduleEnabled?'flex-end':'flex-start'}}><View style={{width:22,height:22,borderRadius:12,backgroundColor:'#FFFFFF'}}/></View></TouchableOpacity>{scheduleEnabled&&<View style={{flexDirection:'row',gap:9}}><View style={{flex:1,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ДАТА</Text><TextInput value={scheduleDate} onChangeText={value=>setScheduleDate(formatLadyGoDateInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ДД.ММ.ГГГГ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={10} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 25.12.2026</Text></View><View style={{width:112,gap:4}}><Text style={{color:P.muted,fontSize:10,fontWeight:'800'}}>ВРЕМЯ</Text><TextInput value={scheduleTime} onChangeText={value=>setScheduleTime(formatLadyGoTimeInput(value))} onFocus={()=>requestAnimationFrame(()=>scheduleScrollRef.current?.scrollToEnd({animated:true}))} placeholder="ЧЧ:ММ" placeholderTextColor="#9AA59C" keyboardType="number-pad" maxLength={5} textContentType="none" style={{height:50,borderWidth:1,borderColor:P.line,borderRadius:11,paddingHorizontal:11,color:P.ink,fontWeight:'800',fontSize:16,backgroundColor:'#F7F9F6'}}/><Text style={{color:'#9AA59C',fontSize:10}}>Например, 14:30</Text></View></View>}</View>
 
         {quoteReady && <View style={{backgroundColor:'#FFFFFF',borderRadius:18,borderWidth:1,borderColor:'#E7EEE8',padding:14,gap:10}}>
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
@@ -3925,9 +3950,9 @@ export default function LadyGoApp() {
           </View>
         </View>
       </ScrollView>
-      <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:12,backgroundColor:'#FFFFFF',borderTopWidth:1,borderTopColor:'#E8EEE9',gap:7}}>
-        <TouchableOpacity style={[st.primaryBtn,{minHeight:50,borderRadius:14,backgroundColor:P.green},(!pickup||!destination||!quoteReady||busy)&&st.disabled]} onPress={createOrder} disabled={!pickup||!destination||!quoteReady||busy} accessibilityRole="button">
-          {busy?<ActivityIndicator color="#FFFFFF"/>:<View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Text style={{color:'#FFFFFF',fontSize:16,fontWeight:'900'}}>{quoteReady?'Заказать поездку':'Укажите маршрут для расчёта'}</Text>{quoteReady&&<Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>· {fmt(quotedFare)}</Text>}</View>}
+      <View style={{paddingHorizontal:14,paddingTop:8,paddingBottom:8,backgroundColor:'#FFFFFF',borderTopWidth:1,borderTopColor:'#E8EEE9',gap:7}}>
+        <TouchableOpacity style={[st.primaryBtn,{minHeight:48,borderRadius:13,backgroundColor:P.green},(!pickup||!destination||!quoteReady||busy)&&st.disabled]} onPress={createOrder} disabled={!pickup||!destination||!quoteReady||busy} accessibilityRole="button">
+          {busy?<ActivityIndicator color="#FFFFFF"/>:<View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Text style={{color:'#FFFFFF',fontSize:14,fontWeight:'900'}}>{quoteReady?'Заказать поездку':'Укажите маршрут для расчёта'}</Text>{quoteReady&&<Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'900'}}>· {fmt(quotedFare)}</Text>}</View>}
         </TouchableOpacity>
         <Text style={{color:P.muted,fontSize:10,textAlign:'center'}}>Водитель увидит детали заказа, стоимость пассажиру до завершения поездки не раскрывается.</Text>
       </View>
@@ -4637,7 +4662,7 @@ const st = StyleSheet.create({
   notificationBody: { color: P.ink, fontSize: 15, lineHeight: 23 },
   notificationDate: { color: P.muted, fontSize: 11 },
   notificationUnreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: P.green },
-  primaryBtn: { width: '100%', alignSelf: 'stretch', backgroundColor: P.green, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 2, shadowColor: P.green, shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  primaryBtn: { width: '100%', alignSelf: 'stretch', backgroundColor: P.green, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 2, shadowColor: P.green, shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   primaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', textAlign: 'center', lineHeight: 21, letterSpacing: 0.1 },
   phoneOrderBtn: { minHeight: 50, borderRadius: 14, borderWidth: 1.5, borderColor: P.green, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   phoneOrderText: { color: P.green, fontSize: 15, fontWeight: '800' },
@@ -4810,7 +4835,7 @@ const st = StyleSheet.create({
   mapLabel: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, elevation: 2, borderWidth: 1, borderColor: P.line },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: P.green },
   mapLabelText: { color: P.ink, fontSize: 12, fontWeight: '700' },
-  sheet: { flex: 1, minHeight: 180, backgroundColor: P.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: -26, zIndex: 20, shadowColor: '#102C1D', shadowOpacity: 0.075, shadowRadius: 22, shadowOffset: { width: 0, height: -7 }, elevation: 12, overflow: 'hidden' },
+  sheet: { flex: 1, minHeight: 0, backgroundColor: P.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: -26, zIndex: 20, shadowColor: '#102C1D', shadowOpacity: 0.075, shadowRadius: 22, shadowOffset: { width: 0, height: -7 }, elevation: 12, overflow: 'hidden' },
   sheetContent: { paddingHorizontal: IS_NARROW_SCREEN ? 12 : 16, paddingTop: 8, paddingBottom: 12, gap: 8 },
   sheetIntro: { paddingTop: 2, paddingBottom: 3, gap: 3 },
   sheetTitle: { color: P.ink, fontSize: 28, lineHeight: 34, fontWeight: '900', letterSpacing: -0.9, marginTop: 3 },
@@ -4863,9 +4888,9 @@ const st = StyleSheet.create({
   payText: { color: P.ink, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
   phoneInput: { borderWidth: 1, borderColor: '#DDE7E0', borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, fontSize: 15, color: P.ink, minHeight: 50, backgroundColor: '#FFFFFF' },
   disabled: { opacity: 0.45 },
-  bottomNav: { minHeight: Platform.OS === 'android' ? 88 : 82, flexDirection: 'row', borderTopWidth: 1, borderColor: '#E2EAE4', backgroundColor: '#FFFFFF', paddingHorizontal: 5, paddingBottom: Platform.OS === 'android' ? 8 : 5, paddingTop: 5, zIndex: 30, elevation: 16, shadowColor: '#173A27', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
-  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 72, paddingHorizontal: 2, paddingVertical: 4 },
-  navIcon: { width: 54, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', color: '#87938A', fontSize: 24, fontWeight: '800' },
+  bottomNav: { minHeight: Platform.OS === 'android' ? 78 : 74, flexDirection: 'row', borderTopWidth: 1, borderColor: '#E2EAE4', backgroundColor: '#FFFFFF', paddingHorizontal: 5, paddingBottom: Platform.OS === 'android' ? 6 : 4, paddingTop: 4, zIndex: 30, elevation: 16, shadowColor: '#173A27', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
+  navItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 64, paddingHorizontal: 2, paddingVertical: 3 },
+  navIcon: { width: 46, height: 36, borderRadius: 13, alignItems: 'center', justifyContent: 'center', color: '#87938A', fontSize: 24, fontWeight: '800' },
   navIconActive: { backgroundColor: '#E8F5EC' },
   navLabel: { color: '#87938A', fontSize: IS_NARROW_SCREEN ? 9 : 10, lineHeight: 14, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
   navActive: { color: P.green },
@@ -4885,7 +4910,7 @@ const st = StyleSheet.create({
   suggestionSub: { color: P.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
   empty: { color: P.muted, textAlign: 'center', padding: 25, lineHeight: 21 },
   pageContent: { paddingHorizontal: IS_NARROW_SCREEN ? 12 : 15, paddingTop: 10, gap: 9, paddingBottom: 34 },
-  pageTitle: { color: P.ink, fontSize: 27, lineHeight: 34, fontWeight: '900', marginBottom: 4, letterSpacing: -0.65, flexShrink: 1 },
+  pageTitle: { color: P.ink, fontSize: 24, lineHeight: 30, fontWeight: '900', marginBottom: 4, letterSpacing: -0.65, flexShrink: 1 },
   emptyCard: { alignItems: 'center', padding: 28, backgroundColor: P.white, borderWidth: 1, borderColor: '#E1EAE4', borderRadius: 24, gap: 14, shadowColor: '#14251B', shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   emptyIcon: { color: P.green, fontSize: 38 },
   muted: { color: P.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' },
@@ -4918,7 +4943,7 @@ const st = StyleSheet.create({
   profileCard: { alignItems: 'center', backgroundColor: '#EAF5EE', borderWidth: 1, borderColor: '#D7E8DE', borderRadius: 25, padding: 27, gap: 11 },
   profileAvatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: P.white, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   profileAvatarText: { color: P.green, fontSize: 28, fontWeight: '900' },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 14, backgroundColor: P.white, borderWidth: 1, borderColor: '#E2EAE5', borderRadius: 17, minHeight: 68 },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: P.white, borderWidth: 1, borderColor: '#E2EAE5', borderRadius: 15, minHeight: 60 },
   profileRowIcon: { color: P.green, fontSize: 19, width: 26, alignItems: 'center', justifyContent: 'center' },
   profileRowText: { flex: 1, color: P.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', flexShrink: 1 },
   chevron: { color: P.muted, fontSize: 22 },
