@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 
 // Use the independently deployed Worker first. Keep Pages and the Supabase
 // project hostname as bounded fallbacks for networks that filter one hostname.
@@ -137,3 +138,17 @@ export const supabase = isConfigured
       global: { fetch: fetchWithTimeout }
     })
   : null;
+
+ // Keep Supabase token refresh tied to the foreground lifecycle on Android/iOS.
+ // This avoids background refresh timers competing with app startup and resume work.
+ if (supabase) {
+   const syncAuthRefreshWithAppState = (state) => {
+     if (state === 'active') {
+       void supabase.auth.startAutoRefresh();
+     } else {
+       void supabase.auth.stopAutoRefresh();
+     }
+   };
+   syncAuthRefreshWithAppState(AppState.currentState || 'active');
+   AppState.addEventListener('change', syncAuthRefreshWithAppState);
+ }
