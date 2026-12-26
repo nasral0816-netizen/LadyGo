@@ -336,7 +336,9 @@ const translateError = error => {
   if (/invalid otp|otp.*expired|token has expired|invalid token/.test(message)) return 'Код неверный или устарел. Запросите новый SMS-код.';
   if (/email not confirmed/.test(message)) return 'Подтверди адрес электронной почты по ссылке в письме.';
   if (/user already registered|already been registered/.test(message)) return 'Этот адрес электронной почты уже зарегистрирован. Войди в аккаунт.';
-  if (/этот номер уже привязан к существующему аккаунту|для этого номера найдено несколько старых аккаунтов/.test(message)) return 'Этот номер уже связан с аккаунтом LadyGo. Войди в существующий аккаунт по номеру и паролю.';
+  if (/для этого номера найдено несколько старых аккаунтов|несколько старых профилей/.test(message)) return 'Для номера найдено несколько старых аккаунтов. Выбери «Войти по email» и введи email именно нужного аккаунта. Данные не объединялись и не удалялись.';
+  if (/этот номер уже привязан к существующему аккаунту|phone.*already.*(used|registered)/.test(message)) return 'Этот номер уже связан с аккаунтом LadyGo. Переключись на вход в существующий аккаунт, а не создавай второй.';
+
   if (/password.*(at least|minimum)|weak password/.test(message)) return 'Пароль слишком простой или короткий. Придумай другой пароль.';
   if (/email rate limit exceeded|rate limit/.test(message)) return 'Слишком много запросов. Подожди немного и попробуй снова.';
   if (/пользователь с таким email ещё не зарегистрирован|пользователь не найден/.test(message)) return 'Аккаунт не найден. Укажи email или номер телефона, под которым пользователь зарегистрирован в LadyGo.';
@@ -767,9 +769,34 @@ function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCap
   </View>;
 }
 
+function DriverOfferAudio() {
+  const player = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
+
+  useEffect(() => {
+    try {
+      player.volume = 1.0;
+      player.loop = true;
+      player.seekTo(0);
+      player.play();
+    } catch (error) {
+      console.warn('LadyGo looping offer audio failed:', error?.message || error);
+    }
+    return () => {
+      try {
+        player.pause();
+        player.seekTo(0);
+      } catch (error) {
+        console.warn('LadyGo offer audio cleanup failed:', error?.message || error);
+      }
+    };
+  }, [player]);
+
+  return null;
+}
+
+
 export default function LadyGoApp() {
   const pushTokenRef = useRef(null);
-  const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const profileLoadSequenceRef = useRef(0);
@@ -841,6 +868,7 @@ export default function LadyGoApp() {
   const [recoveryOtp, setRecoveryOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [register, setRegister] = useState(false);
+  const [loginWithEmail, setLoginWithEmail] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [legalExpanded, setLegalExpanded] = useState(false);
   const [authFinalizing, setAuthFinalizing] = useState(false);
@@ -2748,27 +2776,7 @@ export default function LadyGoApp() {
     return () => Vibration.cancel();
   }, [incomingOffer?.offer_id]);
 
-  // Loop the bundled offer tone continuously while the 25-second offer is active.
-  // The player is stopped and rewound immediately when the offer ends or is handled.
-  useEffect(() => {
-    if (!incomingOffer?.offer_id || !incomingOffer?.offer_expires_at || !driverOnline || profile?.role !== 'driver') {
-      offerAudioPlayer.pause();
-      offerAudioPlayer.seekTo(0);
-      return;
-    }
-    try {
-      offerAudioPlayer.volume = 1.0;
-      offerAudioPlayer.loop = true;
-      offerAudioPlayer.seekTo(0);
-      offerAudioPlayer.play();
-    } catch (error) {
-      console.warn('LadyGo looping offer audio failed:', error?.message);
-    }
-    return () => {
-      offerAudioPlayer.pause();
-      offerAudioPlayer.seekTo(0);
-    };
-  }, [incomingOffer?.offer_id, incomingOffer?.offer_expires_at, driverOnline, profile?.role]);
+
 
   const offerPanResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -2960,10 +2968,13 @@ export default function LadyGoApp() {
     if (!legalAccepted) return Alert.alert('Нужно принять условия', 'Для входа и регистрации отметь согласие с условиями поездки и политикой конфиденциальности.');
     const normalizedEmail = email.trim().toLowerCase();
     const phoneDigits = normalizeRussianNationalPhone(phoneDigitsInput);
-    if (phoneDigits.length !== 10) return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
+    const useEmailLogin = !register && loginWithEmail;
+    if (!register && !useEmailLogin && phoneDigits.length !== 10) {
+      return Alert.alert('Проверь номер', 'Введи все 10 цифр номера после фиксированного +7.');
+    }
     if (password.length < 6) return Alert.alert('Проверь пароль', 'Пароль должен содержать не менее 6 символов.');
-    if (register && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return Alert.alert('Проверь email', 'Укажи действующий адрес электронной почты. Он понадобится для восстановления пароля.');
+    if ((register || useEmailLogin) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return Alert.alert('Проверь email', 'Укажи действующий адрес электронной почты.');
     }
 
     setBusy(true);
@@ -2987,6 +2998,15 @@ export default function LadyGoApp() {
         });
         if (result.error) throw result.error;
         authData = result.data;
+      } else if (loginWithEmail) {
+        // Email login provides an unambiguous route for legacy users whose
+        // phone number was historically attached to more than one profile.
+        const emailLogin = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password
+        });
+        if (emailLogin.error) throw emailLogin.error;
+        authData = emailLogin.data;
       } else {
         const loginResult = await supabase.functions.invoke('phone-password-login', {
           body: { phone: '+7' + phoneDigits, password }
@@ -3624,8 +3644,22 @@ export default function LadyGoApp() {
           </View>
         </View>
         <TextInput style={st.authInput} value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor="#9AA19B" autoCapitalize="none" keyboardType="email-address" textContentType="emailAddress"/>
-        <Text style={{ color: P.muted, fontSize: 11, lineHeight: 16 }}>Email нужен для восстановления пароля. При входе его вводить не потребуется.</Text>
-      </> : <View style={{ gap: 7 }}>
+        <Text style={{ color: P.muted, fontSize: 11, lineHeight: 16 }}>Email нужен для восстановления пароля. Сохрани его: он также поможет войти, если у номера есть старые дубли.</Text>
+      </> : loginWithEmail ? <View style={{ gap: 7 }}>
+        <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Email аккаунта</Text>
+        <TextInput
+          style={st.authInput}
+          value={email}
+          onChangeText={setEmail}
+          placeholder="name@example.com"
+          placeholderTextColor="#9AA19B"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          textContentType="username"
+          autoComplete="email"
+        />
+      </View> : <View style={{ gap: 7 }}>
         <Text style={{ color: P.muted, fontSize: 12, fontWeight: '700' }}>Введите номер телефона</Text>
         <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.line, borderRadius: 14, backgroundColor: '#FFFFFF', paddingHorizontal: 14, gap: 12 }}>
           <Text style={{ color: P.ink, fontSize: 17, fontWeight: '900' }}>+7</Text>
@@ -3643,6 +3677,16 @@ export default function LadyGoApp() {
           />
         </View>
       </View>}
+      {!register && <TouchableOpacity
+        onPress={() => { setLoginWithEmail(value => !value); setShowRecoveryEmail(false); Keyboard.dismiss(); }}
+        disabled={busy}
+        style={{ alignSelf: 'flex-start', paddingVertical: 3 }}
+        accessibilityRole="button"
+      >
+        <Text style={{ color: P.green, fontSize: 12, fontWeight: '800' }}>
+          {loginWithEmail ? 'Войти по номеру телефона' : 'Войти по email'}
+        </Text>
+      </TouchableOpacity>}
       <TextInput style={st.authInput} value={password} onChangeText={setPassword} placeholder="Пароль" secureTextEntry textContentType="password"/>
       {!register && <View style={{ gap: 8 }}>
         <TouchableOpacity onPress={openPhonePasswordRecovery} disabled={busy} style={{ alignSelf: 'flex-end', paddingVertical: 5 }}>
@@ -3676,7 +3720,7 @@ export default function LadyGoApp() {
         </ScrollView>
       </View>}
       <TouchableOpacity style={[st.primaryBtn,!legalAccepted&&st.disabled]} onPress={signIn} disabled={busy||!legalAccepted}>{busy ? <ActivityIndicator color="#fff"/> : <Text style={st.primaryText}>{register ? 'Зарегистрироваться' : 'Войти'}</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={() => { setRegister(value => !value); setShowRecoveryEmail(false); setEmail(''); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => { setRegister(value => !value); setLoginWithEmail(false); setShowRecoveryEmail(false); Keyboard.dismiss(); }}><Text style={st.switchText}>{register ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'}</Text></TouchableOpacity>
     </View>
     <Text style={st.footnote}>Создано независимым автором · tg: @acyma</Text>
     </ScrollView>
@@ -3733,7 +3777,11 @@ export default function LadyGoApp() {
     </ScrollView>
   </SafeAreaView>;
 
-  return <SafeAreaView style={st.screen}><StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
+  return <SafeAreaView style={st.screen}>
+    {profile?.role === 'driver' && driverOnline && incomingOffer?.offer_id && incomingOffer?.offer_expires_at
+      ? <DriverOfferAudio key={incomingOffer.offer_id} />
+      : null}
+    <StatusBar hidden={true} barStyle="dark-content" backgroundColor={P.white}/>
     <View style={[st.topbar, (profile?.role === 'driver' || profile?.role === 'admin' || profile?.is_super_admin) && st.topbarWithMode, tab === 'ride' && st.topbarOverlay]}><View style={st.brandBlock}><View style={st.topLogo}><Text style={st.topLogoText}>L</Text></View><View><Text style={st.logoSmall}>LadyGo</Text><Text style={st.topSub}>Поездки с заботой</Text></View></View>
       {profile?.role === 'driver' && <View style={st.modeSwitch}>
         <TouchableOpacity onPress={() => setTab('ride')} style={[st.modeOption, tab !== 'driver' && st.modeOptionActive]}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon name="pin" size={16} color={tab !== 'driver' ? P.white : P.green}/><Text style={[st.modeText, tab !== 'driver' && st.modeTextActive]}>Пассажир</Text></View></TouchableOpacity>
