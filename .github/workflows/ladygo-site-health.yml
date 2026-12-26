@@ -131,6 +131,82 @@ jobs:
           if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint sets Content-Disposition attachment with LadyGo.apk filename."; else fail "Direct endpoint is missing the expected attachment header."; fi
           if grep -Eqi '^x-ladygo-version: v?1\.17\.45' /tmp/ladygo-download-headers.txt; then pass "Direct endpoint reports APK version 1.17.45."; else fail "Direct endpoint did not report APK version 1.17.45."; fi
 
+          # HEAD alone is not enough: verify a real GET body and byte-range streaming.
+          RANGE_OUTPUT="$(curl -sS --retry 2 --retry-all-errors --retry-delay 2 --max-redirs 0 --max-time 90 -H 'Range: bytes=0-1023' -D /tmp/ladygo-download-range-headers.txt -o /tmp/ladygo-download-range.bin -w '%{http_code}|%{size_download}|%{url_effective}' "$DOWNLOAD_URL" 2>&1)"
+          RANGE_CODE=$?
+          add_report "DIRECT APK GET RANGE: exit=$RANGE_CODE result=$RANGE_OUTPUT"
+          if [ "$RANGE_CODE" -eq 0 ] && printf '%s' "$RANGE_OUTPUT" | grep -q '^206|1024|https://ladygo-download.nasral08-16.workers.dev/download"$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
+          if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
+            pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
+          else
+            fail "Public latest stable release is not v1.17.45 with the expected LadyGo.apk asset."
+          fi
+
+          MOBILE_CODE="$(curl -sS --max-time 25 -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' -o /tmp/ladygo-mobile.html -w '%{http_code}' https://ladygo-kav.ru/ 2>&1)"
+          add_report "ANDROID USER-AGENT: $MOBILE_CODE"
+          if [ "$MOBILE_CODE" = "200" ] && grep -q '<title>Скачать LadyGo' /tmp/ladygo-mobile.html; then pass "Android mobile user-agent receives the expected page."; else fail "Android mobile user-agent check failed."; fi
+
+          printf '%s' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "failed=$FAILED"
+            echo "report<<LADYGO_REPORT"
+            printf '%s\n' "$REPORT"
+            echo "LADYGO_REPORT"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$FAILED" -ne 0 ]; then exit 1; fi
+
+      - name: Open or update one alert issue when a check fails
+        if: always() && steps.check.outputs.failed == '1'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "LadyGo website DNS/HTTPS health alert";
+            const { owner, repo } = context.repo;
+            const report = ${{ toJSON(steps.check.outputs.report) }};
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner, repo, state: "open", per_page: 100
+            });
+            const issue = issues.find(item => item.title === title);
+            if (issue) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: "Updated site diagnostic:\n\n" + report
+              });
+            } else {
+              await github.rest.issues.create({
+                owner, repo, title,
+                body: "Automated site diagnostic:\n\n" + report
+              });
+            }
+
+      - name: Close the alert after all checks recover
+        if: success() && steps.check.outputs.failed == '0'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "LadyGo website DNS/HTTPS health alert";
+            const { owner, repo } = context.repo;
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner, repo, state: "open", per_page: 100
+            });
+            const issue = issues.find(item => item.title === title);
+            if (issue) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: "All automated DNS, TLS, redirects, page assets, Android user-agent and APK checks passed."
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: issue.number, state: "closed"
+              });
+            }
+; then
+            pass "Direct APK GET returns 206 and streams the first 1024 bytes without redirect."
+          else
+            fail "Direct APK GET/range download failed: $RANGE_OUTPUT."
+          fi
+          if grep -Eqi '^content-disposition: attachment;.*LadyGo\.apk' /tmp/ladygo-download-range-headers.txt; then pass "GET response forces the LadyGo.apk attachment filename."; else fail "GET response is missing the attachment filename."; fi
+          if [ -f /tmp/ladygo-download-range.bin ] && [ "$(wc -c < /tmp/ladygo-download-range.bin)" -eq 1024 ]; then pass "GET response body contains the requested APK bytes."; else fail "GET response body is empty or has an unexpected length."; fi
+
           RELEASE_JSON="$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/nasral0816-netizen/LadyGo/releases/latest' 2>&1)"
           if printf '%s' "$RELEASE_JSON" | jq -e '.tag_name == "v1.17.45" and .draft == false and .prerelease == false and ([.assets[] | select(.name == "LadyGo.apk" and .state == "uploaded")] | length == 1)' >/dev/null; then
             pass "Public latest stable release is v1.17.45 and includes uploaded LadyGo.apk."
