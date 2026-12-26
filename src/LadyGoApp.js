@@ -770,26 +770,26 @@ function Field({ label, value, onChangeText, placeholder, onFocus, icon, autoCap
 }
 
 function DriverOfferAudio() {
-  const player = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
+  const offerAudioPlayer = useAudioPlayer(require('../assets/sounds/driver_order.wav'));
 
   useEffect(() => {
     try {
-      player.volume = 1.0;
-      player.loop = true;
-      player.seekTo(0);
-      player.play();
+      offerAudioPlayer.volume = 1.0;
+      offerAudioPlayer.loop = true;
+      offerAudioPlayer.seekTo(0);
+      offerAudioPlayer.play();
     } catch (error) {
       console.warn('LadyGo looping offer audio failed:', error?.message || error);
     }
     return () => {
       try {
-        player.pause();
-        player.seekTo(0);
+        offerAudioPlayer.pause();
+        offerAudioPlayer.seekTo(0);
       } catch (error) {
         console.warn('LadyGo offer audio cleanup failed:', error?.message || error);
       }
     };
-  }, [player]);
+  }, [offerAudioPlayer]);
 
   return null;
 }
